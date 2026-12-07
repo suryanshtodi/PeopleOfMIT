@@ -4,6 +4,7 @@ test-results/
 MIT Student Plaza Reference Images/
 .video-review.png
 *.md
+!README.md
 *.cmd
 index.html
 scripts/check-*.mjs
