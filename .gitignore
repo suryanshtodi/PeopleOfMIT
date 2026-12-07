@@ -1,0 +1,12 @@
+node_modules/
+data/
+test-results/
+MIT Student Plaza Reference Images/
+.video-review.png
+*.md
+*.cmd
+index.html
+scripts/check-*.mjs
+scripts/generate-student-plaza.mjs
+scripts/serve-preview.mjs
+scripts/test-*.mjs

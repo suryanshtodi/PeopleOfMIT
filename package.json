@@ -1,0 +1,12 @@
+{
+  "scripts": {
+    "start": "node scripts/play.mjs --lan",
+    "test": "node scripts/test-playability.mjs"
+  },
+  "dependencies": {
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
