@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent} from './pilot-store.mjs';
+import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId} from './pilot-store.mjs';
 import {partyService} from './parties.mjs';
 const adminKey=randomUUID();let pilotOpen=true;
 const nearShop=p=>Math.hypot(p.x+15.94,p.z+14.87)<2.6&&p.y<2;
@@ -69,13 +69,13 @@ setInterval(()=>{
     if(p.dx||p.dz)p.yaw=Math.atan2(p.dx,p.dz);
   }
 },25).unref();
-const assets=new Map([['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
+const assets=new Map([['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/profanity-filter.js',['scripts/profanity-filter.mjs','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
 const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
     const url=new URL(req.url,'http://localhost');
     if(req.method==='GET'){
-      if(url.pathname==='/accounts')return reply(200,{accounts:roster(),open:pilotOpen});
+      if(url.pathname==='/accounts')return reply(200,{accounts:roster(),open:pilotOpen,online:players.size});
       let asset=assets.get(url.pathname);
       if(/^\/three\/(build|examples\/jsm)\/[\w/.-]+\.js$/.test(url.pathname)&&!url.pathname.includes('..'))asset=['node_modules'+url.pathname,'text/javascript'];
       if(!asset)return reply(404,{});
@@ -90,12 +90,22 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/join'){
       if(!pilotOpen)return reply(403,{error:'Pilot paused by moderator'});
-      const id=Number(url.searchParams.get('account'));const account=getAccount(id);
-      if(!account||account.status!=='active')return reply(403,{error:'Choose an active test account'});
-      for(const [key,q] of players)if(q.id===id)players.delete(key);
-      const token=randomUUID(),spawn=seats[id<=2?id:(id-1)*2];
-      players.set(token,{id,room:'plaza-1',epoch:randomUUID(),x:spawn.x*.94,z:spawn.z*.94,y:height(spawn.x*.94,spawn.z*.94)??.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1});
-      return reply(200,{token,id});
+      let account=null;
+      if(url.searchParams.has('account')){
+        const id=Number(url.searchParams.get('account'));account=getAccount(id);
+        if(!account||account.status!=='active')return reply(403,{error:'Choose an active test account'});
+      }else{
+        let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}
+        try{account=signInWithCollegeId(JSON.parse(raw||'{}'));}
+        catch(e){return reply(e.message.includes('suspended')?403:400,{error:e.message});}
+      }
+      for(const [key,q] of players)if(q.id===account.id)players.delete(key);
+      const room=['plaza-1','plaza-2','plaza-3'].find(rm=>[...players.values()].filter(q=>q.room===rm).length<16);
+      if(!room)return reply(403,{error:'All plaza rooms are full right now'});
+      const occupants=[...players.values()].filter(q=>q.room===room).length;
+      const token=randomUUID(),spawn=seats[occupants===0?1:occupants===1?2:(occupants*2)%seats.length];
+      players.set(token,{id:account.id,room,epoch:randomUUID(),x:spawn.x*.94,z:spawn.z*.94,y:height(spawn.x*.94,spawn.z*.94)??.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1});
+      return reply(200,{token,id:account.id,name:account.name,collegeId:account.collegeId||''});
     }
     const p=players.get(req.headers.authorization);
     if(!p)return reply(401,{});

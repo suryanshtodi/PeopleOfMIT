@@ -1,16 +1,348 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Student Plaza · Two-player playtest</title>
-<style>
-#shop-button{position:fixed;right:12px;top:65px;z-index:2}@media(max-width:650px){#shop-button{top:auto!important;bottom:225px;font-size:13px}}
-dialog{color:#30251f;background:#fffaf0;border:0;border-radius:18px;width:min(560px,94vw);max-height:86dvh;padding:24px;overflow:auto;z-index:10}dialog::backdrop{background:#171a20a8}dialog p{line-height:1.5;margin:12px 0}dialog label{display:block;margin:14px 0}dialog input:not([type=checkbox]),dialog select{display:block;width:100%;padding:10px;margin-top:6px;font:inherit;border:1px solid #b8aa95;border-radius:6px}dialog nav{display:flex;flex-wrap:wrap;gap:6px}dialog article{padding:12px 0;border-bottom:1px solid #dbcdb8}dialog button{margin:4px;background:#e9d6ae}dialog .message{color:#8d311c}#pilot-menu{position:fixed;top:12px;right:12px;z-index:2}header a{color:inherit;text-decoration:none}@media(max-width:650px){#pilot-menu{top:auto;bottom:170px;right:12px;font-size:13px}header{max-width:calc(100vw - 24px)}}
-html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
-button{min-height:44px;touch-action:manipulation;user-select:none}
-@media(pointer:coarse){header{max-width:calc(100vw - 24px);pointer-events:none}footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100vw - 145px)}#pad{bottom:max(20px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left))}}
-*{box-sizing:border-box}body{margin:0;background:#bfd8dc;color:#fff;font:16px system-ui}canvas{display:block;touch-action:none}header,footer,#pad{position:fixed;z-index:1}header{top:12px;left:12px;background:#322c29e8;padding:12px 16px;border-radius:12px}h1{font-size:18px;margin:0}p{font-size:13px;margin:4px 0}button{font:inherit;border:0;border-radius:12px;padding:12px;color:#30251f;background:#fff3d9}button:disabled{opacity:.65}footer{right:16px;bottom:max(20px,env(safe-area-inset-bottom))}#pad{display:none;bottom:20px;left:16px;width:106px;height:106px;background:#332c2966;border:2px solid #fff9;border-radius:50%;touch-action:none;align-items:center;justify-content:center}#pad i{width:40px;height:40px;border-radius:50%;background:#fff9;pointer-events:none}@media(pointer:coarse){#pad{display:flex}.keys{display:none}}
-#run{display:none}#run[aria-pressed=true]{background:#a3dfb9}@media(pointer:coarse){#run{display:inline-block}}
-</style>
-<header><h1><a href="/home" aria-label="Back to People of MIT home">Student Plaza</a></h1><p id="status" role="status">Loading plaza…</p><p class="keys">WASD or arrows · Shift to run · Space to jump · E to sit or stand</p><p class="keys" id="camera-hint">Click the plaza to capture mouse · Escape releases cursor</p></header>
-<div id="pad" aria-label="Movement joystick"><i></i></div><footer><button id="run" aria-pressed="false">Sprint</button> <button id="action" disabled>Approach the steps</button></footer>
-<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
-<script type="module">
-import('/play.js').catch(()=>document.querySelector('#status').textContent='Could not start 3D. Check renderer access and WebGL, then reload.');
-</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>People of MIT · Student Plaza</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <style>
+    :root{
+      --hud-bg:rgba(13,28,39,.80);
+      --hud-border:rgba(246,239,226,.18);
+      --cream:#f7f0e2;
+      --ivory:#fffaf0;
+      --ink:#221c18;
+      --muted:#675a4f;
+      --amber:#f5b942;
+      --brick:#a34834;
+      --sage:#467355;
+      --line:#dfd3be;
+    }
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#9dc7d0;color:var(--cream);font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif}
+    canvas{display:block;touch-action:none}
+    button{min-height:42px;font:inherit;border:0;border-radius:12px;cursor:pointer;touch-action:manipulation;user-select:none;transition:transform .12s ease,background-color .12s ease,opacity .12s ease}
+    button:active:not(:disabled){transform:scale(.98)}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #7cd7e5;outline-offset:2px}
+
+    /* Top-left HUD status card */
+    header{
+      position:fixed;
+      top:12px;
+      left:12px;
+      z-index:3;
+      max-width:min(400px,calc(100vw - 24px));
+      background:var(--hud-bg);
+      border:1px solid var(--hud-border);
+      backdrop-filter:blur(14px);
+      padding:12px 15px;
+      border-radius:16px;
+      box-shadow:0 10px 28px rgba(8,18,26,.28);
+    }
+    .hud-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    h1{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:17px;font-weight:700;margin:0;letter-spacing:-.02em}
+    h1 a{color:inherit;text-decoration:none}
+    .hud-pills{display:inline-flex;align-items:center;gap:6px}
+    .hud-chip{
+      font-size:11px;
+      font-weight:700;
+      padding:3px 8px;
+      border-radius:999px;
+      background:rgba(245,185,66,.18);
+      color:#ffe4a3;
+      border:1px solid rgba(245,185,66,.35);
+    }
+    #fps-badge{background:rgba(91,138,104,.25);border-color:rgba(130,214,154,.4);color:#c7f4d2}
+    #status{font-size:13px;color:#e9f1f4;margin:5px 0 0;font-weight:500}
+    .keys{font-size:11.5px;color:#a9c2cb;margin:4px 0 0;line-height:1.4}
+    body.hide-hints .keys,body.hide-hints .kbd-badge{display:none!important}
+
+    /* Top-right quick-action dock */
+    #hud-dock{
+      position:fixed;
+      top:12px;
+      right:12px;
+      z-index:3;
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      gap:7px;
+      max-width:calc(100vw - 440px);
+    }
+    .hud-btn{
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      padding:9px 13px;
+      min-height:40px;
+      background:var(--hud-bg);
+      color:var(--cream);
+      border:1px solid var(--hud-border);
+      backdrop-filter:blur(12px);
+      font-size:13px;
+      font-weight:600;
+      box-shadow:0 6px 18px rgba(8,18,26,.22);
+    }
+    .hud-btn:hover{background:rgba(22,46,64,.92);border-color:rgba(245,185,66,.5)}
+    .hud-btn.accent{background:rgba(163,72,52,.9);border-color:rgba(245,185,66,.45);color:#fff7ea}
+    .kbd-badge{
+      font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+      font-size:10.5px;
+      font-weight:700;
+      padding:2px 6px;
+      border-radius:5px;
+      background:rgba(255,255,255,.14);
+      border:1px solid rgba(255,255,255,.22);
+      color:#ffe6ad;
+    }
+
+    /* Bottom movement & action controls */
+    #pad{
+      display:none;
+      position:fixed;
+      z-index:3;
+      bottom:max(20px,env(safe-area-inset-bottom));
+      left:max(14px,env(safe-area-inset-left));
+      width:108px;
+      height:108px;
+      background:rgba(13,28,39,.52);
+      border:2px solid rgba(255,250,240,.6);
+      border-radius:50%;
+      touch-action:none;
+      align-items:center;
+      justify-content:center;
+      backdrop-filter:blur(8px);
+    }
+    #pad i{width:42px;height:42px;border-radius:50%;background:rgba(255,250,240,.88);pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+    footer{
+      position:fixed;
+      z-index:3;
+      right:max(16px,env(safe-area-inset-right));
+      bottom:max(20px,env(safe-area-inset-bottom));
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      gap:8px;
+    }
+    footer button{
+      background:var(--ivory);
+      color:var(--ink);
+      padding:10px 15px;
+      font-size:13.5px;
+      font-weight:700;
+      box-shadow:0 6px 20px rgba(8,18,26,.28);
+      border:1px solid rgba(255,255,255,.65);
+    }
+    footer button:hover:not(:disabled){background:#fff2d6}
+    footer button .kbd-badge{background:rgba(19,42,58,.12);border-color:rgba(19,42,58,.24);color:#241c13}
+    #run{display:none}
+    #run[aria-pressed=true]{background:#9ee0b5;color:#11321e}
+    #action{background:var(--amber);color:#241c14}
+
+    /* Toast feedback */
+    #hud-toast{
+      position:fixed;
+      left:50%;
+      bottom:82px;
+      transform:translateX(-50%);
+      z-index:4;
+      background:var(--hud-bg);
+      color:var(--cream);
+      border:1px solid var(--hud-border);
+      padding:9px 16px;
+      border-radius:999px;
+      font-size:13px;
+      font-weight:600;
+      pointer-events:none;
+      opacity:0;
+      transition:opacity .18s ease;
+    }
+    #hud-toast.visible{opacity:1}
+
+    /* Styled Dialogs (Onboarding + In-Game Menu) */
+    dialog{
+      color:var(--ink);
+      background:var(--ivory);
+      border:1px solid #e3d6c1;
+      border-radius:20px;
+      width:min(740px,95vw);
+      max-height:88dvh;
+      padding:0;
+      overflow:hidden;
+      box-shadow:0 24px 70px rgba(8,18,26,.48);
+      z-index:10;
+    }
+    dialog::backdrop{background:rgba(10,22,31,.72);backdrop-filter:blur(5px)}
+    .dlg-shell{display:flex;flex-direction:column;max-height:88dvh}
+    .dlg-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:18px 22px 14px;
+      background:linear-gradient(135deg,#132a3a 0%,#1d3d52 100%);
+      color:var(--ivory);
+    }
+    .dlg-head h2{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:21px;margin:0;letter-spacing:-.02em}
+    .dlg-sub{font-size:12.5px;color:#bed5dc;margin:3px 0 0}
+    .dlg-head-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+    .bal-pill{
+      background:rgba(245,185,66,.2);
+      border:1px solid rgba(245,185,66,.45);
+      color:#ffe3a0;
+      font-size:12.5px;
+      font-weight:700;
+      padding:6px 11px;
+      border-radius:999px;
+    }
+    .close-btn{
+      background:rgba(255,255,255,.12);
+      color:var(--ivory);
+      border:1px solid rgba(255,255,255,.22);
+      padding:8px 12px;
+      min-height:36px;
+      font-size:12.5px;
+      font-weight:600;
+    }
+    .dlg-nav{
+      display:flex;
+      flex-wrap:wrap;
+      gap:6px;
+      padding:11px 18px;
+      background:#f2e8d6;
+      border-bottom:1px solid var(--line);
+    }
+    .tab-btn{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      min-height:36px;
+      padding:7px 12px;
+      background:#fffaf0;
+      color:#3c3128;
+      border:1px solid #d9cbb3;
+      border-radius:10px;
+      font-size:13px;
+      font-weight:600;
+    }
+    .tab-btn.active{background:#152e3f;color:#fff9ec;border-color:#152e3f}
+    .tab-btn .kbd-badge{background:rgba(0,0,0,.08);color:#5c4d40;border-color:rgba(0,0,0,.14)}
+    .tab-btn.active .kbd-badge{background:rgba(255,255,255,.16);color:#ffe29d;border-color:rgba(255,255,255,.25)}
+
+    .dlg-body{padding:18px 22px 22px;overflow:auto;flex:1}
+    dialog p{line-height:1.55;margin:8px 0}
+    .message{
+      margin:0 0 12px;
+      padding:9px 12px;
+      border-radius:10px;
+      font-size:13.5px;
+      font-weight:600;
+      color:#8a2c18;
+      background:#fdece7;
+      border:1px solid #f2c0b4;
+    }
+    .message:empty{display:none}
+    .message.ok{color:#1b5231;background:#e6f6ec;border-color:#b2dfc1}
+
+    .card-grid{display:grid;gap:12px}
+    .card-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ui-card{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:14px 16px;
+      box-shadow:0 2px 8px rgba(34,28,24,.04);
+    }
+    .ui-card h3{margin:0 0 6px;font-size:16px;color:#1e1814}
+    .ui-card p{font-size:13.5px;color:#554940;margin:4px 0}
+    .row-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+    .btn-primary{background:var(--amber);color:#241c13;font-weight:700;padding:10px 16px}
+    .btn-primary:hover:not(:disabled){background:#f7c55e}
+    .btn-secondary{background:#eadbc2;color:#2c231c;font-weight:600;padding:9px 14px}
+    .btn-secondary:hover:not(:disabled){background:#e0cca9}
+    .btn-danger{background:#fbe4df;color:#8e2a18;font-weight:600;padding:9px 14px;border:1px solid #eec3ba}
+
+    label.field{display:block;margin:11px 0;font-size:13.5px;font-weight:600;color:#2e241d}
+    .field input:not([type=checkbox]),.field select{
+      display:block;width:100%;padding:10px 12px;margin-top:5px;
+      font:inherit;font-weight:500;color:var(--ink);background:#fff;
+      border:1px solid #cbbba2;border-radius:10px;
+    }
+    .field input[readonly]{background:#f3ecdf;color:#52463c}
+    .check-row{display:flex;align-items:flex-start;gap:10px;margin:10px 0;font-size:13.5px;font-weight:500;color:#2e241d;cursor:pointer}
+    .check-row input[type=checkbox]{width:18px;height:18px;margin-top:2px;accent-color:#152e3f;flex-shrink:0}
+    .range-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:13.5px;font-weight:600}
+    .range-row input[type=range]{width:150px;accent-color:#152e3f}
+
+    .swatch-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px}
+    .swatch-btn{
+      display:inline-flex;align-items:center;gap:7px;padding:7px 11px;min-height:36px;
+      border-radius:999px;border:2px solid #d5c8b2;background:#fff;font-size:12.5px;font-weight:600;text-transform:capitalize;
+    }
+    .swatch-btn[aria-checked=true]{border-color:#152e3f;background:#edf3f6}
+    .swatch-dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
+
+    .meter-bar{height:8px;border-radius:999px;background:#ebe1cf;overflow:hidden;margin:6px 0 10px}
+    .meter-fill{height:100%;background:linear-gradient(90deg,#d97b38,#f5b942);transition:width .2s ease}
+    .badge-verified{display:inline-block;padding:2px 8px;border-radius:999px;background:#dff3e6;color:#1a5a35;font-size:11.5px;font-weight:700;margin-left:6px}
+    .shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .shortcut-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:#f7f1e5;font-size:12.5px}
+    .shortcut-item kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#152e3f;color:#ffe6ad;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700}
+
+    @media(pointer:coarse){
+      #pad{display:flex}
+      #run{display:inline-block}
+      .keys{display:none}
+      header{pointer-events:none}
+      footer{max-width:calc(100vw - 146px)}
+    }
+    @media(max-width:740px){
+      #hud-dock{top:auto;bottom:156px;right:12px;max-width:calc(100vw - 24px)}
+      .hud-btn{padding:8px 10px;min-height:36px;font-size:12px}
+      .card-grid.two,.shortcut-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hud-title-row">
+      <h1><a href="/home" aria-label="Back to People of MIT home">Student Plaza</a></h1>
+      <div class="hud-pills">
+        <span class="hud-chip" id="quality-badge">AUTO</span>
+        <span class="hud-chip" id="fps-badge" hidden>60 FPS</span>
+      </div>
+    </div>
+    <p id="status" role="status">Loading plaza…</p>
+    <p class="keys">WASD / Arrows move · Shift run · Space jump · E sit · C canteen · O settings</p>
+    <p class="keys" id="camera-hint">Click plaza to look · Esc releases cursor</p>
+  </header>
+
+  <nav id="hud-dock" aria-label="Quick menu shortcuts">
+    <button type="button" class="hud-btn accent" id="shop-button" aria-label="Open Canteen">Canteen <kbd class="kbd-badge" aria-hidden="true">C</kbd></button>
+    <button type="button" class="hud-btn" id="pilot-menu" aria-label="People & backpack">Menu <kbd class="kbd-badge" aria-hidden="true">M</kbd></button>
+    <button type="button" class="hud-btn" id="party-button" aria-label="Open Party">Party <kbd class="kbd-badge" aria-hidden="true">P</kbd></button>
+    <button type="button" class="hud-btn" id="people-button" aria-label="Open People">People <kbd class="kbd-badge" aria-hidden="true">F</kbd></button>
+    <button type="button" class="hud-btn" id="settings-button" aria-label="Open Settings">Settings <kbd class="kbd-badge" aria-hidden="true">O</kbd></button>
+    <button type="button" class="hud-btn" id="help-button" aria-label="Shortcuts">Shortcuts <kbd class="kbd-badge" aria-hidden="true">?</kbd></button>
+  </nav>
+
+  <div id="pad" aria-label="Movement joystick"><i></i></div>
+  <footer>
+    <button id="jump-btn" type="button">Jump <kbd class="kbd-badge" aria-hidden="true">Space</kbd></button>
+    <button id="run" type="button" aria-pressed="false">Sprint</button>
+    <button id="action" type="button" disabled>Approach steps</button>
+  </footer>
+  <div id="hud-toast" role="status" aria-live="polite"></div>
+
+  <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+  <script type="module">
+    import('/play.js').catch(()=>{
+      document.querySelector('#status').textContent='Could not start 3D. Check WebGL access and reload.';
+    });
+  </script>
+</body>
+</html>

@@ -1,7 +1,398 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172e42"><title>People of MIT — Meet at the plaza</title><meta name="description" content="Explore Student Plaza, bring your friends and grab a chai in the People of MIT local pilot.">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#172e42;color:#fff9df;font-family:Tahoma,Arial,sans-serif}a{color:inherit;text-decoration:none}button,a{touch-action:manipulation}a:focus-visible,button:focus-visible{outline:3px solid #80d9e5;outline-offset:5px}#world{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#172e42,#527a88)}#world canvas{width:100%;height:100%;display:block}.cover{position:relative;min-height:100svh;isolation:isolate;overflow:hidden}.shade{position:absolute;inset:0;background:linear-gradient(90deg,#122b40ed 0%,#122b40c4 35%,#122b4010 78%),linear-gradient(0deg,#172e42,transparent 28%);pointer-events:none}nav{position:relative;display:flex;justify-content:space-between;align-items:center;padding:28px 5vw;z-index:2}.brand{font-weight:900;font-size:20px;letter-spacing:-1px}.links{display:flex;gap:22px;font-size:14px}.intro{position:relative;padding:8vh 5vw 100px;max-width:750px}.location{display:flex;align-items:center;gap:9px;font-size:14px;color:#b8dae0}.location:before{content:'';width:8px;height:8px;background:#f8c85b;border-radius:50%}h1{font-family:Impact,'Arial Narrow',sans-serif;font-size:clamp(72px,10vw,150px);font-weight:400;line-height:.9;letter-spacing:-.025em;margin:24px 0}h1 span{display:block}.intro p{max-width:370px;font-size:18px;line-height:1.6;color:#d8e6e3}.play{display:inline-flex;gap:35px;align-items:center;background:#f8c85b;color:#27323b;font-weight:800;font-size:19px;padding:18px 26px;border-radius:7px;box-shadow:0 5px 0 #bb8531;margin-top:16px;transition:transform .15s}.play:hover{transform:translateY(-3px)}.sub{font-size:12px!important;margin-top:21px}.scene-tools{position:absolute;right:5vw;bottom:40px;display:flex;align-items:center;gap:12px;font-size:12px;color:#d9eced}.scene-tools button{background:#173044c9;color:#e9f6ee;border:1px solid #90acb2;border-radius:20px;padding:10px 15px;cursor:pointer}.bottom{padding:60px 5vw 70px;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:50px;background:#172e42}h2{font-size:36px;line-height:1.15;letter-spacing:-1px;margin:0 0 15px}.bottom p{color:#b7d0d5;line-height:1.7;max-width:430px}h3{font-size:20px}kbd{font:inherit;background:#29485b;padding:3px 7px;border-radius:4px}footer{display:flex;justify-content:space-between;padding:22px 5vw;border-top:1px solid #395364;color:#9dbbc6;font-size:12px}@media(max-width:700px){nav{padding-top:22px}.links a:first-child{display:none}.intro{padding-top:9vh;padding-bottom:130px}h1{font-size:100px}.shade{background:linear-gradient(90deg,#122b40db,#122b4070),linear-gradient(0deg,#172e42,transparent 50%)}.scene-tools{left:5vw;right:auto;bottom:28px}.bottom{grid-template-columns:1fr;gap:20px;padding-top:36px}footer{gap:20px;flex-wrap:wrap}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-</style></head><body>
-<main><section class="cover"><div id="world" aria-hidden="true"></div><div class="shade"></div><nav><a class="brand" href="/home">People of MIT</a><div class="links"><a href="#play-guide">How to play</a><a href="/">Enter plaza</a></div></nav><div class="intro"><div class="location">Student Plaza, Manipal</div><h1>Meet at<span>the plaza.</span></h1><p>Class is over. Your people are here.<br>Take a lap, grab a chai, stay a little longer.</p><a class="play" href="/">Let’s play <span aria-hidden="true">▶</span></a><p class="sub">Free local pilot · 16 test students · Desktop & mobile</p></div><div class="scene-tools"><span id="scene-status">Student Plaza at dusk</span><button id="motion" type="button" aria-pressed="false">Pause scenery</button></div></section>
-<section class="bottom" id="play-guide"><div><h2>A familiar place.<br>A new way to hang out.</h2><p>Explore the courtyard, meet your party in the same room, and find your usual spot on the steps. The canteen has chai, noodles, and an umbrella charm for the inevitable Manipal rain.</p></div><div><h3>Make yourself at home</h3><p><kbd>W A S D</kbd> to walk<br><kbd>Shift</kbd> to run · <kbd>Space</kbd> to jump<br><kbd>E</kbd> to sit or stand<br>On your phone, use the touch controls.</p></div><div><h3>Bring the gang</h3><p>Pick a test student, add your friends, then invite them to a party. Open People & backpack to change your look or find the canteen.</p><a href="/">Choose your student ↗</a></div></section></main><footer><span>People of MIT · Local pilot</span><span>Test identities only. No real payments.</span></footer>
-<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module">import('/landing-scene.js').catch(()=>{document.querySelector('#scene-status').textContent='The plaza is ready inside';document.querySelector('#motion').hidden=true;});</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102432">
+  <title>People of MIT — Meet at Student Plaza</title>
+  <meta name="description" content="Walk MIT Manipal's Student Plaza in 3D, sign in with your College ID, meet friends in party rooms, and grab chai at the canteen.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <style>
+    :root{
+      --slate-deep:#0d1e2b;
+      --slate:#142b3c;
+      --cream:#f6efe2;
+      --mist:#bed5dc;
+      --amber:#f5b942;
+      --amber-deep:#c48420;
+      --brick:#a64b37;
+      --sage:#5b8a68;
+      --glass:rgba(13,30,43,.72);
+      --border:rgba(246,239,226,.16);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;
+      background:var(--slate-deep);
+      color:var(--cream);
+      font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;
+      -webkit-font-smoothing:antialiased;
+    }
+    a{color:inherit;text-decoration:none}
+    button,a{touch-action:manipulation}
+    a:focus-visible,button:focus-visible{outline:3px solid #82dbe6;outline-offset:4px}
+
+    .cover{
+      position:relative;
+      min-height:100svh;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      isolation:isolate;
+      overflow:hidden;
+    }
+    #world{
+      position:absolute;
+      inset:0;
+      background:radial-gradient(circle at 72% 38%,#2a5166 0%,#142b3c 55%,#0d1e2b 100%);
+      z-index:-2;
+    }
+    #world canvas{width:100%;height:100%;display:block}
+    .shade{
+      position:absolute;
+      inset:0;
+      z-index:-1;
+      pointer-events:none;
+      background:
+        linear-gradient(100deg,rgba(10,24,35,.93) 0%,rgba(13,30,43,.78) 42%,rgba(13,30,43,.20) 76%,rgba(13,30,43,.32) 100%),
+        linear-gradient(180deg,rgba(13,30,43,.45) 0%,transparent 22%,transparent 72%,var(--slate-deep) 100%);
+    }
+
+    nav{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:16px;
+      padding:24px 5vw;
+      z-index:2;
+    }
+    .brand{
+      display:inline-flex;
+      align-items:center;
+      gap:11px;
+      font-family:'Bricolage Grotesque',system-ui,sans-serif;
+      font-weight:800;
+      font-size:20px;
+      letter-spacing:-.02em;
+    }
+    .brand-mark{
+      width:34px;
+      height:34px;
+      border-radius:10px;
+      display:grid;
+      place-items:center;
+      background:var(--brick);
+      color:var(--cream);
+      font-size:13px;
+      font-weight:800;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+    }
+    .nav-right{display:flex;align-items:center;gap:18px;font-size:14px;font-weight:500}
+    .nav-pill{
+      padding:9px 15px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:var(--glass);
+      backdrop-filter:blur(12px);
+      transition:border-color .15s,background .15s;
+    }
+    .nav-pill:hover{border-color:rgba(245,185,66,.55);background:rgba(20,43,60,.88)}
+    .nav-cta{background:rgba(245,185,66,.14);border-color:rgba(245,185,66,.45);color:#ffe4a6}
+
+    .hero-body{
+      padding:4vh 5vw 88px;
+      max-width:680px;
+      z-index:2;
+    }
+    .status-chip{
+      display:inline-flex;
+      align-items:center;
+      gap:9px;
+      padding:7px 14px;
+      border-radius:999px;
+      background:var(--glass);
+      border:1px solid var(--border);
+      backdrop-filter:blur(10px);
+      font-size:13px;
+      color:var(--mist);
+      margin-bottom:22px;
+    }
+    .dot{
+      width:8px;
+      height:8px;
+      border-radius:50%;
+      background:var(--amber);
+      box-shadow:0 0 10px var(--amber);
+    }
+    h1{
+      font-family:'Bricolage Grotesque',system-ui,sans-serif;
+      font-size:clamp(54px,8.5vw,112px);
+      font-weight:800;
+      line-height:.94;
+      letter-spacing:-.035em;
+      margin:0 0 20px;
+      color:#fffaf0;
+    }
+    .lead{
+      max-width:46ch;
+      font-size:17px;
+      line-height:1.65;
+      color:#d4e4e8;
+      margin:0 0 28px;
+    }
+    .actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+    .play-btn{
+      display:inline-flex;
+      align-items:center;
+      gap:14px;
+      background:var(--amber);
+      color:#1d262e;
+      font-weight:700;
+      font-size:17px;
+      padding:16px 26px;
+      border-radius:12px;
+      box-shadow:0 5px 0 var(--amber-deep),0 14px 32px rgba(0,0,0,.32);
+      transition:transform .14s ease,box-shadow .14s ease;
+    }
+    .play-btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--amber-deep),0 18px 36px rgba(0,0,0,.38)}
+    .play-btn:active{transform:translateY(2px);box-shadow:0 3px 0 var(--amber-deep)}
+    .secondary-btn{
+      display:inline-flex;
+      align-items:center;
+      padding:15px 20px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:var(--glass);
+      backdrop-filter:blur(10px);
+      font-size:15px;
+      font-weight:600;
+      color:var(--cream);
+    }
+    .meta-line{
+      margin:18px 0 0;
+      font-size:13px;
+      color:#9cb8c2;
+    }
+
+    .scene-tools{
+      position:absolute;
+      right:5vw;
+      bottom:28px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      font-size:12px;
+      color:#cfe2e6;
+      z-index:2;
+    }
+    .scene-tools button{
+      background:var(--glass);
+      color:var(--cream);
+      border:1px solid var(--border);
+      backdrop-filter:blur(10px);
+      border-radius:999px;
+      padding:9px 15px;
+      font:inherit;
+      font-weight:600;
+      cursor:pointer;
+    }
+
+    .band{
+      padding:68px 5vw 76px;
+      background:linear-gradient(180deg,var(--slate-deep) 0%,#122837 100%);
+      border-top:1px solid rgba(246,239,226,.09);
+    }
+    .band-grid{
+      display:grid;
+      grid-template-columns:1.35fr 1fr;
+      gap:56px;
+      align-items:start;
+    }
+    .band h2{
+      font-family:'Bricolage Grotesque',system-ui,sans-serif;
+      font-size:clamp(30px,4vw,44px);
+      line-height:1.08;
+      letter-spacing:-.03em;
+      margin:0 0 16px;
+    }
+    .band-copy{color:#b7cfd6;line-height:1.7;max-width:54ch;margin:0 0 32px}
+    .features{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:20px 28px;
+    }
+    .feature{
+      padding-top:14px;
+      border-top:1px solid rgba(246,239,226,.14);
+    }
+    .feature h3{margin:0 0 6px;font-size:16px;color:#fff6e3}
+    .feature p{margin:0;font-size:14px;line-height:1.55;color:#a8c3cc}
+
+    .controls-panel{
+      background:rgba(20,43,60,.72);
+      border:1px solid rgba(246,239,226,.14);
+      border-radius:18px;
+      padding:26px;
+    }
+    .controls-panel h3{
+      font-family:'Bricolage Grotesque',system-ui,sans-serif;
+      margin:0 0 14px;
+      font-size:21px;
+    }
+    .key-list{display:grid;gap:11px;margin:0;padding:0;list-style:none}
+    .key-list li{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:14px;
+      font-size:14px;
+      color:#c9dde2;
+      padding-bottom:9px;
+      border-bottom:1px solid rgba(246,239,226,.08);
+    }
+    .key-list li:last-child{border-bottom:0;padding-bottom:0}
+    kbd{
+      font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+      font-size:12px;
+      font-weight:600;
+      background:#224257;
+      border:1px solid rgba(246,239,226,.2);
+      border-bottom-width:2px;
+      color:#fff6e0;
+      padding:3px 8px;
+      border-radius:6px;
+      white-space:nowrap;
+    }
+    .panel-link{
+      display:inline-block;
+      margin-top:18px;
+      color:var(--amber);
+      font-weight:600;
+      font-size:14px;
+    }
+
+    footer{
+      display:flex;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      gap:14px;
+      padding:22px 5vw;
+      background:#0b1924;
+      border-top:1px solid rgba(246,239,226,.09);
+      color:#8faab4;
+      font-size:12px;
+    }
+
+    @media(max-width:860px){
+      .band-grid{grid-template-columns:1fr;gap:36px}
+      .features{grid-template-columns:1fr}
+    }
+    @media(max-width:680px){
+      .nav-right .hide-sm{display:none}
+      .hero-body{padding:3vh 5vw 104px}
+      .scene-tools{left:5vw;right:auto;bottom:22px}
+      .shade{background:linear-gradient(180deg,rgba(10,24,35,.68) 0%,rgba(10,24,35,.82) 55%,var(--slate-deep) 100%)}
+    }
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <main>
+    <section class="cover">
+      <div id="world" aria-hidden="true"></div>
+      <div class="shade"></div>
+      <nav>
+        <a class="brand" href="/home">
+          <span class="brand-mark">MIT</span>
+          <span>People of MIT</span>
+        </a>
+        <div class="nav-right">
+          <a class="nav-pill hide-sm" href="#play-guide">How to play</a>
+          <a class="nav-pill nav-cta" href="/">Enter plaza</a>
+        </div>
+      </nav>
+
+      <div class="hero-body">
+        <div class="status-chip">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="live-status">Student Plaza, Manipal · Loading live status</span>
+        </div>
+        <h1>Meet at the plaza.</h1>
+        <p class="lead">Class is done. Sign in with your MIT College ID, walk the circular steps with up to 16 friends per courtyard, and grab hot chai or noodles from the arcade canteen.</p>
+        <div class="actions">
+          <a class="play-btn" href="/">Enter Student Plaza <span aria-hidden="true">▶</span></a>
+          <a class="secondary-btn" href="#play-guide">Controls &amp; shortcuts</a>
+        </div>
+        <p class="meta-line">Real College ID names enforced · Adaptive FPS for low-end PCs &amp; phones</p>
+      </div>
+
+      <div class="scene-tools">
+        <span id="scene-status">Student Plaza at dusk</span>
+        <button id="motion" type="button" aria-pressed="false">Pause scenery</button>
+      </div>
+    </section>
+
+    <section class="band" id="play-guide">
+      <div class="band-grid">
+        <div>
+          <h2>A familiar campus spot, built for smooth play everywhere.</h2>
+          <p class="band-copy">Explore the brick arches, covered seating tiers, and the modeled Chai &amp; Noodles kiosk inside the shop arcade. Performance scales automatically so laptops and phones stay responsive.</p>
+          <div class="features">
+            <article class="feature">
+              <h3>College ID sign-in</h3>
+              <p>Sign in with your MIT Manipal registration ID or learner email so everyone appears with their real name.</p>
+            </article>
+            <article class="feature">
+              <h3>Arcade canteen</h3>
+              <p>Visit the lantern-lit kiosk for chai, noodles, and a monsoon umbrella charm using free daily Machaas.</p>
+            </article>
+            <article class="feature">
+              <h3>Party rooms</h3>
+              <p>Add friends, form a party, and hop together across three 16-player plaza rooms.</p>
+            </article>
+            <article class="feature">
+              <h3>Built-in FPS settings</h3>
+              <p>Switch between Low, Balanced, High, or Auto graphics anytime and view live frame rates.</p>
+            </article>
+          </div>
+        </div>
+
+        <aside class="controls-panel">
+          <h3>Keyboard shortcuts</h3>
+          <ul class="key-list">
+            <li><span>Walk around</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
+            <li><span>Sprint / Jump</span><span><kbd>Shift</kbd> / <kbd>Space</kbd></span></li>
+            <li><span>Sit or stand on steps</span><span><kbd>E</kbd></span></li>
+            <li><span>Open Canteen shop</span><span><kbd>C</kbd></span></li>
+            <li><span>People &amp; Friends</span><span><kbd>F</kbd></span></li>
+            <li><span>Party rooms</span><span><kbd>P</kbd></span></li>
+            <li><span>Settings &amp; FPS</span><span><kbd>O</kbd></span></li>
+            <li><span>All shortcuts</span><span><kbd>H</kbd> or <kbd>?</kbd></span></li>
+          </ul>
+          <a class="panel-link" href="/">Sign in with College ID and play</a>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>People of MIT · Student Plaza</span>
+    <span>College ID names verified · No real payments</span>
+  </footer>
+
+  <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+  <script type="module">
+    fetch('/accounts').then(r=>r.json()).then(d=>{
+      const el=document.querySelector('#live-status');
+      if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;
+    }).catch(()=>{});
+    import('/landing-scene.js').catch(()=>{
+      document.querySelector('#scene-status').textContent='Plaza ready inside';
+      document.querySelector('#motion').hidden=true;
+    });
+  </script>
+</body>
+</html>
