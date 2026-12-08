@@ -82,10 +82,10 @@ export async function chooseAccount(tryJoin){
             <input type="checkbox" required>
             <span>I am 18 or older, using my real College ID name, and will follow community rules.</span>
           </label>
-          <p style="font-size:12.5px;color:#675a4f">Explicit English or Hindi words in names or profiles are automatically blocked.</p>
           <div class="row-actions">
             <button type="submit" class="btn-primary">Enter Student Plaza</button>
           </div>
+          <div class="row-actions"><button type="button" class="btn-secondary" data-quick-test>Quick local test · Demo student</button></div>
         </form>
       </div>
     </div>`;
@@ -98,6 +98,8 @@ export async function chooseAccount(tryJoin){
   const branchInput=form.querySelector('input[name=branch]');
   const agreeBox=form.querySelector('input[type=checkbox]');
   const submitBtn=form.querySelector('button[type=submit]');
+  const quickTestBtn=form.querySelector('[data-quick-test]');
+  let joinResolve;
 
   idInput.value=saved.collegeId||'';
   nameInput.value=saved.fullName||'';
@@ -129,7 +131,19 @@ export async function chooseAccount(tryJoin){
   dialog.addEventListener('cancel',e=>e.preventDefault());
   dialog.showModal();
 
+  quickTestBtn.onclick=async()=>{
+    if(!tryJoin){msg.textContent='Quick test is available from the local game server.';return;}
+    quickTestBtn.disabled=true;quickTestBtn.textContent='Joining demo…';
+    try{
+      const response=await tryJoin({demoAccount:'demo'});
+      if(!response.ok){const err=await response.json().catch(()=>({}));msg.textContent=err.error||'Could not join the demo account.';return;}
+      const data=await response.json();dialog.remove();joinResolve?.(data);
+    }catch{msg.textContent='Connection interrupted. Try again.';}
+    finally{quickTestBtn.disabled=false;quickTestBtn.textContent='Quick local test · Demo student';}
+  };
+
   return new Promise(resolve=>{
+    joinResolve=resolve;
     form.onsubmit=async e=>{
       e.preventDefault();
       msg.textContent='';
@@ -184,8 +198,7 @@ export function createPilotMenu(token,onPause,onSettingsChange){
     ['Party','3'],
     ['Canteen','4'],
     ['Settings','5'],
-    ['Moderator','6'],
-    ['Rules','7']
+    ['Inventory','6']
   ];
 
   const shop=document.querySelector('#shop-button');
@@ -473,6 +486,18 @@ export function createPilotMenu(token,onPause,onSettingsChange){
       node('h3','Recent transactions',ledgerCard);
       for(const entry of account.ledger.slice(-6).reverse())node('p',`${entry.amount>0?'+':''}${entry.amount} Machaas · ${entry.reason}`,ledgerCard);
 
+    }else if(tab==='Inventory'){
+      const card=node('div','',section,'ui-card');
+      node('h3','Your plaza inventory',card);
+      node('p','Items you collect stay with your character. Choose what to carry before heading into the monsoon.',card);
+      for(const item of ['chai','noodles','umbrella']){
+        const count=account.inventory?.[item]||0,row=node('div','',card,'row-actions');
+        node('p',`${item[0].toUpperCase()+item.slice(1)} · ${count} owned${item==='umbrella'&&account.equipped==='umbrella'?' · equipped':''}`,row);
+        if(item==='umbrella'&&count)act(account.equipped==='umbrella'?'Unequip':'Equip',async()=>{await api({type:'equip',item:account.equipped==='umbrella'?'none':'umbrella'});await show('Inventory');},row,'btn-secondary');
+        if(item!=='umbrella'&&count)act('Use at canteen',()=>openTab('Canteen'),row,'btn-secondary');
+      }
+      act('Visit canteen shop',()=>openTab('Canteen'),card,'btn-primary');
+
     }else if(tab==='Settings'){
       let cur=loadSettings();
       const applyAndSave=()=>{
@@ -549,6 +574,14 @@ export function createPilotMenu(token,onPause,onSettingsChange){
         setMsg('Settings restored to recommended defaults.',true);
       },resetRow,'btn-secondary');
 
+      const rules=node('div','',section,'ui-card');rules.style.marginTop='12px';
+      node('h3','Community rules & privacy',rules);
+      node('p','Use your real College ID name, respect other students, and use block or report if someone makes the plaza uncomfortable.',rules);
+      node('p','Profiles, relationships, reports, inventory, and Machaas transactions are stored locally for this pilot.',rules);
+      const modDetails=document.createElement('details');modDetails.style.marginTop='10px';rules.append(modDetails);
+      const modSummary=document.createElement('summary');modSummary.textContent='Local support access';modDetails.append(modSummary);
+      act('Open support tools',()=>openTab('Moderator'),modDetails,'btn-secondary');
+
       const sc=node('div','',section,'ui-card');
       sc.id='shortcuts-section';
       sc.style.marginTop='12px';
@@ -564,8 +597,6 @@ export function createPilotMenu(token,onPause,onSettingsChange){
         ['Open People & Friends','F'],
         ['Open Party rooms','P'],
         ['Open Settings','O or ,'],
-        ['Open Moderator tools','K'],
-        ['Open Rules & Privacy','R'],
         ['Shortcuts help','H or ?'],
         ['Switch open tabs','1 – 7'],
         ['Close menu / unlock cursor','Esc']
@@ -604,7 +635,7 @@ export function createPilotMenu(token,onPause,onSettingsChange){
     }else{
       const card=node('div','',section,'ui-card');
       node('h3','Campus rules & privacy',card);
-      node('p','Use your real College ID name and respect other students. Harassment, impersonation, and explicit English or Hindi words are blocked.',card);
+      node('p','Use your real College ID name and respect other students. Harassment and impersonation are not allowed.',card);
       node('p','Profiles, relationships, reports, inventory, and Machaas transactions are stored locally in data/pilot.sqlite.',card);
       node('p','Use the People menu [F] anytime to block a student or file a report for the local moderator.',card);
     }
@@ -647,8 +678,6 @@ export function createPilotMenu(token,onPause,onSettingsChange){
       KeyF:'People',
       KeyO:'Settings',
       Comma:'Settings',
-      KeyK:'Moderator',
-      KeyR:'Rules'
     };
     if(shortcutMap[e.code]){
       e.preventDefault();

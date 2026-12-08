@@ -143,6 +143,7 @@
       color:#d4e4e8;
       margin:0 0 28px;
     }
+    .campus-line{max-width:46ch;min-height:1.5em;margin:-15px 0 25px;color:#ffe0a2;font-size:14px;font-weight:600;line-height:1.5;text-shadow:0 2px 10px rgba(0,0,0,.35)}
     .actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
     .play-btn{
       display:inline-flex;
@@ -322,6 +323,7 @@
         </div>
         <h1>Meet at the plaza.</h1>
         <p class="lead">Class is done. Sign in with your MIT College ID, walk the circular steps with up to 16 friends per courtyard, and grab hot chai or noodles from the arcade canteen.</p>
+        <p class="campus-line" id="campus-line" aria-live="polite">Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”</p>
         <div class="actions">
           <a class="play-btn" href="/">Enter Student Plaza <span aria-hidden="true">▶</span></a>
           <a class="secondary-btn" href="#play-guide">Controls &amp; shortcuts</a>
@@ -385,6 +387,14 @@
 
   <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
   <script type="module">
+    const campusLines=[
+      'Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”',
+      '“I’m five minutes away” — currently somewhere between the hostel gate and the chai counter.',
+      'One quick chai break: time estimate 10 minutes. Group discussion: see you after the rain.',
+      'The hill walk counts as cardio. The noodles are a recovery plan.'
+    ];
+    let campusLine=0;
+    setInterval(()=>{const el=document.querySelector('#campus-line');if(!el||matchMedia('(prefers-reduced-motion: reduce)').matches)return;campusLine=(campusLine+1)%campusLines.length;el.textContent=campusLines[campusLine];},9000);
     fetch('/accounts').then(r=>r.json()).then(d=>{
       const el=document.querySelector('#live-status');
       if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;

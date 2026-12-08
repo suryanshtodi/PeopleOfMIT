@@ -91,7 +91,7 @@ export function signInWithCollegeId(body){
   }
   const maxRow=db.prepare('SELECT COALESCE(MAX(id),16) AS maxId FROM accounts').get();
   const id=Math.max(17,(maxRow?.maxId||16)+1);
-  const a={id,collegeId,name:fullName,bio:'',course:course||'BTech',branch:branch||'Undecided',year:'',shareYear:false,shirt,blocked:[],friends:[],requests:[],balance:120,ledger:[{amount:120,reason:'Welcome',time:Date.now()}],inventory:{chai:0,noodles:0,umbrella:0},meters:{chai:0,noodles:0},decay:0,napEnd:0,lockEnd:0,status:'active',effects:true,recent:[]};
+  const a={id,collegeId,name:fullName,bio:'',course:course||'BTech',branch:branch||'Undecided',year:'',shareYear:false,shirt,blocked:[],friends:[],requests:[],balance:120,ledger:[{amount:120,reason:'Welcome',time:Date.now()}],inventory:{chai:0,noodles:0,umbrella:0},equipped:'none',meters:{chai:0,noodles:0},decay:0,napEnd:0,lockEnd:0,status:'active',effects:true,recent:[]};
   db.prepare('INSERT INTO accounts VALUES (?,?)').run(id,JSON.stringify(a));
   return a;
  });
@@ -100,7 +100,11 @@ export function signInWithCollegeId(body){
 export function accountAction(id,body,nearShop){return transaction(()=>{
  const a=settle(getAccount(id));if(a.status!=='active')throw Error('Account suspended');
  const target=Number(body.target),b=getAccount(target);
- if(body.type==='profile'){
+ if(body.type==='equip'){
+  const item=body.item==='umbrella'?'umbrella':'none';
+  if(item==='umbrella'&&!a.inventory.umbrella)throw Error('Buy an umbrella first');
+  a.equipped=item;
+ }else if(body.type==='profile'){
   const fields=[['bio',160],['course',40],['branch',60],['year',4]];
   if(!a.collegeId)fields.unshift(['name',32]);
   for(const [key,max] of fields){
@@ -122,7 +126,7 @@ export function accountAction(id,body,nearShop){return transaction(()=>{
   const previous=db.prepare('SELECT * FROM receipts WHERE id=?').get(key);if(previous){if(previous.account!==id)throw Error('Invalid action');return JSON.parse(previous.data);}
   if(body.type==='refill'){const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());if(a.refillDay===day)throw Error('Today’s refill is already claimed');a.refillDay=day;a.balance+=30;a.ledger.push({amount:30,reason:'Daily refill',time:Date.now()});}
   else {if(!nearShop)throw Error('Walk to the canteen marker first');const item=body.item;if(!['chai','noodles','umbrella'].includes(item))throw Error('Unknown item');
-   if(body.type==='purchase'){const cost={chai:10,noodles:15,umbrella:90}[item];if(item==='umbrella'&&a.inventory.umbrella)throw Error('Already owned');if(a.balance<cost)throw Error('Not enough Machaas');a.balance-=cost;a.inventory[item]++;a.ledger.push({amount:-cost,reason:item,time:Date.now()});}
+   if(body.type==='purchase'){const cost={chai:10,noodles:15,umbrella:90}[item];if(item==='umbrella'&&a.inventory.umbrella)throw Error('Already owned');if(a.balance<cost)throw Error('Not enough Machaas');a.balance-=cost;a.inventory[item]++;if(item==='umbrella')a.equipped='umbrella';a.ledger.push({amount:-cost,reason:item,time:Date.now()});}
    else {if(item==='umbrella')throw Error('This is a keepsake');if(a.lockEnd>Date.now()||(a.useEnd||0)>Date.now())throw Error('Take a break before another serving');if(!a.inventory[item])throw Error('Buy this item first');a.inventory[item]--;a.meters[item]++;a.lastUsed=item;a.useStart=Date.now();a.useEnd=Date.now()+2500;if(!a.decay)a.decay=Date.now()+90000;if(a.meters.chai+a.meters.noodles>=5){a.napEnd=Date.now()+6000;a.lockEnd=a.napEnd+300000;}}
   }
   saveAccount(a);db.prepare('INSERT INTO receipts VALUES (?,?,?)').run(key,id,JSON.stringify(a));return a;

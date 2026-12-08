@@ -5,7 +5,9 @@ import { networkInterfaces } from 'node:os';
 import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId} from './pilot-store.mjs';
 import {partyService} from './parties.mjs';
 const adminKey=randomUUID();let pilotOpen=true;
-const nearShop=p=>Math.hypot(p.x+15.94,p.z+14.87)<2.6&&p.y<2;
+// Kiosk is centred at 223° in bay 219–227°. The interaction pad is just in front of its counter.
+const SHOP_X=24.05*Math.cos(223*Math.PI/180),SHOP_Z=24.05*Math.sin(223*Math.PI/180);
+const nearShop=p=>Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<1.85&&p.y<2;
 
 const players = new Map();
 const parties=partyService(players);
@@ -17,6 +19,8 @@ const seats = [8,258].flatMap(start => [0,1,2,3].flatMap(row=>Array.from({length
 const posts=[8,258].flatMap(start=>[0,10,20,30,40].map(d=>{const a=(start+d)*Math.PI/180;return [20.75*Math.cos(a),20.75*Math.sin(a)];}));
 function height(x,z,last=.6){
   const r=Math.hypot(x,z), a=(Math.atan2(z,x)*180/Math.PI+360)%360;
+  // Solid stall body and counter; retain a clear standing point in front for ordering.
+  if(r>=24.72&&r<=27.55&&a>=219&&a<=227)return null;
   const seating=a>=8&&a<=48||a>=258&&a<=298;
   const shops=a>=48&&a<=118||a>=188&&a<=258;
   if(posts.some(([px,pz])=>Math.hypot(x-px,z-pz)<.39))return null;
@@ -92,7 +96,9 @@ const server=http.createServer(async(req,res)=>{
       if(!pilotOpen)return reply(403,{error:'Pilot paused by moderator'});
       let account=null;
       if(url.searchParams.has('account')){
-        const id=Number(url.searchParams.get('account'));account=getAccount(id);
+        const requested=url.searchParams.get('account');
+        const id=requested==='demo'?[...Array(16)].map((_,i)=>i+1).find(candidate=>getAccount(candidate)?.status==='active'&&![...players.values()].some(q=>q.id===candidate)):Number(requested);
+        account=getAccount(id);
         if(!account||account.status!=='active')return reply(403,{error:'Choose an active test account'});
       }else{
         let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}
@@ -103,8 +109,10 @@ const server=http.createServer(async(req,res)=>{
       const room=['plaza-1','plaza-2','plaza-3'].find(rm=>[...players.values()].filter(q=>q.room===rm).length<16);
       if(!room)return reply(403,{error:'All plaza rooms are full right now'});
       const occupants=[...players.values()].filter(q=>q.room===room).length;
-      const token=randomUUID(),spawn=seats[occupants===0?1:occupants===1?2:(occupants*2)%seats.length];
-      players.set(token,{id:account.id,room,epoch:randomUUID(),x:spawn.x*.94,z:spawn.z*.94,y:height(spawn.x*.94,spawn.z*.94)??.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1});
+      // Spawn around the exact plaza centre without stacking players on top of one another.
+      const spawn=occupants===0?{x:0,z:0}:{x:Math.cos(occupants*2.399)*Math.min(4.2,1.1+occupants*.24),z:Math.sin(occupants*2.399)*Math.min(4.2,1.1+occupants*.24)};
+      const token=randomUUID();
+      players.set(token,{id:account.id,room,epoch:randomUUID(),x:spawn.x,z:spawn.z,y:.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1});
       return reply(200,{token,id:account.id,name:account.name,collegeId:account.collegeId||''});
     }
     const p=players.get(req.headers.authorization);
@@ -144,7 +152,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const viewer=getAccount(p.id),visible=[...players.values()].filter(q=>q.room===p.room&&!blocked(viewer,getAccount(q.id)));
     const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
-    reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x+15.94,p.z+14.87)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),umbrella:!!a.inventory.umbrella,effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
+    reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
 });
 const port=Number(process.env.PEOPLEOFMIT_PLAY_PORT||4180);

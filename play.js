@@ -70,13 +70,25 @@ addEventListener('resize',applyRendererSettings);
 const plaza=(await new GLTFLoader().loadAsync('/plaza.glb')).scene;
 scene.add(plaza);
 
+// Local monsoon weather: a light, inexpensive rain field with an 80% active cycle.
+const rainCount=isLowDevice?110:260;
+const rainPositions=new Float32Array(rainCount*2*3);
+for(let i=0;i<rainCount;i++){
+  const k=i*6,x=(Math.random()-.5)*34,z=(Math.random()-.5)*34,y=1+Math.random()*18;
+  rainPositions.set([x,y,z,x-.035,y-.34,z-.045],k);
+}
+const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.BufferAttribute(rainPositions,3));
+const rainMat=new T.LineBasicMaterial({color:0xb5d9e3,transparent:true,opacity:.36});
+const rain=new T.LineSegments(rainGeo,rainMat);rain.visible=false;rain.frustumCulled=false;scene.add(rain);
+let rainCycle=0;
+
 // Styled Canteen Approach Ring + Mounted Fascia Signboard + Menu Chalkboard (shop itself is modeled in GLB).
 const canteenRing=new T.Mesh(
   new T.RingGeometry(1.02,1.24,32),
   new T.MeshBasicMaterial({color:0xf8b944,side:T.DoubleSide,transparent:true,opacity:.78})
 );
 canteenRing.rotation.x=-Math.PI/2;
-canteenRing.position.set(-15.94,1.255,-14.87);
+canteenRing.position.set(24.05*Math.cos(223*Math.PI/180),1.255,24.05*Math.sin(223*Math.PI/180));
 scene.add(canteenRing);
 
 function makeSign(lines,bg='#2b201b',fg='#fff5dc',accent='#f8b944',w=512,h=128){
@@ -265,11 +277,13 @@ function avatar(shirtKey){
   for(let i=0;i<5;i++){const noodle=part(bowl,0xe3b751,[.14,.012,.012],[0,.005,i*.025-.05]);noodle.rotation.y=i*.55;}
   const spoon=new T.Group();legs[1].elbow.add(spoon);spoon.position.set(0,-.22,.09);
   part(spoon,0xb8c4c8,[.018,.02,.17],[0,0,.04]);oval(spoon,0xb8c4c8,[.035,.012,.05],[0,0,.13]);
-  const umbrella=new T.Group();body.add(umbrella);umbrella.position.set(.28,.84,-.08);
-  umbrella.add(new T.Mesh(umbConeGeo,getMat(0xe89b39)));part(umbrella,0x503d2e,[.012,.16,.012],[0,-.08,0]);
+  const umbrella=new T.Group();body.add(umbrella);umbrella.position.set(.30,.79,-.02);
+  part(umbrella,0x503d2e,[.014,.82,.014],[0,.30,0]);
+  const canopy=new T.Mesh(new T.ConeGeometry(.56,.24,12),getMat(0xe89b39));canopy.position.y=.90;umbrella.add(canopy);
+  const canopyUnder=new T.Mesh(new T.ConeGeometry(.54,.20,12),getMat(0xc77b2e));canopyUnder.position.y=.89;canopyUnder.rotation.y=Math.PI/12;umbrella.add(canopyUnder);
   const napLabel=label('z z z');napLabel.scale.set(.5,.12,1);napLabel.position.set(.25,2.02,0);root.add(napLabel);
   for(const prop of [cup,bowl,spoon,umbrella,napLabel])prop.visible=false;
-  return {root,body,legs,cup,bowl,spoon,umbrella,napLabel,target:new T.Vector3(),phase:0,speed:0,yaw:0,sitting:false};
+  return {root,body,legs,cup,bowl,spoon,umbrella,napLabel,target:new T.Vector3(),phase:0,speed:0,yaw:0,sitting:false,equipped:'none'};
 }
 
 function disposeAvatar(a){
@@ -280,6 +294,7 @@ function disposeAvatar(a){
 
 function reset(){keys.clear();stickX=stickY=0;pad.firstElementChild.style.transform='';}
 addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
+window.addEventListener('focus',()=>{reset();canvas.focus?.();});
 function isTyping(e){
   const el=e?.target;
   return el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable);
@@ -305,7 +320,7 @@ pad.onpointerdown=e=>{if(movementPointer!==null)return;movementPointer=e.pointer
 pad.onpointermove=e=>{if(e.pointerId===movementPointer)joystick(e);};
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===movementPointer)releaseStick();};
 
-const canvas=renderer.domElement;let previous=0,previousY=0,pitch=.44,mobileRun=false;
+const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Student Plaza 3D scene');let previous=0,previousY=0,pitch=.44,mobileRun=false;
 const jump=document.querySelector('#jump-btn')||(()=>{const b=document.createElement('button');b.textContent='Jump';document.querySelector('footer').prepend(b);return b;})();
 jump.onclick=()=>queued='jump';
 addEventListener('keydown',e=>{if(!menuOpen&&!isTyping(e)&&e.code==='Space'){e.preventDefault();if(!e.repeat)queued='jump';}});
@@ -358,7 +373,7 @@ let sequence=0,inFlight=0,lastSnapshot=0,clockOffset=Infinity,renderClock=0,netw
 let actionSequence=0,pendingAction=null;
 
 async function enter(){
-  const joined=await chooseAccount(payload=>post('/join',payload));
+  const joined=await chooseAccount(payload=>payload.demoAccount?post(`/join?account=${payload.demoAccount}`,{}):post('/join',payload));
   if(!joined?.token){status.textContent='Could not join. Reload to try again.';return false;}
   ({token,id:self}=joined);
   updateMenu=createPilotMenu(token,open=>{menuOpen=open;reset();},nextSettings=>{
@@ -399,6 +414,7 @@ async function tick(){
       if(a&&a.shirt!==p.shirt){disposeAvatar(a);avatars.delete(p.id);a=null;}
       if(!a){a=avatar(p.shirt);a.shirt=p.shirt;avatars.set(p.id,a);a.root.position.set(p.x,p.y,p.z);}
       a.effect=p.effect;
+      a.equipped=p.equipped||'none';
       a.umbrella.visible=p.umbrella;
       a.samples??=[];
       a.samples.push({time:state.time,x:p.x,y:p.y,z:p.z,yaw:p.yaw,sitting:p.seat>=0,airborne:p.airborne,vy:p.vy});
@@ -416,7 +432,7 @@ async function tick(){
     }
     for(const [id,a] of avatars)if(!state.players.some(p=>p.id===id)){disposeAvatar(a);avatars.delete(id);}
     const selfName=state.players.find(p=>p.id===self)?.name||'Student';
-    status.textContent=`${selfName} · ${state.room} · ${state.players.length}/16`+(state.nearShop?' · At Canteen':'');
+    status.textContent=`${selfName} · ${state.room} · ${state.players.length}/16`+(state.nearShop?' · At Canteen':'')+(rain.visible?' · Monsoon shower':' · Brief dry spell');
   }catch{status.textContent='Reconnecting…';action.disabled=true;}finally{inFlight--;}
 }
 
@@ -434,6 +450,19 @@ renderer.setAnimationLoop(time=>{
   lastTime=time;
   const reducedMotion=systemReduced||settings.reducedMotion;
   const q=activeQuality();
+
+  rainCycle=(rainCycle+rawDt)%60000;
+  rain.visible=rainCycle<48000;
+  const localAvatar=avatars.get(self);
+  if(localAvatar)rain.position.set(localAvatar.root.position.x,0,localAvatar.root.position.z);
+  if(rain.visible){
+    rainMat.opacity=.28+.08*Math.sin(time*.003);
+    for(let i=0;i<rainCount*2;i++){
+      const j=i*3;rainPositions[j]-=dt*.55;rainPositions[j+1]-=dt*15;rainPositions[j+2]-=dt*1.2;
+      if(rainPositions[j+1]<.2){rainPositions[j]=(Math.random()-.5)*34;rainPositions[j+1]=12+Math.random()*8;rainPositions[j+2]=(Math.random()-.5)*34;}
+    }
+    rainGeo.attributes.position.needsUpdate=true;
+  }
 
   // Lightweight FPS sampler + one-time auto-downscale on sluggish devices.
   if(rawDt>0&&rawDt<500){
@@ -512,6 +541,7 @@ renderer.setAnimationLoop(time=>{
       elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,a.sitting?-1.1:-.18-running*.9,blend);
       if(a.airborne){hip.rotation.x=T.MathUtils.lerp(hip.rotation.x,-.25,blend);knee.rotation.x=T.MathUtils.lerp(knee.rotation.x,(a.vy||0)>0?.65:.25,blend);shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,-.65,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-.7,blend);}
       if(using){const lift=reducedMotion?.9:.8+.2*Math.sin((serverNow-a.effect.useStart)*.006);shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,i===1?-1.2:-.5,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,i===1?-1.7*lift:-1.2,blend);}
+      if(a.equipped==='umbrella'&&!a.sitting){shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,i===1?-.72:-.06,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,i===1?-.50:-.12,blend);}
       a.cup.rotation.x=-a.legs[1].shoulder.rotation.x-a.legs[1].elbow.rotation.x+(sip?.15:0);
       a.bowl.rotation.x=-a.legs[0].shoulder.rotation.x-a.legs[0].elbow.rotation.x;
     });
