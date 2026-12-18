@@ -85,7 +85,9 @@ const server=http.createServer(async(req,res)=>{
       if(!asset)return reply(404,{});
       const bytes=await readFile(new URL('../'+asset[0],import.meta.url));res.writeHead(200,{'Content-Type':asset[1]});return res.end(bytes);
     }
-    if(req.method!=='POST'||req.headers['x-plaza']!=='1'||(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host))return reply(403,{});
+    const originHost=req.headers.origin?new URL(req.headers.origin).host:'';
+    const forwardedHost=String(req.headers['x-forwarded-host']||'').split(',')[0].trim();
+    if(req.method!=='POST'||req.headers['x-plaza']!=='1'||(originHost&&originHost!==req.headers.host&&originHost!==forwardedHost))return reply(403,{});
     if(url.pathname==='/admin'){
       if(req.headers.authorization!==adminKey)return reply(403,{error:'Moderator key required'});
       let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}const body=JSON.parse(raw);
@@ -155,8 +157,9 @@ const server=http.createServer(async(req,res)=>{
     reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
 });
-const port=Number(process.env.PEOPLEOFMIT_PLAY_PORT||4180);
-server.listen(port,process.argv.includes('--lan')?'0.0.0.0':'127.0.0.1',()=>{
+const port=Number(process.env.PEOPLEOFMIT_PLAY_PORT||process.env.PORT||3000);
+const host=process.argv.includes('--local')?'127.0.0.1':'0.0.0.0';
+server.listen(port,host,()=>{
   console.log('Desktop: http://127.0.0.1:'+port);
   console.log('Local moderator key: '+adminKey);
   if(process.argv.includes('--lan'))for(const n of Object.values(networkInterfaces()).flat())if(n?.family==='IPv4'&&!n.internal)console.log('LAN: http://'+n.address+':'+port);
