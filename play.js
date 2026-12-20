@@ -234,8 +234,8 @@ const interactiveKiosks=[];
     ]
   });
   addKiosk({
-    id:'notice',deg:332,title:'CAMPUS NOTICE BOARD',sub:'Events · Clubs · Lost Umbrellas',
-    bg:'#231f2e',accent:'#ff758f',prompt:'Read Notice Board [E]',
+    id:'notice',deg:332,title:'CAMPUS NOTICE BOARD',sub:'Post Ads · Events · Promos',
+    bg:'#231f2e',accent:'#ff758f',prompt:'Open Notice Board [E]',
     messages:[
       'End Point sunrise walk: 5:30 AM (actual turnout: 2 people).',
       'Lost & Found: 37 black umbrellas currently claiming immunity.',
@@ -495,12 +495,138 @@ addEventListener('keydown',e=>{
   if(menuOpen||isTyping(e)||e.repeat)return;
   if(e.code==='KeyG')triggerEmote();
 });
+const NOTICE_KEY='peopleofmit_notice_board_v1';
+const DEFAULT_NOTICES=[
+  {id:'seed-1',title:'TechTatva Mini Hackathon',pitch:'Form a 3-person squad. Free samosas & bragging rights at AB5.',tag:'Club / Event',pinned:true,author:'Featured Slot'},
+  {id:'seed-2',title:'Acoustic Jam @ Circular Steps',pitch:'Bring a guitar or just vibe after 6 PM. Rain contingency: arcade roof.',tag:'Club / Event',pinned:false,author:'Student Music Crew'},
+  {id:'seed-3',title:'Selling Hero Cycle (barely used)',pitch:'Bought for 8 AM classes. Stopped going by week 2. DM at SP!',tag:'Sell / Trade',pinned:false,author:'Block 16 Resident'},
+  {id:'seed-4',title:'Lost & Found: 37 Black Umbrellas',pitch:'If yours flipped inside-out near KC, come claim its twin.',tag:'Lost & Found',pinned:false,author:'SP Security Desk'}
+];
+function loadNotices(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(NOTICE_KEY)||'[]');
+    if(Array.isArray(saved)&&saved.length)return saved;
+  }catch{}
+  return DEFAULT_NOTICES;
+}
+function openNoticeBoard(){
+  let dlg=document.querySelector('#notice-board-dialog');
+  if(!dlg){
+    dlg=document.createElement('dialog');
+    dlg.id='notice-board-dialog';
+    dlg.setAttribute('aria-label','Campus Notice Board');
+    dlg.innerHTML=`
+      <div class="dlg-shell">
+        <div class="dlg-head">
+          <div>
+            <h2>Campus Notice Board</h2>
+            <p class="dlg-sub">Promote events, clubs, side-projects, trades &amp; gigs right in Student Plaza</p>
+          </div>
+          <div class="dlg-head-right">
+            <span class="bal-pill">Local preview · Paywall soon</span>
+            <button type="button" class="close-btn" id="notice-close">Close</button>
+          </div>
+        </div>
+        <div class="dlg-body">
+          <div class="ui-card" style="background:linear-gradient(135deg,#fff8e6,#fff);border-color:#f5b942;margin-bottom:14px">
+            <h3>Featured Ad Slot <span class="badge-verified" style="background:#f5b942;color:#1e1814">SPONSORED</span></h3>
+            <p>Pin your fest, startup, tutoring gig, or café promo to the top of Student Plaza. <strong>Paid boost paywall coming soon</strong> — try posting locally below for free right now.</p>
+          </div>
+          <form id="notice-form" class="ui-card" style="margin-bottom:14px">
+            <h3>Post an ad or announcement</h3>
+            <label class="field">Headline
+              <input id="notice-title" maxlength="60" placeholder="e.g. Selling scientific calculator / Club auditions Friday" required>
+            </label>
+            <label class="field">Short pitch
+              <input id="notice-pitch" maxlength="140" placeholder="What should students do? Where to meet at SP?" required>
+            </label>
+            <label class="field">Category
+              <select id="notice-tag">
+                <option>Club / Event</option>
+                <option>Sell / Trade</option>
+                <option>Gig / Startup</option>
+                <option>Roommate</option>
+                <option>Lost &amp; Found</option>
+              </select>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="notice-pin">
+              <span>Pin to Featured Spot (Future paid boost — free preview locally)</span>
+            </label>
+            <div class="row-actions">
+              <button type="submit" class="btn-primary">Post to Notice Board</button>
+              <button type="button" class="btn-secondary" id="notice-boost-info">See future ad pricing</button>
+            </div>
+            <p id="notice-msg" class="message" role="status" style="margin-top:10px"></p>
+          </form>
+          <div id="notice-list" class="card-grid"></div>
+        </div>
+      </div>`;
+    document.body.append(dlg);
+    dlg.querySelector('#notice-close').onclick=()=>dlg.close();
+    dlg.onclose=()=>{menuOpen=false;};
+    dlg.querySelector('#notice-boost-info').onclick=()=>{
+      const msg=dlg.querySelector('#notice-msg');
+      msg.className='message ok';
+      msg.textContent='Planned paywall tiers: Free standard post (24h) · ₹49 Featured Pin (3 days) · ₹199 Fest/Brand Banner (7 days). No real payments enabled yet.';
+    };
+    dlg.querySelector('#notice-form').onsubmit=e=>{
+      e.preventDefault();
+      const title=dlg.querySelector('#notice-title').value.trim();
+      const pitch=dlg.querySelector('#notice-pitch').value.trim();
+      const tag=dlg.querySelector('#notice-tag').value;
+      const pinned=dlg.querySelector('#notice-pin').checked;
+      if(!title||!pitch)return;
+      const list=loadNotices();
+      const author=realtimePlayers.get(self)?.name||'Student';
+      list.unshift({id:'ad-'+Date.now(),title,pitch,tag,pinned,author});
+      localStorage.setItem(NOTICE_KEY,JSON.stringify(list.slice(0,25)));
+      dlg.querySelector('#notice-title').value='';
+      dlg.querySelector('#notice-pitch').value='';
+      dlg.querySelector('#notice-pin').checked=false;
+      const msg=dlg.querySelector('#notice-msg');
+      msg.className='message ok';
+      msg.textContent=pinned?'Ad posted & pinned locally! (Future paywall preview)':'Ad posted to your local Notice Board!';
+      renderNotices();
+    };
+  }
+  function renderNotices(){
+    const listEl=dlg.querySelector('#notice-list');
+    const items=loadNotices().slice().sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
+    listEl.innerHTML='';
+    for(const item of items){
+      const card=document.createElement('div');
+      card.className='ui-card';
+      if(item.pinned)card.style.borderColor='#f5b942';
+      const h=document.createElement('h3');
+      h.textContent=item.title;
+      const badge=document.createElement('span');
+      badge.className='badge-verified';
+      badge.textContent=item.pinned?`★ PINNED · ${item.tag}`:item.tag;
+      if(item.pinned){badge.style.background='#f5b942';badge.style.color='#1d262e';}
+      h.append(badge);
+      const p=document.createElement('p');p.textContent=item.pitch;
+      const meta=document.createElement('p');meta.style.fontSize='12px';meta.style.color='#7a6d60';meta.textContent=`Posted by ${item.author||'Student'}`;
+      card.append(h,p,meta);
+      listEl.append(card);
+    }
+  }
+  renderNotices();
+  menuOpen=true;
+  reset();
+  dlg.showModal();
+}
+
 action.onclick=()=>{
   if(!seated&&!currentTier&&nearbyStudent){
     window.openPlazaPlayer?.(nearbyStudent.id);
     return;
   }
   if(!seated&&!currentTier&&nearbyKiosk){
+    if(nearbyKiosk.id==='notice'){
+      openNoticeBoard();
+      return;
+    }
     const msg=nearbyKiosk.messages[nearbyKiosk.idx%nearbyKiosk.messages.length];
     nearbyKiosk.idx++;
     showPlazaToast(msg,3400);
