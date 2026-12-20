@@ -124,6 +124,126 @@ menuBoard.position.set(22.9*Math.cos(219.5*Math.PI/180),1.82,22.9*Math.sin(219.5
 menuBoard.lookAt(0,1.82,0);
 scene.add(menuBoard);
 
+// === Vibrant Student Plaza Decorations & Interactive Campus Stalls ===
+const interactiveKiosks=[];
+{
+  // 1. Warm overhead fairy string lights arcing above the courtyard & seating steps.
+  const bulbGeo=new T.SphereGeometry(.09,6,5);
+  const bulbMats=[
+    new T.MeshBasicMaterial({color:0xffdf8c}),
+    new T.MeshBasicMaterial({color:0xffae52}),
+    new T.MeshBasicMaterial({color:0xfff4cf})
+  ];
+  const arcs=[[20,58,6.6],[60,115,6.8],[192,252,6.8],[260,300,6.6]];
+  for(const [aStart,aEnd,topY] of arcs){
+    const count=12;
+    for(let i=0;i<=count;i++){
+      const t=i/count;
+      const deg=aStart+(aEnd-aStart)*t;
+      const rad=deg*Math.PI/180;
+      const r=19.8;
+      const sag=Math.sin(t*Math.PI)*1.15;
+      const bulb=new T.Mesh(bulbGeo,bulbMats[i%bulbMats.length]);
+      bulb.position.set(Math.cos(rad)*r,topY-sag,Math.sin(rad)*r);
+      scene.add(bulb);
+    }
+  }
+
+  // 2. Terracotta planters with coastal greenery & magenta/marigold bougainvillea accents.
+  const potGeo=new T.CylinderGeometry(.42,.32,.56,8);
+  const potMat=new T.MeshStandardMaterial({color:0xa64b37,roughness:.85});
+  const bushGeo=new T.DodecahedronGeometry(.48,0);
+  const leafMat=new T.MeshStandardMaterial({color:0x3f7a4d,roughness:.9});
+  const bloomMats=[
+    new T.MeshStandardMaterial({color:0xe84a7a,roughness:.75}),
+    new T.MeshStandardMaterial({color:0xf5a623,roughness:.75})
+  ];
+  const planterAngles=[4,50,122,184,256,304];
+  planterAngles.forEach((deg,idx)=>{
+    const rad=deg*Math.PI/180,r=19.2;
+    const x=Math.cos(rad)*r,z=Math.sin(rad)*r;
+    const group=new T.Group();
+    group.position.set(x,.6,z);
+    const pot=new T.Mesh(potGeo,potMat);pot.position.y=.28;group.add(pot);
+    const bush=new T.Mesh(bushGeo,leafMat);bush.position.y=.76;bush.scale.set(1.05,.92,1.05);group.add(bush);
+    const bloom=new T.Mesh(new T.DodecahedronGeometry(.22,0),bloomMats[idx%bloomMats.length]);
+    bloom.position.set(.26,.95,.18);group.add(bloom);
+    const bloom2=new T.Mesh(new T.DodecahedronGeometry(.18,0),bloomMats[(idx+1)%bloomMats.length]);
+    bloom2.position.set(-.22,.88,-.16);group.add(bloom2);
+    scene.add(group);
+  });
+
+  // 3. Approachable stair-edge accent strips along the circular seating tiers.
+  const stripMat=new T.MeshBasicMaterial({color:0xf5b942,side:T.DoubleSide,transparent:true,opacity:.36});
+  for(const [startDeg,endDeg] of [[8,48],[258,298]]){
+    const arc=(endDeg-startDeg)*Math.PI/180;
+    for(let row=0;row<4;row++){
+      const r=22.06+row*.65,y=.955+row*.34;
+      const ring=new T.Mesh(new T.RingGeometry(r,r+.09,24,1,startDeg*Math.PI/180,arc),stripMat);
+      ring.rotation.x=Math.PI/2;
+      ring.position.y=y;
+      scene.add(ring);
+    }
+  }
+
+  // 4. Extra interactive campus stalls & notice board around the courtyard perimeter.
+  const stallRingGeo=new T.RingGeometry(.92,1.12,28);
+  function addKiosk({id,deg,radius=17.4,title,sub,bg,accent,prompt,messages}){
+    const rad=deg*Math.PI/180,x=Math.cos(rad)*radius,z=Math.sin(rad)*radius;
+    const g=new T.Group();g.position.set(x,.6,z);
+    // Wooden counter + colorful awning
+    const base=new T.Mesh(new T.BoxGeometry(2.1,1.02,.85),new T.MeshStandardMaterial({color:0x6b432b,roughness:.88}));
+    base.position.y=.51;g.add(base);
+    const top=new T.Mesh(new T.BoxGeometry(2.26,.09,.98),new T.MeshStandardMaterial({color:0xeee2c9,roughness:.75}));
+    top.position.y=1.05;g.add(top);
+    for(const px of [-.95,.95]){
+      const post=new T.Mesh(new T.CylinderGeometry(.045,.045,2.25,6),new T.MeshStandardMaterial({color:0x422c20,roughness:.85}));
+      post.position.set(px,1.12,-.32);g.add(post);
+    }
+    const awning=new T.Mesh(new T.BoxGeometry(2.45,.12,1.28),new T.MeshStandardMaterial({color:new T.Color(accent),roughness:.7}));
+    awning.position.set(0,2.24,.08);awning.rotation.x=.16;g.add(awning);
+    const board=new T.Mesh(new T.PlaneGeometry(2.2,.56),makeSign([title,sub],bg,'#fff9eb',accent,512,128));
+    board.position.set(0,2.52,.18);g.add(board);
+    g.lookAt(0,.6,0);
+    scene.add(g);
+
+    const ring=new T.Mesh(stallRingGeo,new T.MeshBasicMaterial({color:new T.Color(accent),side:T.DoubleSide,transparent:true,opacity:.72}));
+    ring.rotation.x=-Math.PI/2;
+    ring.position.set(Math.cos(rad)*(radius-1.35),.618,Math.sin(rad)*(radius-1.35));
+    scene.add(ring);
+
+    interactiveKiosks.push({id,x:Math.cos(rad)*(radius-1.35),z:Math.sin(rad)*(radius-1.35),prompt,messages,idx:0,ring});
+  }
+
+  addKiosk({
+    id:'kaapi',deg:148,title:'FILTER KAAPI & GOLI BAJE',sub:'Udupi Style · Hot & Frothy',
+    bg:'#241b16',accent:'#f5a623',prompt:'Check Kaapi stall [E]',
+    messages:[
+      'Filter kaapi poured from 2 feet up — aroma unlocked!',
+      'Fresh goli baje + coconut chutney just hit the counter.',
+      'Warning: “just one quick kaapi” lasts two lectures.'
+    ]
+  });
+  addKiosk({
+    id:'xerox',deg:76,title:'XEROX & MAGGI CORNER',sub:'Notes ₹2 · Extra Masala',
+    bg:'#172633',accent:'#4ecdc4',prompt:'Check Xerox & Maggi [E]',
+    messages:[
+      'Lab record spiral-binding queue: 14 people ahead of you.',
+      '2-minute Maggi with extra masala — estimated wait 12 mins.',
+      'Tip: ask for the previous batch’s solved assignment.'
+    ]
+  });
+  addKiosk({
+    id:'notice',deg:332,title:'CAMPUS NOTICE BOARD',sub:'Events · Clubs · Lost Umbrellas',
+    bg:'#231f2e',accent:'#ff758f',prompt:'Read Notice Board [E]',
+    messages:[
+      'End Point sunrise walk: 5:30 AM (actual turnout: 2 people).',
+      'Lost & Found: 37 black umbrellas currently claiming immunity.',
+      'Reminder: check your attendance before skipping that 8 AM!'
+    ]
+  });
+}
+
 // Subtle steam puffs over the brass chai samovar (disabled automatically on low quality / reduced motion).
 const steamPuffs=[];
 {
@@ -347,15 +467,22 @@ onkeydown=e=>{
   if(e.code==='KeyE'&&!e.repeat)action.click();
 };
 onkeyup=e=>keys.delete(e.code);
-let nearbyStudent=null,currentTier=null,emoteText='',emoteUntil=0;
+let nearbyStudent=null,nearbyKiosk=null,currentTier=null,emoteText='',emoteUntil=0;
+function showPlazaToast(text,ms=2800){
+  const toast=document.querySelector('#hud-toast');
+  if(!toast)return;
+  toast.textContent=text;
+  toast.classList.add('visible');
+  clearTimeout(window._emoteToastTimer);
+  window._emoteToastTimer=setTimeout(()=>toast.classList.remove('visible'),ms);
+}
 const EMOTES=['Hey Machaa!','Chai at SP?','75% pls','KC in 5?','Malpe plan?','8 AM? Nah.','Scene guru?','Auto? Meter!'];
 let emoteIndex=0;
 function triggerEmote(){
   emoteText=EMOTES[emoteIndex%EMOTES.length];
   emoteIndex++;
   emoteUntil=performance.now()+2800;
-  const toast=document.querySelector('#hud-toast');
-  if(toast){toast.textContent=`You yelled: “${emoteText}” [G]`;toast.classList.add('visible');clearTimeout(window._emoteToastTimer);window._emoteToastTimer=setTimeout(()=>toast.classList.remove('visible'),2000);}
+  showPlazaToast(`You yelled: “${emoteText}” [G]`,2000);
   const me=avatars.get(self);
   if(me){
     if(me.statusBubble){me.root.remove(me.statusBubble);me.statusBubble.material.map?.dispose();me.statusBubble.material.dispose();me.statusBubble=null;}
@@ -371,6 +498,12 @@ addEventListener('keydown',e=>{
 action.onclick=()=>{
   if(!seated&&!currentTier&&nearbyStudent){
     window.openPlazaPlayer?.(nearbyStudent.id);
+    return;
+  }
+  if(!seated&&!currentTier&&nearbyKiosk){
+    const msg=nearbyKiosk.messages[nearbyKiosk.idx%nearbyKiosk.messages.length];
+    nearbyKiosk.idx++;
+    showPlazaToast(msg,3400);
     return;
   }
   queued=seated?'stand':'sit';action.disabled=true;sendInput(true);
@@ -504,6 +637,7 @@ function applyState(state,received=performance.now(),sent=received){
   }
   const me=realtimePlayers.get(self);
   nearbyStudent=null;
+  nearbyKiosk=null;
   if(me){
     let bestDist=3.6;
     for(const other of realtimePlayers.values()){
@@ -511,9 +645,14 @@ function applyState(state,received=performance.now(),sent=received){
       const d=Math.hypot(other.x-me.x,other.z-me.z);
       if(d<bestDist){bestDist=d;nearbyStudent=other;}
     }
-    action.disabled=!seated&&!currentTier&&!nearbyStudent;
+    let bestKioskDist=2.9;
+    for(const k of interactiveKiosks){
+      const d=Math.hypot(k.x-me.x,k.z-me.z);
+      if(d<bestKioskDist){bestKioskDist=d;nearbyKiosk=k;}
+    }
+    action.disabled=!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
     const meetName=(nearbyStudent?.name||'Student').split(/\s+/)[0];
-    action.textContent=seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyStudent?`Meet ${meetName} [E]`:'Approach steps';
+    action.textContent=seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyStudent?`Meet ${meetName} [E]`:nearbyKiosk?nearbyKiosk.prompt:'Approach steps';
   }
   if(!state.partial)for(const [id,a] of avatars)if(!realtimePlayers.has(id)){disposeAvatar(a);avatars.delete(id);}
   const selfName=realtimePlayers.get(self)?.name||'Student';
