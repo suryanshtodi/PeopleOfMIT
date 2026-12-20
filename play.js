@@ -152,6 +152,39 @@ function label(text){
   return sprite;
 }
 
+function statusBubble(text){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='rgba(255, 250, 240, 0.94)';
+  ctx.strokeStyle='rgba(245, 185, 66, 0.9)';
+  ctx.lineWidth=4;
+  ctx.beginPath();
+  ctx.roundRect(14,8,484,66,33);
+  ctx.fill();ctx.stroke();
+  // Small speech pointer tail
+  ctx.beginPath();
+  ctx.moveTo(244,72);ctx.lineTo(256,88);ctx.lineTo(268,72);
+  ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1d262e';ctx.font='700 28px system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText(text.slice(0,30),256,50);
+  const map=new T.CanvasTexture(canvas);
+  map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,depthTest:true,transparent:true}));
+  sprite.scale.set(1.48,.28,1);
+  return sprite;
+}
+
+function playerIntentText(p){
+  const bio=(p.bio||'').trim();
+  if(bio)return bio.length>30?bio.slice(0,29)+'…':bio;
+  if(p.effect?.lastUsed==='noodles'&&(p.effect?.useEnd||0)>Date.now()-clockOffset)return 'Eating hot noodles';
+  if(p.effect?.lastUsed==='chai'&&(p.effect?.useEnd||0)>Date.now()-clockOffset)return 'Grabbing chai';
+  if(p.nearShop)return 'At Chai & Noodles';
+  if(p.seat>=0)return 'Chilling on steps';
+  if(p.umbrella)return 'Monsoon stroll';
+  return '';
+}
+
 // Spatial grid cells (5x5m) so camera probes only intersect 1–4 nearby cells instead of the entire plaza.
 plaza.updateMatrixWorld(true);
 const CELL_SIZE=5;
@@ -191,8 +224,9 @@ function collectRayCells(origin,dir,dist,out){
   return out;
 }
 
-const keys=new Set(),avatars=new Map();
+const keys=new Set(),avatars=new Map(),realtimePlayers=new Map();
 let token='',self,angle=-1.9,stickX=0,stickY=0,queued='',seated=false;
+let realtimeUrl='',realtimeToken='',realtimeRoom='',positionProof='';
 
 // Shared geometry & material cache across all 16 avatars (cuts draw-call state churn dramatically).
 const SHIRT_THEMES={
@@ -295,6 +329,7 @@ function avatar(shirtKey){
 function disposeAvatar(a){
   scene.remove(a.root);
   if(a.nameLabel){a.nameLabel.material.map?.dispose();a.nameLabel.material.dispose();}
+  if(a.statusBubble){a.statusBubble.material.map?.dispose();a.statusBubble.material.dispose();}
   if(a.napLabel){a.napLabel.material.map?.dispose();a.napLabel.material.dispose();}
 }
 
@@ -312,7 +347,33 @@ onkeydown=e=>{
   if(e.code==='KeyE'&&!e.repeat)action.click();
 };
 onkeyup=e=>keys.delete(e.code);
-action.onclick=()=>{queued=seated?'stand':'sit';action.disabled=true;};
+let nearbyStudent=null,currentTier=null,emoteText='',emoteUntil=0;
+const EMOTES=['Hey Machaa!','Chai at SP?','75% pls','KC in 5?','Malpe plan?','8 AM? Nah.','Scene guru?','Auto? Meter!'];
+let emoteIndex=0;
+function triggerEmote(){
+  emoteText=EMOTES[emoteIndex%EMOTES.length];
+  emoteIndex++;
+  emoteUntil=performance.now()+2800;
+  const toast=document.querySelector('#hud-toast');
+  if(toast){toast.textContent=`You yelled: “${emoteText}” [G]`;toast.classList.add('visible');clearTimeout(window._emoteToastTimer);window._emoteToastTimer=setTimeout(()=>toast.classList.remove('visible'),2000);}
+  const me=avatars.get(self);
+  if(me){
+    if(me.statusBubble){me.root.remove(me.statusBubble);me.statusBubble.material.map?.dispose();me.statusBubble.material.dispose();me.statusBubble=null;}
+    me.statusBubble=statusBubble(emoteText);me.statusBubble.position.y=2.48;me.root.add(me.statusBubble);
+    me.intent=emoteText;
+  }
+}
+addEventListener('keydown',e=>{
+  if(menuOpen||isTyping(e)||e.repeat)return;
+  if(e.code==='KeyG')triggerEmote();
+});
+action.onclick=()=>{
+  if(!seated&&!currentTier&&nearbyStudent){
+    window.openPlazaPlayer?.(nearbyStudent.id);
+    return;
+  }
+  queued=seated?'stand':'sit';action.disabled=true;sendInput(true);
+};
 function joystick(e){
   const r=pad.getBoundingClientRect();
   stickX=(e.clientX-r.left-r.width/2)/42;stickY=(e.clientY-r.top-r.height/2)/42;
@@ -328,7 +389,7 @@ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId=
 
 const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Student Plaza 3D scene');let previous=0,previousY=0,pitch=.44,mobileRun=false,lookPointer=null;
 const jump=document.querySelector('#jump-btn')||(()=>{const b=document.createElement('button');b.textContent='Jump';document.querySelector('footer').prepend(b);return b;})();
-jump.onclick=()=>queued='jump';
+jump.onclick=()=>{queued='jump';sendInput(true);};
 addEventListener('keydown',e=>{if(!menuOpen&&!isTyping(e)&&e.code==='Space'){e.preventDefault();if(!e.repeat)queued='jump';}});
 document.querySelector('#run').onclick=e=>{mobileRun=!mobileRun;e.currentTarget.setAttribute('aria-pressed',String(mobileRun));};
 const cameraHint=document.querySelector('#camera-hint');
@@ -373,54 +434,48 @@ document.addEventListener('pointerlockerror',captureFailed);
 async function post(path,body){
   return fetch(path,{
     method:'POST',
-    headers:{'x-plaza':'1',...(token?{authorization:token}:{}),...(body?{'Content-Type':'application/json'}:{})},
+    headers:{'x-plaza':'1',...(token?{authorization:token}:{}),...(positionProof?{'x-plaza-position':positionProof}:{}),...(body?{'Content-Type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined,
     cache:'no-store',
     signal:AbortSignal.timeout(2500)
   });
 }
 
-let sequence=0,inFlight=0,lastSnapshot=0,clockOffset=Infinity,renderClock=0,networkDelay=100;
+let sequence=0,lastSnapshot=0,clockOffset=Infinity,renderClock=0,networkDelay=260,realtime=null,reconnectTimer=0,lastInputSent=0,inputPending=false;
 let actionSequence=0,pendingAction=null;
 
 async function enter(){
   const joined=await chooseAccount(payload=>payload.demoAccount?post(`/join?account=${payload.demoAccount}`,{}):post('/join',payload));
   if(!joined?.token){status.textContent='Could not join. Reload to try again.';return false;}
-  ({token,id:self}=joined);
+  ({token,id:self}=joined);realtimeUrl=joined.realtimeUrl||'';realtimeToken=joined.realtimeToken||'';realtimeRoom=joined.room||'';
   updateMenu=createPilotMenu(token,open=>{menuOpen=open;reset();},nextSettings=>{
     settings=nextSettings;
     saveSettings(settings);
     applyRendererSettings();
-  });
+  },()=>positionProof);
+  connectRealtime();
   return true;
 }
 
-async function tick(){
-  if(inFlight>=6)return;
-  inFlight++;const sent=performance.now();
-  try{
-    const x=stickX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
-    const z=stickY+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
-    if(queued){pendingAction={id:++actionSequence,command:queued};queued='';}
-    const cmd=pendingAction?.command??'',actionId=pendingAction?.id??0;
-    const sprint=mobileRun||keys.has('ShiftLeft')||keys.has('ShiftRight');
-    const r=await post('/tick?'+new URLSearchParams({...(roomEpoch?{epoch:roomEpoch}:{}),seq:++sequence,actionId,x:x*Math.cos(angle)+z*Math.sin(angle),z:z*Math.cos(angle)-x*Math.sin(angle),action:cmd,sprint:sprint?'1':'0'}));
-    if(r.status===401){status.textContent='Session expired. Reload to join again.';return;}
-    const state=await r.json();
-    updateMenu(state);
-    if(pendingAction&&state.actionAck>=pendingAction.id)pendingAction=null;
-    if(state.time<=lastSnapshot)return;
-    if(roomEpoch&&roomEpoch!==state.epoch){
-      for(const a of avatars.values())disposeAvatar(a);
-      avatars.clear();pendingAction=null;queued='';reset();renderClock=0;
-    }
-    roomEpoch=state.epoch;
-    lastSnapshot=state.time;
-    const received=performance.now();clockOffset=Math.min(clockOffset,received-state.time);
-    networkDelay=T.MathUtils.lerp(networkDelay,Math.min(500,100+(received-sent)*.35),.1);
-    if(!renderClock)renderClock=state.time-networkDelay;
+function applyState(state,received=performance.now(),sent=received){
+  if(state.positionProof)positionProof=state.positionProof;
+  if(pendingAction&&state.actionAck>=pendingAction.id)pendingAction=null;
+  if(state.time<lastSnapshot)return;
+  if(roomEpoch&&roomEpoch!==state.epoch){
+    for(const a of avatars.values())disposeAvatar(a);
+    avatars.clear();pendingAction=null;queued='';reset();renderClock=0;
+  }
+  roomEpoch=state.epoch;
+  lastSnapshot=state.time;
+  clockOffset=Math.min(clockOffset,received-state.time);
+  const interpolationDelay=realtimeUrl?350:260;
+  networkDelay=T.MathUtils.lerp(networkDelay,T.MathUtils.clamp(Math.max(interpolationDelay,received-sent),interpolationDelay,420),.06);
+  if(!renderClock)renderClock=state.time-networkDelay;
 
-    for(const p of state.players){
+  if(!state.partial)realtimePlayers.clear();
+  for(const p of state.players)realtimePlayers.set(p.id,p);
+  updateMenu(state.partial?{...state,players:[...realtimePlayers.values()]}:state);
+  for(const p of state.players){
       let a=avatars.get(p.id);
       if(a&&a.shirt!==p.shirt){disposeAvatar(a);avatars.delete(p.id);a=null;}
       if(!a){a=avatar(p.shirt);a.shirt=p.shirt;avatars.set(p.id,a);a.root.position.set(p.x,p.y,p.z);}
@@ -435,21 +490,76 @@ async function tick(){
         if(a.nameLabel){a.root.remove(a.nameLabel);a.nameLabel.material.map.dispose();a.nameLabel.material.dispose();}
         a.nameLabel=label(displayName);a.nameLabel.position.y=2.16;a.root.add(a.nameLabel);a.name=displayName;
       }
+      const intent=(p.id===self&&performance.now()<emoteUntil)?emoteText:playerIntentText(p);
+      if(a.intent!==intent){
+        if(a.statusBubble){a.root.remove(a.statusBubble);a.statusBubble.material.map.dispose();a.statusBubble.material.dispose();a.statusBubble=null;}
+        if(intent){a.statusBubble=statusBubble(intent);a.statusBubble.position.y=2.48;a.root.add(a.statusBubble);}
+        a.intent=intent;
+      }
       if(p.id===self){
         seated=p.seat>=0;
-        action.disabled=!seated&&!state.tier;
-        action.textContent=seated?'Stand up [E]':state.tier?'Sit · tier '+state.tier+' [E]':'Approach steps';
+        currentTier=state.tier||null;
       }
+  }
+  const me=realtimePlayers.get(self);
+  nearbyStudent=null;
+  if(me){
+    let bestDist=3.6;
+    for(const other of realtimePlayers.values()){
+      if(other.id===self||Math.abs(other.y-me.y)>2.2)continue;
+      const d=Math.hypot(other.x-me.x,other.z-me.z);
+      if(d<bestDist){bestDist=d;nearbyStudent=other;}
     }
-    for(const [id,a] of avatars)if(!state.players.some(p=>p.id===id)){disposeAvatar(a);avatars.delete(id);}
-    const selfName=state.players.find(p=>p.id===self)?.name||'Student';
-    status.textContent=`${selfName} · ${state.room} · ${state.players.length}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
-  }catch{status.textContent='Reconnecting…';action.disabled=true;}finally{inFlight--;}
+    action.disabled=!seated&&!currentTier&&!nearbyStudent;
+    const meetName=(nearbyStudent?.name||'Student').split(/\s+/)[0];
+    action.textContent=seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyStudent?`Meet ${meetName} [E]`:'Approach steps';
+  }
+  if(!state.partial)for(const [id,a] of avatars)if(!realtimePlayers.has(id)){disposeAvatar(a);avatars.delete(id);}
+  const selfName=realtimePlayers.get(self)?.name||'Student';
+  status.textContent=`${selfName} · ${state.room} · ${realtimePlayers.size}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
 }
+function inputFrame(){
+  const x=stickX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+  const z=stickY+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
+  if(queued){pendingAction={id:++actionSequence,command:queued};queued='';}
+  return {type:'input',seq:++sequence,x:x*Math.cos(angle)+z*Math.sin(angle),z:z*Math.cos(angle)-x*Math.sin(angle),sprint:mobileRun||keys.has('ShiftLeft')||keys.has('ShiftRight'),action:pendingAction?.command??'',actionId:pendingAction?.id??0};
+}
+function sendInput(force=false){
+  if(realtime?.readyState!==WebSocket.OPEN)return;
+  const now=performance.now(),hasAction=!!queued||!!pendingAction;
+  const inputInterval=realtimeUrl?333:250;
+  if(!force&&!hasAction&&now-lastInputSent<inputInterval){inputPending=true;return;}
+  realtime.send(JSON.stringify(inputFrame()));lastInputSent=now;inputPending=false;window._lastRealtimeInput=Date.now();
+}
+async function connectRealtime(){
+  if(!token)return;
+  clearTimeout(reconnectTimer);
+  if(realtimeUrl){
+    try{const refreshed=await post('/realtime-token');if(!refreshed.ok)throw Error('Session expired');const data=await refreshed.json();realtimeToken=data.token;realtimeRoom=data.room||realtimeRoom;}
+    catch{status.textContent='Reconnecting…';reconnectTimer=setTimeout(connectRealtime,2000);return;}
+  }
+  const url=new URL(realtimeUrl||'/realtime',location.href);url.protocol=url.protocol==='https:'?'wss:':url.protocol==='http:'?'ws:':url.protocol;
+  if(realtimeUrl&&realtimeRoom)url.searchParams.set('room',realtimeRoom);
+  const ws=new WebSocket(url);realtime=ws;let openedAt=performance.now();
+  ws.addEventListener('open',()=>{ws.send(JSON.stringify({type:'join',token:realtimeToken||token}));sendInput();});
+  ws.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='state')applyState(state);else if(state.type==='room-move'){realtimeToken=state.token||realtimeToken;realtimeRoom=state.room||realtimeRoom;ws.close();}}catch{}});
+  ws.addEventListener('close',event=>{if(realtime===ws){realtime=null;if(event.code===4003){status.textContent='Session ended. Reload to sign in again.';action.disabled=true;return;}status.textContent='Reconnecting…';action.disabled=true;reconnectTimer=setTimeout(connectRealtime,1500);}});
+  ws.addEventListener('error',()=>ws.close());
+}
+addEventListener('plaza-realtime-refresh',event=>{
+  realtimeToken=event.detail?.token||realtimeToken;
+  const nextRoom=event.detail?.room||realtimeRoom;
+  if(nextRoom!==realtimeRoom){realtimeRoom=nextRoom;realtime?.close();return;}
+  if(realtime?.readyState===WebSocket.OPEN)realtime.send(JSON.stringify({type:'refresh',token:realtimeToken}));
+});
 
-addEventListener('pagehide',()=>{if(token)fetch('/leave',{method:'POST',headers:{'x-plaza':'1',authorization:token},keepalive:true}).catch(()=>{});});
-if(await enter()){tick();setInterval(tick,50);}
-for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(!menuOpen&&!isTyping(e)&&!e.repeat&&/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code))tick();});
+addEventListener('pagehide',()=>{clearTimeout(reconnectTimer);realtime?.close();if(token)fetch('/leave',{method:'POST',headers:{'x-plaza':'1',authorization:token},keepalive:true}).catch(()=>{});});
+if(await enter())setInterval(()=>{
+  const moving=Math.hypot(stickX,stickY)>0.02||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k));
+  if(inputPending||moving||queued||pendingAction||Date.now()-(window._lastRealtimeInput||0)>10000){sendInput();window._lastRealtimeInput=Date.now();}
+},realtimeUrl?333:250);
+if(realtimeUrl)setInterval(()=>{post('/session-heartbeat').then(r=>{if(r.status===401)realtime?.close(4003,'Session inactive');}).catch(()=>{});},20000);
+for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(!menuOpen&&!isTyping(e)&&/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)){if(type==='keydown')keys.add(e.code);else keys.delete(e.code);if(!e.repeat)sendInput(true);}});
 
 const ray=new T.Raycaster(),focus=new T.Vector3(),offset=new T.Vector3();
 const probe=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),_corr=new T.Vector3(),_localCells=[];
@@ -524,11 +634,7 @@ renderer.setAnimationLoop(time=>{
       a.target.set(first.x,first.y,first.z);a.yaw=first.yaw;a.sitting=first.sitting;a.airborne=first.airborne;a.vy=first.vy;
       if(next){
         const alpha=T.MathUtils.clamp((renderAt-first.time)/(next.time-first.time||1),0,1);
-        a.target.set(
-          first.x+(next.x-first.x)*alpha,
-          first.y+(next.y-first.y)*alpha,
-          first.z+(next.z-first.z)*alpha
-        );
+        a.target.set(T.MathUtils.lerp(first.x,next.x,alpha),T.MathUtils.lerp(first.y,next.y,alpha),T.MathUtils.lerp(first.z,next.z,alpha));
         a.yaw+=Math.atan2(Math.sin(next.yaw-first.yaw),Math.cos(next.yaw-first.yaw))*alpha;
         if(next.sitting!==first.sitting)a.sitting=next.sitting;
       }

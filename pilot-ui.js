@@ -190,8 +190,8 @@ export async function chooseAccount(tryJoin){
   });
 }
 
-export function createPilotMenu(token,onPause,onSettingsChange){
-  let state={},account=null,busy=false,activeTab='Profile',confirmOpen=false;
+export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=()=> ''){
+  let state={},account=null,busy=false,activeTab='Profile',confirmOpen=false,inspectTargetId=null;
   const TABS=[
     ['Profile','1'],
     ['People','2'],
@@ -242,9 +242,11 @@ export function createPilotMenu(token,onPause,onSettingsChange){
   }
 
   async function api(body={},key=token,path='/account'){
-    const r=await fetch(path,{method:'POST',headers:{'x-plaza':'1',authorization:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const proof=getPositionProof();
+    const r=await fetch(path,{method:'POST',headers:{'x-plaza':'1',authorization:key,...(proof?{'x-plaza-position':proof}:{}),'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await r.json();
     if(!r.ok)throw Error(data.error||'Session ended. Reload to sign in again.');
+    if(data.realtimeToken){window.dispatchEvent(new CustomEvent('plaza-realtime-refresh',{detail:{token:data.realtimeToken,room:data.realtimeRoom}}));}
     return data;
   }
   function node(tag,text='',parent=section,cls=''){
@@ -353,11 +355,22 @@ export function createPilotMenu(token,onPause,onSettingsChange){
       fields.name=nameInput;
       if(account.collegeId)node('p','Locked to your real name from College ID ('+account.collegeId+').',form);
 
-      for(const [key,labelText,max] of [['bio','Short bio',160],['course','Course',40],['branch','Branch',60],['year','Graduation year',4]]){
+      for(const [key,labelText,max] of [['bio','Vibe bubble (shown above your head)',160],['course','Course',40],['branch','Branch',60],['year','Graduation year',4]]){
         const l=node('label',labelText,form,'field');
         const input=document.createElement('input');
         input.value=account[key]||'';input.maxLength=max;
+        if(key==='bio')input.placeholder='e.g. Chai break? / Steps hangout / Gaming squad';
         l.append(input);fields[key]=input;
+        if(key==='bio'){
+          const presets=node('div','',form,'row-actions');
+          presets.style.marginTop='-4px';
+          for(const preset of ['Chai at SP?','Maggi run!','75% club','Malpe plan?','Bunking 8 AM','Filter kaapi','KC hangout','Steps chill']){
+            const chip=node('button',preset,presets,'btn-secondary');
+            chip.type='button';
+            chip.style.cssText='min-height:30px;padding:4px 10px;font-size:12px;border-radius:999px';
+            chip.onclick=()=>{fields.bio.value=preset;fields.bio.focus();};
+          }
+        }
       }
 
       const swatchWrap=node('div','',form,'field');
@@ -410,6 +423,11 @@ export function createPilotMenu(token,onPause,onSettingsChange){
       for(const id of ids){
         const p=state.players?.find(q=>q.id===id);
         const card=node('div','',grid,'ui-card');
+        card.id=`player-card-${id}`;
+        if(inspectTargetId===id){
+          card.style.outline='2px solid #f5b942';
+          card.style.outlineOffset='2px';
+        }
         const h=node('h3',p?.name||`Student ${id}`,card);
         if(p?.collegeVerified)node('span','Verified',h,'badge-verified');
         if(p)node('p',[p.course,p.branch,p.year,p.bio].filter(Boolean).join(' · ')||'In the plaza',card);
@@ -696,6 +714,10 @@ export function createPilotMenu(token,onPause,onSettingsChange){
     }
   });
 
+  window.openPlazaPlayer=async id=>{
+    inspectTargetId=id;
+    await openTab('People',`#player-card-${id}`);
+  };
   return next=>{
     state=next;
     shop.innerHTML=(next.nearShop?'At Canteen ':'Canteen · '+next.shopDistance+' m ')+'<kbd class="kbd-badge" aria-hidden="true">C</kbd>';

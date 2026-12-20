@@ -1,10 +1,46 @@
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId} from './pilot-store.mjs';
 import {partyService} from './parties.mjs';
 const adminKey=randomUUID();let pilotOpen=true;
+const realtimeSecret=process.env.PLAZA_REALTIME_SECRET||'';
+if(process.env.REALTIME_WS_URL&&realtimeSecret.length<32)throw Error('Set PLAZA_REALTIME_SECRET to the shared 32+ character secret before enabling REALTIME_WS_URL');
+function realtimeToken(account,player){
+  if(!process.env.REALTIME_WS_URL)return undefined;
+  if(realtimeSecret.length<32)throw Error('PLAZA_REALTIME_SECRET must be at least 32 characters when REALTIME_WS_URL is set');
+  const claims={uid:String(account.id),room:player.room,epoch:player.epoch,exp:Date.now()+24*60*60*1000,
+    profile:publicProfile(account),blockedIds:account.blocked.map(String),equipped:account.equipped||'none',
+    effect:account.effects?{...account.meters,napEnd:account.napEnd,useStart:account.useStart||0,useEnd:account.useEnd||0,lastUsed:account.lastUsed||''}:{chai:0,noodles:0}};
+  const payload=Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const signature=createHmac('sha256',realtimeSecret).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+function acceptPositionProof(value,player){
+  if(!process.env.REALTIME_WS_URL||!value||realtimeSecret.length<32)return false;
+  const [payload,signature,...extra]=value.split('.');if(!payload||!signature||extra.length)return false;
+  let supplied;try{supplied=Buffer.from(signature,'base64url');}catch{return false;}
+  const expected=createHmac('sha256',realtimeSecret).update(payload).digest();if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return false;
+  let claims;try{claims=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));}catch{return false;}
+  const age=Date.now()-Number(claims.iat);
+  if(claims.uid!==String(player.id)||claims.room!==player.room||claims.epoch!==player.epoch||!Number.isFinite(age)||age< -1000||age>10000||![claims.x,claims.y,claims.z].every(Number.isFinite)||Math.hypot(claims.x,claims.z)>30||claims.y<0||claims.y>10)return false;
+  player.x=claims.x;player.y=claims.y;player.z=claims.z;player.realtimeProofAt=claims.iat;return true;
+}
+async function notifyRealtimeControl(updates){
+  if(!process.env.REALTIME_WS_URL||!realtimeSecret||!updates.length)return;
+  const endpoint=new URL(process.env.REALTIME_CONTROL_URL||'/control',process.env.REALTIME_WS_URL);
+  endpoint.protocol=endpoint.protocol==='wss:'?'https:':endpoint.protocol==='ws:'?'http:':endpoint.protocol;
+  endpoint.search='';
+  const groups=new Map();for(const update of updates){const list=groups.get(update.fromRoom)||[];list.push(update);groups.set(update.fromRoom,list);}
+  for(const roomUpdates of groups.values())for(let i=0;i<roomUpdates.length;i+=16){
+    const body=JSON.stringify({updates:roomUpdates.slice(i,i+16)}),signature=createHmac('sha256',realtimeSecret).update(body).digest('base64url');
+    try{
+      const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','x-plaza-control':signature},body,signal:AbortSignal.timeout(3500)});
+      if(!response.ok)console.warn('Realtime room control returned HTTP',response.status);
+    }catch(error){console.warn('Realtime room control could not reach Cloudflare:',error.message);}
+  }
+}
 // Kiosk is centred at 223° in bay 219–227°. The interaction pad is just in front of its counter.
 const SHOP_X=24.05*Math.cos(223*Math.PI/180),SHOP_Z=24.05*Math.sin(223*Math.PI/180);
 const nearShop=p=>Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<1.85&&p.y<2;
@@ -54,9 +90,12 @@ function nearest(p){
 setInterval(()=>{
   const now=Date.now();
   for(const [key,p] of players){
-    const account=getAccount(p.id);if(account.status!=='active'||!pilotOpen){players.delete(key);continue;}
+    const account=getAccount(p.id);if(account.status!=='active'||!pilotOpen){
+      if(process.env.REALTIME_WS_URL)void notifyRealtimeControl([{uid:p.id,fromRoom:p.room,action:'revoke'}]);
+      removePlayer(key);continue;
+    }
     if(settle(account).napEnd>Date.now()){p.dx=p.dz=0;continue;}
-    if(now-p.seen>30000){players.delete(key);continue;}
+    if(now-p.seen>30000){removePlayer(key);continue;}
     if(p.seat>=0)continue;
     if(now-p.seen>350)p.dx=p.dz=0;
     const step=p.sprint ? .19 : .095;
@@ -91,7 +130,11 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/admin'){
       if(req.headers.authorization!==adminKey)return reply(403,{error:'Moderator key required'});
       let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}const body=JSON.parse(raw);
-      if(body.type==='toggle'){pilotOpen=body.open===true;return reply(200,{open:pilotOpen});}
+      if(body.type==='toggle'){
+        pilotOpen=body.open===true;
+        if(!pilotOpen){await notifyRealtimeControl([...players.values()].map(p=>({uid:p.id,fromRoom:p.room,action:'revoke'})));for(const key of players.keys())removePlayer(key);}
+        return reply(200,{open:pilotOpen});
+      }
       return reply(200,moderate(body));
     }
     if(url.pathname==='/join'){
@@ -107,31 +150,46 @@ const server=http.createServer(async(req,res)=>{
         try{account=signInWithCollegeId(JSON.parse(raw||'{}'));}
         catch(e){return reply(e.message.includes('suspended')?403:400,{error:e.message});}
       }
-      for(const [key,q] of players)if(q.id===account.id)players.delete(key);
+      for(const [key,q] of players)if(q.id===account.id)removePlayer(key);
       const room=['plaza-1','plaza-2','plaza-3'].find(rm=>[...players.values()].filter(q=>q.room===rm).length<16);
       if(!room)return reply(403,{error:'All plaza rooms are full right now'});
       const occupants=[...players.values()].filter(q=>q.room===room).length;
       // Spawn around the exact plaza centre without stacking players on top of one another.
       const spawn=occupants===0?{x:0,z:0}:{x:Math.cos(occupants*2.399)*Math.min(4.2,1.1+occupants*.24),z:Math.sin(occupants*2.399)*Math.min(4.2,1.1+occupants*.24)};
       const token=randomUUID();
-      players.set(token,{id:account.id,room,epoch:randomUUID(),x:spawn.x,z:spawn.z,y:.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1});
-      return reply(200,{token,id:account.id,name:account.name,collegeId:account.collegeId||''});
+      const player={id:account.id,room,epoch:randomUUID(),x:spawn.x,z:spawn.z,y:.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1};
+      players.set(token,player);
+      return reply(200,{token,id:account.id,name:account.name,collegeId:account.collegeId||'',room,realtimeUrl:process.env.REALTIME_WS_URL||'',realtimeToken:realtimeToken(account,player)});
     }
     const p=players.get(req.headers.authorization);
     if(!p)return reply(401,{});
-    if(getAccount(p.id).status!=='active'||!pilotOpen){players.delete(req.headers.authorization);return reply(401,{});}
+    if(getAccount(p.id).status!=='active'||!pilotOpen){
+      if(process.env.REALTIME_WS_URL)await notifyRealtimeControl([{uid:p.id,fromRoom:p.room,action:'revoke'}]);
+      removePlayer(req.headers.authorization);return reply(401,{});
+    }
+    if(url.pathname==='/session-heartbeat'){p.seen=Date.now();return reply(200,{});}
+    if(url.pathname==='/realtime-token')return reply(200,{token:realtimeToken(getAccount(p.id),p),room:p.room});
     if(['/account','/intent','/confirm','/party'].includes(url.pathname)){
       let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}const body=JSON.parse(raw||'{}');
       if(players.get(req.headers.authorization)!==p||!pilotOpen||getAccount(p.id).status!=='active')return reply(401,{error:'Session changed; sign in again'});
-      try{const context={nearShop:nearShop(p),room:p.room,epoch:p.epoch};let result;
+      const positionVerified=acceptPositionProof(req.headers['x-plaza-position']||'',p);
+      if(process.env.REALTIME_WS_URL&&!positionVerified&&(['intent','confirm'].includes(url.pathname)||['purchase','use','refill'].includes(body.type)))return reply(403,{error:'Reconnect to the plaza before completing this action'});
+      try{const context={nearShop:nearShop(p),room:p.room,epoch:p.epoch};let result,controlUpdates=[];
       if(url.pathname==='/intent')result=issueIntent(p.id,body,context);
       else if(url.pathname==='/confirm')result=confirmIntent(p.id,body.intent,context);
-      else if(url.pathname==='/party')result=body.type?parties.action(p.id,body):parties.state(p.id);
+      else if(url.pathname==='/party'){
+        if(body.type){const rooms=new Map([...players.values()].map(q=>[q,q.room]));result=parties.action(p.id,body);for(const [q,oldRoom] of rooms)if(q.room!==oldRoom){moveSockets(q,oldRoom);if(process.env.REALTIME_WS_URL)controlUpdates.push({uid:q.id,fromRoom:oldRoom,toRoom:q.room,token:realtimeToken(getAccount(q.id),q)});}}
+        else result=parties.state(p.id);
+      }
       else {if(['purchase','use','refill'].includes(body.type))throw Error('Request a confirmation first');result=body.type?accountAction(p.id,body,nearShop(p)):settle(getAccount(p.id));}
       if(body.type==='block'){parties.onBlock(p.id,Number(body.target));p.x=0;p.z=0;p.y=.6;p.seat=-1;p.dx=p.dz=0;p.epoch=randomUUID();}
-      return reply(200,result);}catch(e){return reply(400,{error:e.message});}
+      const refresh=process.env.REALTIME_WS_URL&&(url.pathname==='/confirm'||!!body.type)?realtimeToken(getAccount(p.id),p):'';
+      if(body.type==='block'&&refresh)controlUpdates.push({uid:p.id,fromRoom:p.room,toRoom:p.room,token:refresh});
+      await notifyRealtimeControl(controlUpdates);
+      if(body.type==='block'&&!process.env.REALTIME_WS_URL)for(const peer of sockets.get(p.room)||[])peer.send(snapshotFor(peer.player));
+      return reply(200,refresh?{...result,realtimeToken:refresh,realtimeRoom:p.room}:result);}catch(e){return reply(400,{error:e.message});}
     }
-    if(url.pathname==='/leave'){players.delete(req.headers.authorization);return reply(200,{});}
+    if(url.pathname==='/leave'){removePlayer(req.headers.authorization);return reply(200,{});}
     if(url.pathname!=='/tick')return reply(404,{});
     const dx=Number(url.searchParams.get('x')),dz=Number(url.searchParams.get('z'));
     if(!Number.isFinite(dx)||!Number.isFinite(dz))return reply(400,{});
@@ -157,12 +215,87 @@ const server=http.createServer(async(req,res)=>{
     reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
 });
+// Tiny local WebSocket endpoint for the offline pilot. The production realtime
+// endpoint is a room Durable Object (see cloudflare/worker.mjs).
+const wsFrame=(value)=>{
+  const payload=Buffer.from(JSON.stringify(value));
+  if(payload.length<126)return Buffer.concat([Buffer.from([0x81,payload.length]),payload]);
+  if(payload.length<=65535){const head=Buffer.alloc(4);head[0]=0x81;head[1]=126;head.writeUInt16BE(payload.length,2);return Buffer.concat([head,payload]);}
+  const head=Buffer.alloc(10);head[0]=0x81;head[1]=127;head.writeBigUInt64BE(BigInt(payload.length),2);return Buffer.concat([head,payload]);
+};
+function readFrames(buffer,onText,onClose,onPong){
+  let offset=0;
+  while(buffer.length-offset>=2){
+    const start=offset,b0=buffer[offset++],b1=buffer[offset++],opcode=b0&15,masked=!!(b1&128);let length=b1&127;
+    if((b0&0x70)||!(b0&0x80)){onClose(1002);return Buffer.alloc(0);}
+    if(length===126){if(buffer.length-offset<2)return buffer.subarray(start);length=buffer.readUInt16BE(offset);offset+=2;}
+    else if(length===127){if(buffer.length-offset<8)return buffer.subarray(start);const wide=buffer.readBigUInt64BE(offset);if(wide>4096n){onClose(1009);return Buffer.alloc(0);}length=Number(wide);offset+=8;}
+    const maskBytes=masked?4:0;if(!masked){onClose(1002);return Buffer.alloc(0);}if(length>4096){onClose(1009);return Buffer.alloc(0);}if(buffer.length-offset<maskBytes+length)return buffer.subarray(start);
+    if(opcode>=8&&length>125){onClose(1002);return Buffer.alloc(0);}
+    const mask=buffer.subarray(offset,offset+4);offset+=4;const body=Buffer.from(buffer.subarray(offset,offset+length));offset+=length;
+    if(masked)for(let i=0;i<body.length;i++)body[i]^=mask[i&3];
+    if(opcode===8){onClose(1000);return buffer.subarray(offset);}
+    if(opcode===9){onPong(body);continue;}
+    if(opcode===1)onText(body.toString('utf8'));
+    else if(opcode!==10){onClose(1003);return Buffer.alloc(0);}
+  }
+  return buffer.subarray(offset);
+}
+let stateTime=Date.now();
+const nextStateTime=()=>stateTime=Math.max(Date.now(),stateTime+.01);
+function snapshotFor(p,changed=null){
+  const viewer=getAccount(p.id),visible=[...players.values()].filter(q=>q.room===p.room&&!blocked(viewer,getAccount(q.id)));
+  const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];
+  if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
+  const profile=q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};};
+  return {type:'state',time:nextStateTime(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),partial:!!changed,players:changed?(visible.some(q=>q===changed)?[profile(changed)]:[]):visible.map(profile)};
+}
+const sockets=new Map();
+function removePlayer(key){
+  const player=players.get(key);if(!player)return;
+  for(const peer of sockets.get(player.room)||[])if(peer.player===player)peer.close(1001);
+  players.delete(key);
+  for(const peer of sockets.get(player.room)||[])peer.send(snapshotFor(peer.player));
+}
+function moveSockets(player,oldRoom){
+  const oldSet=sockets.get(oldRoom),moving=oldSet?[...oldSet].filter(peer=>peer.player===player):[];
+  for(const peer of moving)oldSet.delete(peer);
+  if(oldSet&&!oldSet.size)sockets.delete(oldRoom);
+  for(const peer of oldSet||[])peer.send(snapshotFor(peer.player));
+  if(moving.length){const next=sockets.get(player.room)||new Set();for(const peer of moving)next.add(peer);sockets.set(player.room,next);}
+  for(const peer of sockets.get(player.room)||[])peer.send(snapshotFor(peer.player));
+}
+server.on('upgrade',(req,socket)=>{
+  const url=new URL(req.url,'http://localhost');
+  if(url.pathname!=='/realtime'||req.headers.upgrade?.toLowerCase()!=='websocket'||!req.headers['sec-websocket-key']){socket.destroy();return;}
+  if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host){socket.destroy();return;}
+  const accept=createHash('sha1').update(req.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
+  let input=Buffer.alloc(0),player=null,closed=false;
+  const close=(code=1000)=>{if(closed)return;closed=true;try{socket.write(Buffer.from([0x88,0x02,(code>>8)&255,code&255]));}catch{}socket.end();if(player){const set=sockets.get(player.room);set?.delete(connection);if(!set?.size)sockets.delete(player.room);}};
+  const connection={player:null,send(value){if(!closed&&socket.writable)socket.write(wsFrame(value));},close};
+  socket.on('data',chunk=>{input=Buffer.concat([input,chunk]);input=readFrames(input,raw=>{
+    let msg;try{msg=JSON.parse(raw);}catch{close(1007);return;}
+    if(!player){if(msg.type!=='join'||typeof msg.token!=='string'){close(1008);return;}player=players.get(msg.token);if(!player||!pilotOpen||getAccount(player.id).status!=='active'){close(1008);return;}connection.player=player;const set=sockets.get(player.room)||new Set();set.add(connection);sockets.set(player.room,set);connection.send(snapshotFor(player));for(const peer of set)if(peer!==connection)peer.send(snapshotFor(peer.player,player));return;}
+    if(msg.type!=='input'||!Number.isSafeInteger(msg.seq)||msg.seq<=(player.wsSeq??-1))return;
+    const x=Number(msg.x),z=Number(msg.z);if(!Number.isFinite(x)||!Number.isFinite(z))return;
+    player.wsSeq=msg.seq;const mag=Math.max(1,Math.hypot(x,z));Object.assign(player,{dx:x/mag,dz:z/mag,seen:Date.now(),sprint:msg.sprint===true});
+    if(msg.action==='jump'&&player.seat<0&&!player.vy&&Math.abs(player.y-(height(player.x,player.z,player.y)??.6))<.03)player.vy=5.4;
+    if(msg.action==='stand')player.seat=-1;
+    if(msg.action==='sit'&&player.seat<0&&!player.vy){const i=nearest(player);if(i>=0){const seat=seats[i];Object.assign(player,{seat:i,x:seat.x,z:seat.z,y:height(seat.x,seat.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-seat.x,-seat.z)});}}
+    player.actionAck=msg.actionId||player.actionAck||0;
+    for(const peer of sockets.get(player.room)||[])peer.send(snapshotFor(peer.player,player));
+  },close,payload=>{try{socket.write(Buffer.concat([Buffer.from([0x8a,payload.length]),payload]));}catch{}});});
+  socket.on('close',()=>{closed=true;if(player){const set=sockets.get(player.room);set?.delete(connection);if(!set?.size)sockets.delete(player.room);}});
+  socket.on('error',()=>close());
+});
 const rawPort=String(process.env.PEOPLEOFMIT_PLAY_PORT||'').trim();
 const parsedPort=Number.parseInt(rawPort,10);
 const port=/^\d+$/.test(rawPort)&&parsedPort>0&&parsedPort<65536?parsedPort:3000;
 const host=process.argv.includes('--local')?'127.0.0.1':'0.0.0.0';
 server.listen(port,host,()=>{
   console.log('Desktop: http://127.0.0.1:'+port);
+  if(process.env.REALTIME_WS_URL)console.log('Realtime Durable Object: '+process.env.REALTIME_WS_URL);
   console.log('Local moderator key: '+adminKey);
   if(process.argv.includes('--lan'))for(const n of Object.values(networkInterfaces()).flat())if(n?.family==='IPv4'&&!n.internal)console.log('LAN: http://'+n.address+':'+port);
 });

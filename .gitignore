@@ -1,5 +1,8 @@
 node_modules/
 data/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 test-results/
 MIT Student Plaza Reference Images/
 .video-review.png

@@ -143,7 +143,33 @@
       color:#d4e4e8;
       margin:0 0 28px;
     }
-    .campus-line{max-width:46ch;min-height:1.5em;margin:-15px 0 25px;color:#ffe0a2;font-size:14px;font-weight:600;line-height:1.5;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+    .campus-line-wrap{display:flex;align-items:flex-start;gap:10px;max-width:48ch;margin:-12px 0 25px}
+    .campus-line{flex:1;min-height:1.5em;margin:0;color:#ffe0a2;font-size:14px;font-weight:600;line-height:1.5;text-shadow:0 2px 10px rgba(0,0,0,.35);transition:opacity .22s ease}
+    .campus-line.fading{opacity:0}
+    .line-next{
+      flex-shrink:0;
+      padding:4px 10px;
+      border-radius:999px;
+      border:1px solid rgba(245,185,66,.4);
+      background:rgba(13,30,43,.7);
+      color:#ffe4a6;
+      font:inherit;
+      font-size:12px;
+      font-weight:600;
+      cursor:pointer;
+      transition:background .15s,border-color .15s,transform .12s;
+    }
+    .line-next:hover{background:rgba(245,185,66,.18);border-color:rgba(245,185,66,.75)}
+    .line-next:active{transform:scale(.96)}
+    .drag-hint{
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      margin-top:12px;
+      font-size:12px;
+      color:#b9d4dc;
+      opacity:.88;
+    }
     .actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
     .play-btn{
       display:inline-flex;
@@ -181,25 +207,53 @@
     .scene-tools{
       position:absolute;
       right:5vw;
-      bottom:28px;
+      bottom:24px;
       display:flex;
-      align-items:center;
-      gap:12px;
+      flex-direction:column;
+      align-items:flex-end;
+      gap:8px;
       font-size:12px;
       color:#cfe2e6;
       z-index:2;
     }
-    .scene-tools button{
+    .scene-row{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+    .pill-group{
+      display:inline-flex;
+      align-items:center;
+      gap:3px;
+      padding:3px;
+      border-radius:999px;
+      background:var(--glass);
+      border:1px solid var(--border);
+      backdrop-filter:blur(10px);
+    }
+    .pill-group button{
+      border:0;
+      background:transparent;
+      color:#cfe2e6;
+      padding:6px 11px;
+      border-radius:999px;
+      font:inherit;
+      font-size:12px;
+      font-weight:600;
+      cursor:pointer;
+      transition:background .15s,color .15s;
+    }
+    .pill-group button:hover{color:#fffaf0;background:rgba(246,239,226,.1)}
+    .pill-group button[aria-pressed="true"]{background:var(--amber);color:#1b242c}
+    .scene-tools .motion-btn{
       background:var(--glass);
       color:var(--cream);
       border:1px solid var(--border);
       backdrop-filter:blur(10px);
       border-radius:999px;
-      padding:9px 15px;
+      padding:7px 14px;
       font:inherit;
       font-weight:600;
       cursor:pointer;
+      transition:border-color .15s,background .15s;
     }
+    .scene-tools .motion-btn:hover{border-color:rgba(245,185,66,.55);background:rgba(20,43,60,.88)}
 
     .band{
       padding:68px 5vw 76px;
@@ -226,11 +280,95 @@
       gap:20px 28px;
     }
     .feature{
-      padding-top:14px;
-      border-top:1px solid rgba(246,239,226,.14);
+      padding:16px 16px 14px;
+      border-top:2px solid rgba(246,239,226,.14);
+      border-radius:0 0 14px 14px;
+      background:rgba(13,30,43,.28);
+      cursor:pointer;
+      text-align:left;
+      color:inherit;
+      font:inherit;
+      border-left:1px solid transparent;
+      border-right:1px solid transparent;
+      border-bottom:1px solid transparent;
+      transition:transform .16s ease,border-color .16s ease,background .16s ease;
     }
+    .feature:hover{transform:translateY(-2px);background:rgba(20,43,60,.55);border-top-color:rgba(245,185,66,.65)}
+    .feature[aria-pressed="true"]{background:rgba(245,185,66,.1);border-color:rgba(245,185,66,.45);border-top-color:var(--amber)}
     .feature h3{margin:0 0 6px;font-size:16px;color:#fff6e3}
     .feature p{margin:0;font-size:14px;line-height:1.55;color:#a8c3cc}
+    .feature-preview{
+      margin-top:18px;
+      padding:14px 16px;
+      border-radius:14px;
+      border:1px solid rgba(245,185,66,.3);
+      background:rgba(13,30,43,.58);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      flex-wrap:wrap;
+      gap:12px;
+      font-size:13.5px;
+      color:#e7f0f2;
+    }
+    .feature-preview strong{color:#ffe29d}
+    .preview-jump{
+      padding:7px 13px;
+      border-radius:999px;
+      border:1px solid rgba(245,185,66,.5);
+      background:rgba(245,185,66,.14);
+      color:#ffe6ad;
+      font:inherit;
+      font-size:12.5px;
+      font-weight:600;
+      cursor:pointer;
+    }
+    .preview-jump:hover{background:rgba(245,185,66,.26)}
+
+    .poll-card{
+      margin-top:26px;
+      padding:22px 24px;
+      border-radius:18px;
+      background:rgba(20,43,60,.58);
+      border:1px solid rgba(246,239,226,.14);
+    }
+    .poll-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .poll-head h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0;font-size:20px}
+    .poll-head span{font-size:12px;color:#a8c3cc}
+    .poll-options{display:grid;gap:10px}
+    .poll-opt{
+      position:relative;
+      overflow:hidden;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+      width:100%;
+      padding:11px 14px;
+      border-radius:12px;
+      border:1px solid rgba(246,239,226,.14);
+      background:rgba(13,30,43,.58);
+      color:var(--cream);
+      font:inherit;
+      font-size:14px;
+      font-weight:600;
+      cursor:pointer;
+      text-align:left;
+      transition:border-color .15s,transform .12s;
+    }
+    .poll-opt:hover{border-color:rgba(245,185,66,.55)}
+    .poll-opt:active{transform:scale(.99)}
+    .poll-opt.selected{border-color:var(--amber)}
+    .poll-bar{
+      position:absolute;
+      inset:0 auto 0 0;
+      width:0%;
+      background:linear-gradient(90deg,rgba(245,185,66,.26),rgba(245,185,66,.12));
+      transition:width .45s cubic-bezier(.22,1,.36,1);
+      pointer-events:none;
+    }
+    .poll-opt>span{position:relative;z-index:1}
+    .poll-pct{font-variant-numeric:tabular-nums;font-size:13px;color:#ffe29d;opacity:.9}
 
     .controls-panel{
       background:rgba(20,43,60,.72);
@@ -251,10 +389,29 @@
       gap:14px;
       font-size:14px;
       color:#c9dde2;
-      padding-bottom:9px;
+      padding:8px 10px;
+      margin:0 -10px;
+      border-radius:10px;
       border-bottom:1px solid rgba(246,239,226,.08);
+      cursor:pointer;
+      transition:background .14s,transform .12s;
     }
-    .key-list li:last-child{border-bottom:0;padding-bottom:0}
+    .key-list li:hover{background:rgba(246,239,226,.06)}
+    .key-list li.active{background:rgba(245,185,66,.14);transform:translateX(3px)}
+    .key-list li.active kbd{background:var(--amber);color:#1d262e;border-color:var(--amber)}
+    .key-list li:last-child{border-bottom:0}
+    .key-feedback{
+      margin-top:14px;
+      padding:10px 12px;
+      border-radius:10px;
+      background:rgba(13,30,43,.72);
+      border:1px solid rgba(246,239,226,.12);
+      font-size:13px;
+      color:#ffe3a0;
+      min-height:40px;
+      display:flex;
+      align-items:center;
+    }
     kbd{
       font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
       font-size:12px;
@@ -323,17 +480,36 @@
         </div>
         <h1>Meet at the plaza.</h1>
         <p class="lead">Class is done. Sign in with your MIT College ID, walk the circular steps with up to 16 friends per courtyard, and grab hot chai or noodles from the arcade canteen.</p>
-        <p class="campus-line" id="campus-line" aria-live="polite">Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”</p>
+        <div class="campus-line-wrap">
+          <p class="campus-line" id="campus-line" aria-live="polite">Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”</p>
+          <button class="line-next" id="next-line" type="button" aria-label="Next campus line">Next ↻</button>
+        </div>
         <div class="actions">
           <a class="play-btn" href="/">Enter Student Plaza <span aria-hidden="true">▶</span></a>
           <a class="secondary-btn" href="#play-guide">Controls &amp; shortcuts</a>
         </div>
         <p class="meta-line">Real College ID names enforced · Adaptive FPS for low-end PCs &amp; phones</p>
+        <p class="drag-hint">Tip: drag anywhere on the 3D plaza to look around · scroll gently to zoom</p>
       </div>
 
       <div class="scene-tools">
-        <span id="scene-status">Student Plaza at dusk</span>
-        <button id="motion" type="button" aria-pressed="false">Pause scenery</button>
+        <div class="scene-row">
+          <div class="pill-group" role="group" aria-label="Plaza viewpoint">
+            <button type="button" data-view="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-view="steps" aria-pressed="false">Steps</button>
+            <button type="button" data-view="canteen" aria-pressed="false">Canteen</button>
+            <button type="button" data-view="archway" aria-pressed="false">Arches</button>
+          </div>
+        </div>
+        <div class="scene-row">
+          <div class="pill-group" role="group" aria-label="Weather and lighting">
+            <button type="button" data-mood="dusk" aria-pressed="true">Dusk</button>
+            <button type="button" data-mood="monsoon" aria-pressed="false">Monsoon</button>
+            <button type="button" data-mood="morning" aria-pressed="false">Morning</button>
+          </div>
+          <span id="scene-status">Student Plaza at dusk</span>
+          <button id="motion" class="motion-btn" type="button" aria-pressed="false">Pause scenery</button>
+        </div>
       </div>
     </section>
 
@@ -343,37 +519,55 @@
           <h2>A familiar campus spot, built for smooth play everywhere.</h2>
           <p class="band-copy">Explore the brick arches, covered seating tiers, and the modeled Chai &amp; Noodles kiosk inside the shop arcade. Performance scales automatically so laptops and phones stay responsive.</p>
           <div class="features">
-            <article class="feature">
+            <button type="button" class="feature" data-feature="signin" data-jump="overview" aria-pressed="false">
               <h3>College ID sign-in</h3>
               <p>Sign in with your MIT Manipal registration ID or learner email so everyone appears with their real name.</p>
-            </article>
-            <article class="feature">
+            </button>
+            <button type="button" class="feature" data-feature="canteen" data-jump="canteen" aria-pressed="true">
               <h3>Arcade canteen</h3>
               <p>Visit the lantern-lit kiosk for chai, noodles, and a monsoon umbrella charm using free daily Machaas.</p>
-            </article>
-            <article class="feature">
+            </button>
+            <button type="button" class="feature" data-feature="party" data-jump="steps" aria-pressed="false">
               <h3>Party rooms</h3>
               <p>Add friends, form a party, and hop together across three 16-player plaza rooms.</p>
-            </article>
-            <article class="feature">
+            </button>
+            <button type="button" class="feature" data-feature="fps" data-jump="archway" aria-pressed="false">
               <h3>Built-in FPS settings</h3>
               <p>Switch between Low, Balanced, High, or Auto graphics anytime and view live frame rates.</p>
-            </article>
+            </button>
           </div>
+          <div class="feature-preview" id="feature-preview" aria-live="polite">
+            <span><strong>Arcade canteen:</strong> Approach the orange kiosk sign to sip chai, eat noodles, or grab a monsoon umbrella charm.</span>
+            <button type="button" class="preview-jump" id="preview-jump" data-jump="canteen">Look at kiosk ↑</button>
+          </div>
+
+          <section class="poll-card" aria-labelledby="poll-title">
+            <div class="poll-head">
+              <h3 id="poll-title">First stop when you spawn?</h3>
+              <span id="poll-note">Tap to vote · saved locally</span>
+            </div>
+            <div class="poll-options" id="poll-options">
+              <button type="button" class="poll-opt" data-opt="chai"><span class="poll-bar"></span><span>Cutting chai / filter kaapi at the arcade</span><span class="poll-pct"></span></button>
+              <button type="button" class="poll-opt" data-opt="noodles"><span class="poll-bar"></span><span>Hot noodles after surviving the hill climb</span><span class="poll-pct"></span></button>
+              <button type="button" class="poll-opt" data-opt="steps"><span class="poll-bar"></span><span>Circular steps &amp; a “Malpe plan” we’ll cancel</span><span class="poll-pct"></span></button>
+              <button type="button" class="poll-opt" data-opt="monsoon"><span class="poll-bar"></span><span>Monsoon walk (umbrella already inside-out)</span><span class="poll-pct"></span></button>
+            </div>
+          </section>
         </div>
 
         <aside class="controls-panel">
-          <h3>Keyboard shortcuts</h3>
-          <ul class="key-list">
-            <li><span>Walk around</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
-            <li><span>Sprint / Jump</span><span><kbd>Shift</kbd> / <kbd>Space</kbd></span></li>
-            <li><span>Sit or stand on steps</span><span><kbd>E</kbd></span></li>
-            <li><span>Open Canteen shop</span><span><kbd>C</kbd></span></li>
-            <li><span>People &amp; Friends</span><span><kbd>F</kbd></span></li>
-            <li><span>Party rooms</span><span><kbd>P</kbd></span></li>
-            <li><span>Settings &amp; FPS</span><span><kbd>O</kbd></span></li>
-            <li><span>All shortcuts</span><span><kbd>H</kbd> or <kbd>?</kbd></span></li>
+          <h3>Interactive shortcut tester</h3>
+          <ul class="key-list" id="key-list">
+            <li data-keys="w,a,s,d,arrowup,arrowdown,arrowleft,arrowright" data-msg="Walking across the circular courtyard…"><span>Walk around</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
+            <li data-keys="shift, " data-msg="Sprinting / jumping over the plaza steps!"><span>Sprint / Jump</span><span><kbd>Shift</kbd> / <kbd>Space</kbd></span></li>
+            <li data-keys="e" data-msg="Sitting down on the Student Plaza steps."><span>Sit or stand on steps</span><span><kbd>E</kbd></span></li>
+            <li data-keys="c" data-msg="Opening the Chai &amp; Noodles canteen menu."><span>Open Canteen shop</span><span><kbd>C</kbd></span></li>
+            <li data-keys="f" data-msg="Opening People &amp; Friends list."><span>People &amp; Friends</span><span><kbd>F</kbd></span></li>
+            <li data-keys="p" data-msg="Opening Party rooms (up to 16 per plaza)."><span>Party rooms</span><span><kbd>P</kbd></span></li>
+            <li data-keys="o" data-msg="Opening Settings &amp; live FPS controls."><span>Settings &amp; FPS</span><span><kbd>O</kbd></span></li>
+            <li data-keys="h,?" data-msg="Showing the full keyboard shortcut sheet."><span>All shortcuts</span><span><kbd>H</kbd> or <kbd>?</kbd></span></li>
           </ul>
+          <div class="key-feedback" id="key-feedback" aria-live="polite">Press a key or click any row to preview it.</div>
           <a class="panel-link" href="/">Sign in with College ID and play</a>
         </aside>
       </div>
@@ -390,15 +584,125 @@
     const campusLines=[
       'Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”',
       '“I’m five minutes away” — currently somewhere between the hostel gate and the chai counter.',
-      'One quick chai break: time estimate 10 minutes. Group discussion: see you after the rain.',
-      'The hill walk counts as cardio. The noodles are a recovery plan.'
+      'Attendance math: if I skip today’s 8 AM, I am mathematically still in 75%… right, machaa?',
+      'Malpe beach sunset plan: 92% talk at SP, 8% actually leaving campus before it rains.',
+      'Walked up from Block 16 to class. Leg day cancelled for the rest of the semester.',
+      'One quick goli baje & filter kaapi break: estimate 10 minutes. Actual duration: two lectures.',
+      '“Brief dry spell” in Manipal is just the clouds taking a chai break.',
+      'End Point sunrise plan: everyone said “I’m in,” three people were awake, one of them just got back.',
+      'Five servings of chai triggers a six-second plaza nap. Use wisely, guru.',
+      'Auto anna quoting fare from Tiger Circle vs. walking it with wet shoes and pride.'
     ];
     let campusLine=0;
-    setInterval(()=>{const el=document.querySelector('#campus-line');if(!el||matchMedia('(prefers-reduced-motion: reduce)').matches)return;campusLine=(campusLine+1)%campusLines.length;el.textContent=campusLines[campusLine];},9000);
+    const lineEl=document.querySelector('#campus-line');
+    const nextLineBtn=document.querySelector('#next-line');
+    function showNextLine(){
+      if(!lineEl)return;
+      campusLine=(campusLine+1)%campusLines.length;
+      lineEl.classList.add('fading');
+      setTimeout(()=>{lineEl.textContent=campusLines[campusLine];lineEl.classList.remove('fading');},160);
+    }
+    if(nextLineBtn)nextLineBtn.addEventListener('click',showNextLine);
+    setInterval(()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)showNextLine();},9000);
+
     fetch('/accounts').then(r=>r.json()).then(d=>{
       const el=document.querySelector('#live-status');
       if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;
     }).catch(()=>{});
+
+    // Mood & Viewpoint controls wired to the 3D scene.
+    const viewButtons=[...document.querySelectorAll('[data-view]')];
+    const moodButtons=[...document.querySelectorAll('[data-mood]')];
+    function syncPressed(buttons,attr,active){
+      for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset[attr]===active));
+    }
+    for(const b of viewButtons)b.addEventListener('click',()=>{
+      syncPressed(viewButtons,'view',b.dataset.view);
+      window.plazaLanding?.setView(b.dataset.view);
+    });
+    for(const b of moodButtons)b.addEventListener('click',()=>{
+      syncPressed(moodButtons,'mood',b.dataset.mood);
+      window.plazaLanding?.setMood(b.dataset.mood);
+    });
+    window.addEventListener('plaza:view',e=>syncPressed(viewButtons,'view',e.detail.id));
+    window.addEventListener('plaza:mood',e=>syncPressed(moodButtons,'mood',e.detail.id));
+
+    // Interactive feature cards + jump-to-camera button.
+    const FEATURE_COPY={
+      signin:{label:'College ID sign-in',text:'Sign in once with your MIT registration ID so friends can find you by real name.',jump:'overview',cta:'View full plaza ↑'},
+      canteen:{label:'Arcade canteen',text:'Approach the orange kiosk sign to sip chai, eat noodles, or grab a monsoon umbrella charm.',jump:'canteen',cta:'Look at kiosk ↑'},
+      party:{label:'Party rooms',text:'Invite friends, lead a party, and hop together across three 16-player plaza rooms.',jump:'steps',cta:'Look at steps ↑'},
+      fps:{label:'Built-in FPS settings',text:'Pick Low, Balanced, High, or Auto graphics and monitor live frame rates anytime.',jump:'archway',cta:'Look at arches ↑'}
+    };
+    const featureCards=[...document.querySelectorAll('.feature[data-feature]')];
+    const previewBox=document.querySelector('#feature-preview');
+    function selectFeature(id){
+      const info=FEATURE_COPY[id];if(!info||!previewBox)return;
+      for(const c of featureCards)c.setAttribute('aria-pressed',String(c.dataset.feature===id));
+      previewBox.innerHTML=`<span><strong>${info.label}:</strong> ${info.text}</span><button type="button" class="preview-jump" data-jump="${info.jump}">${info.cta}</button>`;
+      previewBox.querySelector('.preview-jump').addEventListener('click',()=>{
+        window.plazaLanding?.setView(info.jump);
+        window.scrollTo({top:0,behavior:'smooth'});
+      });
+    }
+    for(const c of featureCards)c.addEventListener('click',()=>selectFeature(c.dataset.feature));
+    document.querySelector('#preview-jump')?.addEventListener('click',()=>{
+      window.plazaLanding?.setView('canteen');
+      window.scrollTo({top:0,behavior:'smooth'});
+    });
+
+    // Interactive shortcut tester (click OR real keypress).
+    const keyItems=[...document.querySelectorAll('#key-list li')];
+    const keyFeedback=document.querySelector('#key-feedback');
+    let keyTimer=0;
+    function activateShortcut(li){
+      for(const item of keyItems)item.classList.remove('active');
+      li.classList.add('active');
+      if(keyFeedback)keyFeedback.textContent=li.dataset.msg||'';
+      clearTimeout(keyTimer);
+      keyTimer=setTimeout(()=>li.classList.remove('active'),1800);
+    }
+    for(const li of keyItems)li.addEventListener('click',()=>activateShortcut(li));
+    window.addEventListener('keydown',e=>{
+      if(e.target.closest('input,textarea,select'))return;
+      const k=e.key.toLowerCase();
+      const match=keyItems.find(li=>(li.dataset.keys||'').split(',').includes(k));
+      if(match)activateShortcut(match);
+    });
+
+    // Local "First stop" plaza poll (persisted in localStorage).
+    const POLL_KEY='peopleofmit_landing_poll_v1';
+    const baseCounts={chai:38,noodles:24,steps:22,monsoon:16};
+    const pollBtns=[...document.querySelectorAll('.poll-opt')];
+    const pollNote=document.querySelector('#poll-note');
+    let myVote=localStorage.getItem(POLL_KEY)||'';
+    function renderPoll(){
+      const counts={...baseCounts};
+      if(myVote&&counts[myVote]!==undefined)counts[myVote]+=1;
+      const total=Object.values(counts).reduce((a,b)=>a+b,0);
+      for(const btn of pollBtns){
+        const id=btn.dataset.opt;
+        const pct=Math.round((counts[id]/total)*100);
+        btn.classList.toggle('selected',id===myVote);
+        const bar=btn.querySelector('.poll-bar');
+        const label=btn.querySelector('.poll-pct');
+        if(myVote){
+          if(bar)bar.style.width=`${pct}%`;
+          if(label)label.textContent=`${pct}%`;
+        }else{
+          if(bar)bar.style.width='0%';
+          if(label)label.textContent='Vote';
+        }
+      }
+      if(pollNote)pollNote.textContent=myVote?'Vote saved locally · tap another to change':'Tap to vote · saved locally';
+    }
+    for(const btn of pollBtns)btn.addEventListener('click',()=>{
+      myVote=btn.dataset.opt;
+      localStorage.setItem(POLL_KEY,myVote);
+      renderPoll();
+    });
+    renderPoll();
+
     import('/landing-scene.js').catch(()=>{
       document.querySelector('#scene-status').textContent='Plaza ready inside';
       document.querySelector('#motion').hidden=true;
