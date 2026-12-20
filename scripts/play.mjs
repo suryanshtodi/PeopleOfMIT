@@ -73,7 +73,7 @@ setInterval(()=>{
     if(p.dx||p.dz)p.yaw=Math.atan2(p.dx,p.dz);
   }
 },25).unref();
-const assets=new Map([['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/profanity-filter.js',['scripts/profanity-filter.mjs','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
+const assets=new Map([['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/weather.js',['weather.js','text/javascript']],['/profanity-filter.js',['scripts/profanity-filter.mjs','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
 const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
@@ -157,7 +157,9 @@ const server=http.createServer(async(req,res)=>{
     reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
 });
-const port=Number(process.env.PEOPLEOFMIT_PLAY_PORT||process.env.PORT||3000);
+const rawPort=String(process.env.PEOPLEOFMIT_PLAY_PORT||'').trim();
+const parsedPort=Number.parseInt(rawPort,10);
+const port=/^\d+$/.test(rawPort)&&parsedPort>0&&parsedPort<65536?parsedPort:3000;
 const host=process.argv.includes('--local')?'127.0.0.1':'0.0.0.0';
 server.listen(port,host,()=>{
   console.log('Desktop: http://127.0.0.1:'+port);

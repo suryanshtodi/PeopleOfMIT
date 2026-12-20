@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {chooseAccount,createPilotMenu,loadSettings,saveSettings} from './pilot-ui.js';
+import {createMonsoonWeather,createSkyDome} from './weather.js';
 
 let menuOpen=false,updateMenu=()=>{},roomEpoch='';
 const systemReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,26 +21,17 @@ document.body.append(renderer.domElement);
 const scene=new T.Scene();
 scene.background=new T.Color(0xaecdd4);
 scene.fog=new T.FogExp2(0xaecdd4,0.0046);
-scene.add(new T.HemisphereLight(0xf6f7ea,0x856a52,1.95));
+const hemi=new T.HemisphereLight(0xf6f7ea,0x856a52,1.95);
+scene.add(hemi);
 const sun=new T.DirectionalLight(0xffe4be,2.25);
 sun.position.set(-22,38,22);
 scene.add(sun);
 
 const camera=new T.PerspectiveCamera(settings.fov||55,1,.1,135);
 
-// Lightweight vertex-colored golden-hour sky dome (1 draw call, zero texture/shader overhead).
-{
-  const skyGeo=new T.SphereGeometry(125,20,10);
-  const pos=skyGeo.attributes.position,cols=new Float32Array(pos.count*3);
-  const cTop=new T.Color(0x4b7796),cMid=new T.Color(0x9dc7d0),cHor=new T.Color(0xf3d4a5),tmp=new T.Color();
-  for(let i=0;i<pos.count;i++){
-    const h=T.MathUtils.clamp((pos.getY(i)+8)/85,0,1);
-    tmp.copy(h<.28?cHor.clone().lerp(cMid,h/.28):cMid.clone().lerp(cTop,(h-.28)/.72));
-    cols[i*3]=tmp.r;cols[i*3+1]=tmp.g;cols[i*3+2]=tmp.b;
-  }
-  skyGeo.setAttribute('color',new T.BufferAttribute(cols,3));
-  scene.add(new T.Mesh(skyGeo,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,depthWrite:false,fog:false})));
-}
+// Dynamic sky dome blending smoothly between golden dry spells and monsoon overcast.
+const skyDome=createSkyDome({radius:82});
+scene.add(skyDome);
 
 function activeQuality(){return settings.quality==='auto'?autoQuality:settings.quality;}
 function applyRendererSettings(){
@@ -63,24 +55,38 @@ function applyRendererSettings(){
   if(fpsBadge)fpsBadge.hidden=!settings.showFps;
   if(qualityBadge)qualityBadge.textContent=`${q.toUpperCase()}`;
   document.body.classList.toggle('hide-hints',!settings.showHints);
+  weather?.setQualityRatio(q==='low'?0.38:q==='balanced'?0.72:1.0);
 }
+
+const weather=createMonsoonWeather(scene,{
+  maxDrops:isLowDevice?750:1500,
+  maxRipples:isLowDevice?120:230,
+  boxWidth:42,
+  boxHeight:22,
+  courtyardRadius:19.3,
+  floorY:0.614,
+  shelterOverhangs:true,
+  initialTime:26
+});
+let weatherLabel='Light drizzle';
+
+// Pre-allocated color palette endpoints for zero-GC atmosphere interpolation.
+const ATM={
+  clearTop:new T.Color(0x4b7796),stormTop:new T.Color(0x2b4052),
+  clearMid:new T.Color(0x9dc7d0),stormMid:new T.Color(0x58717f),
+  clearHor:new T.Color(0xf3d4a5),stormHor:new T.Color(0x889ca6),
+  clearFog:new T.Color(0xaecdd4),stormFog:new T.Color(0x889ca6),
+  clearHemiSky:new T.Color(0xf6f7ea),stormHemiSky:new T.Color(0xbcd0da),
+  clearHemiGnd:new T.Color(0x856a52),stormHemiGnd:new T.Color(0x534840),
+  clearSun:new T.Color(0xffe4be),stormSun:new T.Color(0xcadce6),
+  clearRain:new T.Color(0xdaf0f8),stormRain:new T.Color(0xb8d1de)
+};
+
 applyRendererSettings();
 addEventListener('resize',applyRendererSettings);
 
 const plaza=(await new GLTFLoader().loadAsync('/plaza.glb')).scene;
 scene.add(plaza);
-
-// Local monsoon weather: a light, inexpensive rain field with an 80% active cycle.
-const rainCount=isLowDevice?110:260;
-const rainPositions=new Float32Array(rainCount*2*3);
-for(let i=0;i<rainCount;i++){
-  const k=i*6,x=(Math.random()-.5)*34,z=(Math.random()-.5)*34,y=1+Math.random()*18;
-  rainPositions.set([x,y,z,x-.035,y-.34,z-.045],k);
-}
-const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.BufferAttribute(rainPositions,3));
-const rainMat=new T.LineBasicMaterial({color:0xb5d9e3,transparent:true,opacity:.36});
-const rain=new T.LineSegments(rainGeo,rainMat);rain.visible=false;rain.frustumCulled=false;scene.add(rain);
-let rainCycle=0;
 
 // Styled Canteen Approach Ring + Mounted Fascia Signboard + Menu Chalkboard (shop itself is modeled in GLB).
 const canteenRing=new T.Mesh(
@@ -316,11 +322,11 @@ function joystick(e){
 }
 let movementPointer=null;
 function releaseStick(){movementPointer=null;stickX=stickY=0;pad.firstElementChild.style.transform='';}
-pad.onpointerdown=e=>{if(movementPointer!==null)return;movementPointer=e.pointerId;pad.setPointerCapture(e.pointerId);joystick(e);};
+pad.onpointerdown=e=>{if(movementPointer!==null)return;movementPointer=e.pointerId;try{pad.setPointerCapture(e.pointerId);}catch{}joystick(e);};
 pad.onpointermove=e=>{if(e.pointerId===movementPointer)joystick(e);};
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===movementPointer)releaseStick();};
 
-const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Student Plaza 3D scene');let previous=0,previousY=0,pitch=.44,mobileRun=false;
+const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Student Plaza 3D scene');let previous=0,previousY=0,pitch=.44,mobileRun=false,lookPointer=null;
 const jump=document.querySelector('#jump-btn')||(()=>{const b=document.createElement('button');b.textContent='Jump';document.querySelector('footer').prepend(b);return b;})();
 jump.onclick=()=>queued='jump';
 addEventListener('keydown',e=>{if(!menuOpen&&!isTyping(e)&&e.code==='Space'){e.preventDefault();if(!e.repeat)queued='jump';}});
@@ -342,14 +348,19 @@ canvas.onpointerdown=e=>{
       try{canvas.requestPointerLock()?.catch(captureFailed);}catch{captureFailed();}
     }
   }
-  canvas.setPointerCapture(e.pointerId);previous=e.clientX;previousY=e.clientY;
+  lookPointer=e.pointerId;
+  try{canvas.setPointerCapture(e.pointerId);}catch{}
+  previous=e.clientX;previousY=e.clientY;
 };
 canvas.onpointermove=e=>{
   if(document.pointerLockElement===canvas)return;
-  if(canvas.hasPointerCapture(e.pointerId)){
+  if(canvas.hasPointerCapture(e.pointerId)||(lookPointer===e.pointerId&&(e.pointerType!=='mouse'||e.buttons!==0))){
     look(e.clientX-previous,e.clientY-previousY);
     previous=e.clientX;previousY=e.clientY;
   }
+};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(e.pointerId===lookPointer)lookPointer=null;
 };
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)look(e.movementX,e.movementY);});
 document.addEventListener('pointerlockchange',()=>{
@@ -432,7 +443,7 @@ async function tick(){
     }
     for(const [id,a] of avatars)if(!state.players.some(p=>p.id===id)){disposeAvatar(a);avatars.delete(id);}
     const selfName=state.players.find(p=>p.id===self)?.name||'Student';
-    status.textContent=`${selfName} · ${state.room} · ${state.players.length}/16`+(state.nearShop?' · At Canteen':'')+(rain.visible?' · Monsoon shower':' · Brief dry spell');
+    status.textContent=`${selfName} · ${state.room} · ${state.players.length}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
   }catch{status.textContent='Reconnecting…';action.disabled=true;}finally{inFlight--;}
 }
 
@@ -451,18 +462,28 @@ renderer.setAnimationLoop(time=>{
   const reducedMotion=systemReduced||settings.reducedMotion;
   const q=activeQuality();
 
-  rainCycle=(rainCycle+rawDt)%60000;
-  rain.visible=rainCycle<48000;
   const localAvatar=avatars.get(self);
-  if(localAvatar)rain.position.set(localAvatar.root.position.x,0,localAvatar.root.position.z);
-  if(rain.visible){
-    rainMat.opacity=.28+.08*Math.sin(time*.003);
-    for(let i=0;i<rainCount*2;i++){
-      const j=i*3;rainPositions[j]-=dt*.55;rainPositions[j+1]-=dt*15;rainPositions[j+2]-=dt*1.2;
-      if(rainPositions[j+1]<.2){rainPositions[j]=(Math.random()-.5)*34;rainPositions[j+1]=12+Math.random()*8;rainPositions[j+2]=(Math.random()-.5)*34;}
-    }
-    rainGeo.attributes.position.needsUpdate=true;
-  }
+  const anchorX=localAvatar?localAvatar.root.position.x:0;
+  const anchorZ=localAvatar?localAvatar.root.position.z:0;
+  const wx=weather.update(dt,{anchorX,anchorZ,reducedMotion});
+  weatherLabel=wx.label;
+
+  const oc=wx.overcast;
+  skyDome.material.uniforms.uTopColor.value.lerpColors(ATM.clearTop,ATM.stormTop,oc);
+  skyDome.material.uniforms.uMidColor.value.lerpColors(ATM.clearMid,ATM.stormMid,oc);
+  skyDome.material.uniforms.uHorColor.value.lerpColors(ATM.clearHor,ATM.stormHor,oc);
+  skyDome.material.uniforms.uOvercast.value=oc;
+  skyDome.material.uniforms.uTime.value=time*0.001;
+  scene.fog.color.lerpColors(ATM.clearFog,ATM.stormFog,oc);
+  scene.background.copy(scene.fog.color);
+  scene.fog.density=T.MathUtils.lerp(0.0042,0.0112,oc);
+  hemi.color.lerpColors(ATM.clearHemiSky,ATM.stormHemiSky,oc);
+  hemi.groundColor.lerpColors(ATM.clearHemiGnd,ATM.stormHemiGnd,oc);
+  hemi.intensity=T.MathUtils.lerp(1.95,1.35,oc);
+  sun.color.lerpColors(ATM.clearSun,ATM.stormSun,oc);
+  sun.intensity=T.MathUtils.lerp(2.25,0.68,oc);
+  weather.rainMat.uniforms.uColor.value.lerpColors(ATM.clearRain,ATM.stormRain,oc);
+  weather.rainMat.uniforms.uOpacity.value=T.MathUtils.lerp(0.36,0.56,wx.rain);
 
   // Lightweight FPS sampler + one-time auto-downscale on sluggish devices.
   if(rawDt>0&&rawDt<500){
@@ -567,5 +588,6 @@ renderer.setAnimationLoop(time=>{
     camera.position.copy(focus).addScaledVector(offset,boom);
     camera.lookAt(focus);
   }
+  skyDome.position.set(camera.position.x,0,camera.position.z);
   renderer.render(scene,camera);
 });

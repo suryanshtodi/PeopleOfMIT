@@ -2,8 +2,8 @@
   "scripts": {
     "dev": "node scripts/play.mjs --lan",
     "start": "node scripts/play.mjs --lan",
-    "build": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js",
-    "lint": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js",
+    "build": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js",
+    "lint": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js",
     "test": "node scripts/test-playability.mjs"
   },
   "dependencies": {
