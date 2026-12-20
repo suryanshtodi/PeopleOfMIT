@@ -894,23 +894,60 @@ renderer.setAnimationLoop(time=>{
 
   for(const a of avatars.values()){
     const samples=a.samples,local=a===avatars.get(self),renderAt=local?(samples?.at(-1)?.time??renderClock):renderClock;
+    const pos=a.root.position;
+    let distance=0;
+
     if(samples?.length){
       while(samples.length>1&&samples[1].time<=renderAt)samples.shift();
       const [first,next]=samples;
       a.target.set(first.x,first.y,first.z);a.yaw=first.yaw;a.sitting=first.sitting;a.airborne=first.airborne;a.vy=first.vy;
       if(next){
-        const alpha=T.MathUtils.clamp((renderAt-first.time)/(next.time-first.time||1),0,1);
+        const span=Math.max(1,next.time-first.time);
+        const alpha=T.MathUtils.clamp((renderAt-first.time)/span,0,1);
         a.target.set(T.MathUtils.lerp(first.x,next.x,alpha),T.MathUtils.lerp(first.y,next.y,alpha),T.MathUtils.lerp(first.z,next.z,alpha));
         a.yaw+=Math.atan2(Math.sin(next.yaw-first.yaw),Math.cos(next.yaw-first.yaw))*alpha;
         if(next.sitting!==first.sitting)a.sitting=next.sitting;
+        a.vx=(next.x-first.x)/(span/1000);a.vz=(next.z-first.z)/(span/1000);
+      }else if(!local&&!a.sitting&&Math.hypot(a.vx||0,a.vz||0)>.05){
+        // Gentle velocity extrapolation up to 180 ms past the latest snapshot to prevent remote stutter.
+        const ahead=Math.min(.18,Math.max(0,(renderAt-first.time)/1000));
+        a.target.x+=a.vx*ahead;a.target.z+=a.vz*ahead;
       }
     }
-    const pos=a.root.position;
-    _corr.copy(a.target).sub(pos).multiplyScalar(local?1-Math.exp(-24*dt):blend).clampLength(0,Math.min(.28,9*dt));
-    const distance=Math.hypot(_corr.x,_corr.z);
-    pos.add(_corr);
-    const turn=a.yaw-a.root.rotation.y;
-    a.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+
+    if(local&&!a.sitting&&!menuOpen){
+      // Smooth 60 FPS client-side prediction + soft server reconciliation (no extra WebSocket traffic).
+      const ix=stickX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+      const iz=stickY+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
+      const mag=Math.hypot(ix,iz);
+      if(mag>0.02){
+        const wx=(ix*Math.cos(angle)+iz*Math.sin(angle))/Math.max(1,mag);
+        const wz=(iz*Math.cos(angle)-ix*Math.sin(angle))/Math.max(1,mag);
+        const speed=(mobileRun||keys.has('ShiftLeft')||keys.has('ShiftRight'))?7.6:3.8;
+        const stepX=wx*speed*dt,stepZ=wz*speed*dt;
+        pos.x+=stepX;pos.z+=stepZ;
+        distance=Math.hypot(stepX,stepZ);
+        a.yaw=Math.atan2(wx,wz);
+      }
+      const errX=a.target.x-pos.x,errZ=a.target.z-pos.z,errDist=Math.hypot(errX,errZ);
+      if(errDist>2.2){
+        // Large mismatch (room move / seat snap / collision): snap cleanly.
+        pos.x=a.target.x;pos.z=a.target.z;
+      }else{
+        const recon=mag>0.02?1-Math.exp(-3.5*dt):1-Math.exp(-10*dt);
+        pos.x+=errX*recon;pos.z+=errZ*recon;
+      }
+      pos.y=T.MathUtils.lerp(pos.y,a.target.y,1-Math.exp(-18*dt));
+      const turn=a.yaw-a.root.rotation.y;
+      a.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-14*dt));
+    }else{
+      const remoteBlend=1-Math.exp(-10*dt);
+      _corr.copy(a.target).sub(pos).multiplyScalar(remoteBlend);
+      if(_corr.length()>3.2){pos.copy(a.target);distance=0;}
+      else{distance=Math.hypot(_corr.x,_corr.z);pos.add(_corr);}
+      const turn=a.yaw-a.root.rotation.y;
+      a.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*remoteBlend;
+    }
     a.speed=T.MathUtils.lerp(a.speed,a.sitting?0:Math.min(7,distance/dt),blend);
     const running=T.MathUtils.smoothstep(a.speed,4,7);
     a.phase+=distance*(3.3-running*.7);
