@@ -293,6 +293,53 @@
     .shortcut-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:#f7f1e5;font-size:12.5px}
     .shortcut-item kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#152e3f;color:#ffe6ad;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700}
 
+    /* Hold-to-select radial inventory & emote wheel */
+    #radial-wheel{
+      position:fixed;
+      inset:0;
+      z-index:20;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      background:rgba(9,20,29,.42);
+      backdrop-filter:blur(4px);
+      touch-action:none;
+      user-select:none;
+    }
+    #radial-wheel.open{display:flex}
+    .wheel-stage{
+      position:relative;
+      width:min(340px,86vw);
+      height:min(340px,86vw);
+    }
+    .wheel-stage svg{width:100%;height:100%;display:block;filter:drop-shadow(0 16px 36px rgba(0,0,0,.45))}
+    .wheel-slice{fill:rgba(16,35,49,.86);stroke:rgba(246,239,226,.2);stroke-width:1.8;transition:fill .1s ease,transform .1s ease}
+    .wheel-slice.active{fill:rgba(245,185,66,.92);stroke:#fff7e0;stroke-width:2.5}
+    .wheel-label{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;font-weight:700;fill:#f7f0e2;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+    .wheel-label.active{fill:#182128}
+    .wheel-sub{font-size:9.5px;font-weight:600;fill:#b8ced6;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+    .wheel-sub.active{fill:#2b3136}
+    .wheel-hub{
+      position:absolute;
+      inset:50%;
+      transform:translate(-50%,-50%);
+      width:108px;
+      height:108px;
+      border-radius:50%;
+      background:rgba(12,26,37,.94);
+      border:2px solid rgba(245,185,66,.7);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      text-align:center;
+      padding:8px;
+      pointer-events:none;
+      box-shadow:0 8px 24px rgba(0,0,0,.38);
+    }
+    .wheel-hub strong{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:14px;color:#fff7e0;line-height:1.15}
+    .wheel-hub span{font-size:10.5px;color:#ffe29d;margin-top:3px;font-weight:600}
+
     @media(pointer:coarse){
       #pad{display:flex}
       #run{display:inline-block}
@@ -323,6 +370,7 @@
 
   <nav id="hud-dock" aria-label="Quick menu shortcuts">
     <button type="button" class="hud-btn accent" id="shop-button" aria-label="Open Canteen">Canteen <kbd class="kbd-badge" aria-hidden="true">C</kbd></button>
+    <button type="button" class="hud-btn" id="wheel-button" aria-label="Hold to open inventory wheel">Wheel <kbd class="kbd-badge" aria-hidden="true">Q</kbd></button>
     <button type="button" class="hud-btn" id="pilot-menu" aria-label="People & backpack">Menu <kbd class="kbd-badge" aria-hidden="true">M</kbd></button>
     <button type="button" class="hud-btn" id="party-button" aria-label="Open Party">Party <kbd class="kbd-badge" aria-hidden="true">P</kbd></button>
     <button type="button" class="hud-btn" id="people-button" aria-label="Open People">People <kbd class="kbd-badge" aria-hidden="true">F</kbd></button>
@@ -337,6 +385,15 @@
     <button id="action" type="button" disabled>Approach steps</button>
   </footer>
   <div id="hud-toast" role="status" aria-live="polite"></div>
+  <div id="radial-wheel" role="menu" aria-label="Quick inventory and emote wheel">
+    <div class="wheel-stage">
+      <svg id="wheel-svg" viewBox="0 0 320 320" aria-hidden="true"></svg>
+      <div class="wheel-hub">
+        <strong id="wheel-title">Hold &amp; aim</strong>
+        <span id="wheel-hint">Release to pick</span>
+      </div>
+    </div>
+  </div>
 
   <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
   <script type="module">

@@ -363,6 +363,7 @@ function triggerEmote(){
     me.intent=emoteText;
   }
 }
+window.triggerPlazaEmote=triggerEmote;
 addEventListener('keydown',e=>{
   if(menuOpen||isTyping(e)||e.repeat)return;
   if(e.code==='KeyG')triggerEmote();

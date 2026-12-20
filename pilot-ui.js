@@ -718,6 +718,145 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     inspectTargetId=id;
     await openTab('People',`#player-card-${id}`);
   };
+
+  // Hold-to-select radial inventory & emote wheel (GTA / RDR / Fortnite style).
+  const wheelEl=document.querySelector('#radial-wheel');
+  const wheelSvg=document.querySelector('#wheel-svg');
+  const wheelTitle=document.querySelector('#wheel-title');
+  const wheelHint=document.querySelector('#wheel-hint');
+  const wheelBtn=document.querySelector('#wheel-button');
+  let wheelOpen=false,wheelIndex=-1,wheelHoldKey=false,wheelHoldPtr=false;
+
+  const WHEEL_ITEMS=[
+    {id:'chai',label:'Chai',sub:'Use / shop',run:async()=>{
+      if(state.nearShop&&account?.inventory?.chai){
+        try{await api({type:'use',item:'chai'});showToast('Sipping hot cutting chai!');return;}catch{}
+      }
+      await openTab('Canteen');
+    }},
+    {id:'noodles',label:'Noodles',sub:'Use / shop',run:async()=>{
+      if(state.nearShop&&account?.inventory?.noodles){
+        try{await api({type:'use',item:'noodles'});showToast('Eating hot noodles!');return;}catch{}
+      }
+      await openTab('Canteen');
+    }},
+    {id:'umbrella',label:'Umbrella',sub:'Charm',run:async()=>{
+      try{
+        await refresh();
+        if(account?.inventory?.umbrella){
+          const next=account.equipped==='umbrella'?'none':'umbrella';
+          await api({type:'equip',item:next});
+          showToast(next==='umbrella'?'Umbrella equipped!':'Umbrella stowed.');
+        }else{await openTab('Canteen');}
+      }catch{await openTab('Backpack');}
+    }},
+    {id:'emote',label:'Shout!',sub:'Manipal [G]',run:()=>{window.triggerPlazaEmote?.();}},
+    {id:'action',label:'Meet / Sit',sub:'Context [E]',run:()=>{document.querySelector('#action')?.click();}},
+    {id:'bag',label:'Backpack',sub:'All items',run:async()=>{await openTab('Backpack');}}
+  ];
+
+  function wheelSubText(item){
+    if(!account?.inventory)return item.sub;
+    if(item.id==='chai')return `${account.inventory.chai||0} owned`;
+    if(item.id==='noodles')return `${account.inventory.noodles||0} owned`;
+    if(item.id==='umbrella')return account.inventory.umbrella?(account.equipped==='umbrella'?'Equipped':'Tap equip'):'Canteen';
+    return item.sub;
+  }
+
+  function renderWheel(){
+    if(!wheelSvg)return;
+    const cx=160,cy=160,outer=148,inner=60,count=WHEEL_ITEMS.length,step=(Math.PI*2)/count;
+    const svgNS='http://www.w3.org/2000/svg';
+    wheelSvg.innerHTML='';
+    WHEEL_ITEMS.forEach((item,i)=>{
+      const a0=-Math.PI/2+i*step-step/2+0.025;
+      const a1=-Math.PI/2+i*step+step/2-0.025;
+      const mid=(a0+a1)/2;
+      const x1=cx+Math.cos(a0)*outer,y1=cy+Math.sin(a0)*outer;
+      const x2=cx+Math.cos(a1)*outer,y2=cy+Math.sin(a1)*outer;
+      const x3=cx+Math.cos(a1)*inner,y3=cy+Math.sin(a1)*inner;
+      const x4=cx+Math.cos(a0)*inner,y4=cy+Math.sin(a0)*inner;
+      const path=document.createElementNS(svgNS,'path');
+      path.setAttribute('d',`M ${x1} ${y1} A ${outer} ${outer} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 0 0 ${x4} ${y4} Z`);
+      path.setAttribute('class',i===wheelIndex?'wheel-slice active':'wheel-slice');
+      wheelSvg.append(path);
+      const tx=cx+Math.cos(mid)*106,ty=cy+Math.sin(mid)*106;
+      const t1=document.createElementNS(svgNS,'text');
+      t1.setAttribute('x',String(tx));t1.setAttribute('y',String(ty-7));
+      t1.setAttribute('class',i===wheelIndex?'wheel-label active':'wheel-label');
+      t1.textContent=item.label;
+      const t2=document.createElementNS(svgNS,'text');
+      t2.setAttribute('x',String(tx));t2.setAttribute('y',String(ty+10));
+      t2.setAttribute('class',i===wheelIndex?'wheel-sub active':'wheel-sub');
+      t2.textContent=wheelSubText(item);
+      wheelSvg.append(t1,t2);
+    });
+    if(wheelTitle&&wheelHint){
+      if(wheelIndex>=0){
+        wheelTitle.textContent=WHEEL_ITEMS[wheelIndex].label;
+        wheelHint.textContent=wheelSubText(WHEEL_ITEMS[wheelIndex]);
+      }else{
+        wheelTitle.textContent='Hold & aim';
+        wheelHint.textContent='Release to pick';
+      }
+    }
+  }
+
+  function updateWheelFromPoint(clientX,clientY){
+    if(!wheelEl)return;
+    const r=wheelEl.getBoundingClientRect();
+    const dx=clientX-(r.left+r.width/2);
+    const dy=clientY-(r.top+r.height/2);
+    const dist=Math.hypot(dx,dy);
+    const nextIdx=dist<48?-1:((Math.round((Math.atan2(dy,dx)+Math.PI/2)/((Math.PI*2)/WHEEL_ITEMS.length))%WHEEL_ITEMS.length)+WHEEL_ITEMS.length)%WHEEL_ITEMS.length;
+    if(nextIdx!==wheelIndex){wheelIndex=nextIdx;renderWheel();}
+  }
+
+  function openWheel(){
+    if(!wheelEl||dialog.open||wheelOpen)return;
+    wheelOpen=true;wheelIndex=-1;
+    renderWheel();
+    wheelEl.classList.add('open');
+    onPause(true);
+    refresh().then(()=>{if(wheelOpen)renderWheel();}).catch(()=>{});
+  }
+
+  function closeWheel(commit){
+    if(!wheelOpen)return;
+    const chosen=commit&&wheelIndex>=0?WHEEL_ITEMS[wheelIndex]:null;
+    wheelOpen=false;wheelHoldKey=false;wheelHoldPtr=false;wheelIndex=-1;
+    wheelEl?.classList.remove('open');
+    onPause(false);
+    if(chosen)Promise.resolve(chosen.run()).catch(()=>{});
+  }
+
+  if(wheelEl){
+    addEventListener('pointermove',e=>{if(wheelOpen)updateWheelFromPoint(e.clientX,e.clientY);});
+    addEventListener('pointerup',()=>{if(wheelOpen&&wheelHoldPtr)closeWheel(true);});
+    addEventListener('pointercancel',()=>{if(wheelOpen&&wheelHoldPtr)closeWheel(false);});
+    wheelBtn?.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      wheelHoldPtr=true;
+      openWheel();
+    });
+    addEventListener('keydown',e=>{
+      if(e.ctrlKey||e.metaKey||e.altKey)return;
+      const el=e.target;
+      if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable))return;
+      if(e.code==='KeyQ'&&!e.repeat){
+        e.preventDefault();
+        wheelHoldKey=true;
+        openWheel();
+      }else if(wheelOpen&&e.code==='Escape'){
+        e.preventDefault();
+        closeWheel(false);
+      }
+    });
+    addEventListener('keyup',e=>{
+      if(e.code==='KeyQ'&&wheelHoldKey)closeWheel(true);
+    });
+  }
+
   return next=>{
     state=next;
     shop.innerHTML=(next.nearShop?'At Canteen ':'Canteen · '+next.shopDistance+' m ')+'<kbd class="kbd-badge" aria-hidden="true">C</kbd>';
