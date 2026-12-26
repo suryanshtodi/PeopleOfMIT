@@ -4,32 +4,18 @@ import {height} from './movement.mjs';
 import {campusHeight} from './campus-surface.mjs';
 import {
   campusToWorld,
-  BUGGY_WAYPOINTS_CAMPUS,
   BUGGY_STOPS,
   BUGGY_COUNT,
   BUGGY_SPEED_MPS,
   BUGGY_DWELL_SEC
 } from './campus-data.mjs';
 
-// Round bends once, retaining each stop on its exact centreline.
-const worldPts=[],stopIndices=[];
-const road=BUGGY_WAYPOINTS_CAMPUS;
-function add(e,n){
+import {lanes,stopIndices} from './drive.mjs';
+const worldPts=lanes.map(([e,n])=>{
   const {x,z}=campusToWorld(e,n);
   const y=campusHeight(x,z);
-  if(y==null)throw new Error('Unroutable buggy waypoint '+[e,n]);
-  worldPts.push({x,z,y,e,n});
-}
-road.forEach(([x,y],i)=>{
-  const a=road[(i+road.length-1)%road.length], b=road[(i+1)%road.length];
-  const incoming=Math.hypot(a[0]-x,a[1]-y), outgoing=Math.hypot(b[0]-x,b[1]-y);
-  const trim=Math.min(9,incoming*.48,outgoing*.48);
-  const u=trim/incoming,v=trim/outgoing;
-  for(let j=0;j<=12;j++){
-    if(j===6)stopIndices[i]=worldPts.length;
-    const t=j/12,p=(1-t)**2*u,q=t*t*v;
-    add(x+(a[0]-x)*p+(b[0]-x)*q,y+(a[1]-y)*p+(b[1]-y)*q);
-  }
+  if(y==null)throw Error('Unroutable buggy waypoint '+[e,n]);
+  return {x,z,y,e,n};
 });
 
 // Precompute cumulative arc-lengths along the closed road polyline.
@@ -198,7 +184,7 @@ export function transit(player,action,now,peers) {
     action==='alight'&&player.buggyId>=0?sampleBuggy(player.buggyId,now/1000):null;
   if(!b)return false;
   // Spawn off the road, on a real surface. Avoid stacked arrivals.
-  for(const d of [2.35,-2.35,3.45,-3.45,4.55,-4.55]){
+  for(const d of [3.35,4.45,2.25,-3.35,-4.45,-2.25]){
     for(const along of [0,1.1,-1.1,2.2,-2.2,3.3,-3.3]){
       const x=b.x+Math.cos(b.yaw)*d+Math.sin(b.yaw)*along;
       const z=b.z-Math.sin(b.yaw)*d+Math.cos(b.yaw)*along;

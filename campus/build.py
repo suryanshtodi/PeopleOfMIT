@@ -80,6 +80,8 @@ from foodcourt import food_court, paint_court
 from towers import towers, paint_towers
 from grades import grade_pads, make_level
 from navigation import encode_ground
+from sports import SITES,courts as basketball,grounds
+from roads import road_zones,route
 
 for paint in (paint_academic,paint_five,paint_court,paint_towers):
     paint(draw)
@@ -231,10 +233,9 @@ def landscape():
     ]
     zones=[]
     remaining=domain
-    # Give the sports slab a level base, with a graded apron.
-    park=box(-139,122,-71,217)
-    zones.append((park,'a8846b'))
-    remaining=remaining.difference(park)
+    for shape,col in [*((area,'839261') for _,area,_ in SITES),*road_zones()]:
+        zones.append((shape.intersection(remaining),col))
+        remaining=remaining.difference(shape)
     for width,col in [(6,'545452'),(2.4,'b17b62')]:
         strips=[LineString(pts).buffer(w/2,quad_segs=2) for w,pts in roads if w==width]
         shape=sh.union_all(strips).simplify(.1).intersection(remaining)
@@ -326,10 +327,20 @@ def build():
         objects[b['name']]=m
         near[key].join(m)
         low[key].join(shell(b,False))
+    for (name,area,z),make in zip(SITES,[basketball,grounds]):
+        x,y=area.centroid.coords[0]
+        key=f'zone-{int((x+360)//200)}-{int((840-y)//200)}'
+        tiles.setdefault(key,[]).append(name)
+        m=Mesh()
+        make(m,z-.04,True)
+        objects[name]=m
+        near[key].join(m)
+        make(low[key],z-.04,False)
     # Share the shell index with Blender. The website only needs the much
     # smaller street centreline file for the interactive map.
     (here/'envelopes.json').write_text(json.dumps([{k:b[k] for k in ('id','name','metres','base','floors','levelsSource','style')} for b in buildings],indent=2),encoding='utf8')
     streets=[[[round(x,1),round(y,1)] for x,y in pts] for w,pts in data['roads'] if w==6]
+    streets.extend([route['spine'],route['spur']])
     (out/'streets.mjs').write_text('// OpenStreetMap contributors, ODbL 1.0\nexport const streets='+json.dumps(streets,separators=(',',':'))+';\n',encoding='utf8')
     ground=landscape()
     encode_ground(out,ground,buildings)

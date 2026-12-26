@@ -1,5 +1,5 @@
 """North-up index and editable reference inventory for the exterior model."""
-from build import data,buildings,footprint,here
+from build import data,buildings,footprint,here,route,SITES
 import csv,math
 from PIL import Image,ImageDraw,ImageFont
 img=Image.new('RGB',(1940,2920),'#faf7ee')
@@ -14,6 +14,10 @@ text(69,130,'Campus exterior study   /   Heights estimated   /   North up',29)
 d.line((68,189,1870,189),ink,3)
 d.line((1330,230,1330,2740),'#c5cfc7',2)
 for w,path in data['roads']:d.line([pt(q) for q in path],'#d2cabe',round(w*1.5),joint='curve')
+for name,p,z in SITES:
+    d.polygon([pt(q) for q in p.exterior.coords],fill='#7fa572')
+    text(*pt(p.centroid.coords[0]),'Courts' if name.startswith('B') else 'Sports Park',16,True,anchor='mm')
+d.line([pt(q) for q in route['lanes']],'#428986',4,joint='curve')
 buildings.sort(key=lambda b:-footprint(b).centroid.y)
 keys=[]
 with (here/'buildings.csv').open('w',encoding='utf-8-sig',newline='') as out:

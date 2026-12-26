@@ -103,7 +103,6 @@ const plaza=(await new GLTFLoader().loadAsync('/plaza.glb')).scene;
 scene.add(plaza);
 const campus=await loadCampus(scene);
 const landmarks=buildCampusLandmarks(scene);
-cameraSolids.push(...landmarks.cameraSolids);
 const rigidCache=new Map(),rigidMaterial=new T.MeshLambertMaterial({vertexColors:true});
 function bakeRigid(group,key){
   const parts=group.children.filter(m=>m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial&&!m.material.transparent&&!m.material.map&&!m.userData.animated);
@@ -792,7 +791,7 @@ async function enter(){
     onSetWaypoint:lm=>{landmarks.setWaypoint(lm);if(lm)showPlazaToast(`GPS Beacon set: ${lm.name}`,2200);},
     onBoardBuggy:idx=>{queued=`board:${idx}`;sendInput(true);},
     onAlightBuggy:()=>{queued='alight';sendInput(true);},
-    onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);if(st)showPlazaToast(`Arrived at ${st.name}`,2000);},
+    onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);},
     onPause:open=>{menuOpen=open;if(open)reset();}
   });
   document.body.classList.add("joining");
@@ -803,8 +802,13 @@ async function enter(){
 function applyState(state,received=performance.now(),sent=received){
   if(!lastSnapshot)document.body.classList.remove('joining');
   if(state.positionProof)positionProof=state.positionProof;
-  if(pendingAction&&state.actionAck>=pendingAction.id){
+  if(pendingAction&&state.actionAck>=pendingAction.id&&state.players.some(p=>p.id===self)){
     const cmd=pendingAction.command,me=state.players.find(p=>p.id===self);
+    if(cmd.startsWith('stop:')){
+      const stop=BUGGY_STOP_WORLD.find(s=>s.id===cmd.slice(5));
+      const arrived=stop&&Math.hypot(me.x-stop.wx,me.z-stop.wz)<8;
+      showPlazaToast(arrived?`Arrived at ${stop.name}`:'That stop is crowded. Try again in a moment.',2000);
+    }
     if(cmd.startsWith('board:')&&me?.buggyId!==Number(cmd.slice(6)))showPlazaToast('Board at the stop while the buggy is parked.',2300);
     if(cmd==='alight'&&me?.buggyId>=0)showPlazaToast('No room here. Try the next stop.',2000);
     pendingAction=null;
@@ -910,8 +914,10 @@ function applyState(state,received=performance.now(),sent=received){
 function syncAction(me,onlyOnChange=false){
   const previous=nearbyBuggy;
   nearbyBuggy=null;
+  let closest=7.75;
   if(ridingBuggyId<0)for(const {state:b} of buggies.fleet){
-    if(b.dwellLeft>.15&&Math.hypot(b.x-me.x,b.z-me.z)<7.75){nearbyBuggy=b.index;break;}
+    const distance=Math.hypot(b.x-me.x,b.z-me.z);
+    if(b.dwellLeft>.25&&distance<closest){nearbyBuggy=b.index;closest=distance;}
   }
   if(onlyOnChange&&nearbyBuggy===previous)return;
   const disabled=ridingBuggyId<0&&nearbyBuggy===null&&!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;

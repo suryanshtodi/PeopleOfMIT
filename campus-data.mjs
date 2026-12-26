@@ -1,5 +1,5 @@
 // Shared MIT Manipal campus directory, coordinate transforms, custom landmark
-// colliders (Apoorva Mess, Om Xerox strip, Sports Park fixtures, Buggy stops),
+// colliders for sports fixtures and trees,
 // and the road-aligned electric Buggy route connecting Block 17, Block 16/FC2,
 // Student Plaza, and AB3.
 import {campusHeight,campusRotation} from './campus-surface.mjs';
@@ -37,54 +37,26 @@ export const palms=avenues.flatMap(([x,y,X,Y,n])=>Array.from({length:n},(_,i)=>(
   p.base=campusHeight(w.x,w.z);
   return p.base!=null;
 });
-export const CUSTOM_BUILDINGS = [
-  ...[[-13.2,6.2],[-13.2,34.2],[-4.2,-35.5],[4.2,-35.5],[-4.2,-1.5],[4.2,-1.5]].map(([x,z])=>({
-    x:-103+x,y:165-z,w:.22,d:.22,solid:true,kind:'post'
-  })),
-  // Slender sports fixtures.
-  ...[[-28,-38],[28,-38],[-28,38],[28,38],[4.8,20],[24.2,20]].map(([x,z])=>({
-    x:-103+x,y:165-z,w:.38,d:.38,solid:true,kind:'post'
-  })),
-  {x:-88.5,y:145,w:19.4,d:.12,solid:true,kind:'net'},
-  // Student's Sports Park spectator stand & shaded pavilion (west side of park).
-  {
-    id: 'sports-bleachers',
-    name: 'Sports Park Bleachers',
-    x: -135,
-    y: 165,
-    w: 6.0,
-    d: 36,
-    h: 4.0,
-    kind: 'sports',
-    solid: true
-  },
-  {
-    id: 'sports-pavilion',
-    name: 'Sports Park Pavilion',
-    x: -105,
-    y: 212,
-    w: 18,
-    d: 7.5,
-    h: 4.2,
-    kind: 'sports',
-    solid: true
-  }
+const post=(x,y)=>({x,y,w:.3,d:.3,solid:true,kind:'post'});
+export const CUSTOM_BUILDINGS=[
+  ...[-113,-93].flatMap(x=>[post(x,150),post(x,180)]),
+  ...[-43,31,118].flatMap(x=>[post(x,-334),post(x,-505)]),
+  ...[-1,1].flatMap(side=>[-1,1].flatMap(end=>[
+    post(75+3.66*side,-420+52.5*end),post(-8+1.83*side,-383+45.7*end)
+  ])),
+  {x:31.15,y:-416,w:4.3,d:44,kind:'stand',solid:true}
 ];
-
-export const SPORTS_PARK_BOUNDS = {
-  x: -103,
-  y: 165,
-  w: 60,
-  d: 82
-};
+export const SPORTS_PARK_BOUNDS={x:37,y:-420,w:168,d:186};
+export const COURTS={x:-103,y:165,w:50,d:46};
 
 // Complete MIT Manipal map directory (every requested block, mess, AB, hub, sports park, and shop).
 export const CAMPUS_LANDMARKS = [
   // Core Hubs & Sports
   { id: 'sp', name: 'Student Plaza (SP)', short: 'SP', cat: 'hub', x: 0, y: 0, desc: 'Circular heart of MIT Manipal. Chai, steps, and 92% talk of Malpe plans.' },
-  { id: 'sports-park', name: "Student's Sports Park", short: 'Sports Park', cat: 'sports', x: -103, y: 165, desc: 'FIFA mini-turf football pitch, acrylic basketball & volleyball courts, bleachers, and floodlights.' },
+  { id: 'sports-park', name: "Student's Sports Park", short: 'Sports Park', cat: 'sports', x:37,y:-420,desc:'The red oval, football pitch and blue hockey turf south of Block 21.' },
+  {id:'courts',name:'Basketball Courts',short:'Courts',cat:'sports',x:-103,y:165,desc:'Two outdoor concrete courts beside Blocks 2 and 3.'},
   { id: 'om-xerox', name: 'Om Xerox & Shops', short: 'Om Xerox', cat: 'shop', x: -44.7, y: 486.75, desc: 'Notes and spiral binding by NLH, across from AB3 and AB4.' },
-  { id: 'sp-canteen', name: 'SP Chai & Noodles', short: 'Canteen', cat: 'shop', x: -8.22, y: 22.6, desc: 'Arcade kiosk inside Student Plaza serving cutting chai, noodles, and monsoon umbrellas.' },
+  { id: 'sp-canteen', name: 'SP Chai & Noodles', short: 'Canteen', cat: 'shop', x: 22.6, y: 8.22, desc: 'Arcade kiosk inside Student Plaza serving cutting chai, noodles, and monsoon umbrellas.' },
 
   // Academic Blocks
   { id: 'ab1', name: 'Academic Block 1 (AB1)', short: 'AB1', cat: 'academic', x: -46.0, y: 588.5, desc: 'Iconic main administrative & lecture block with the grand portico stairs.' },
@@ -134,39 +106,7 @@ export const CAMPUS_LANDMARKS = [
   { id: 'b22', name: 'Block 22', short: 'B22', cat: 'hostel', x: -1.7, y: -103.8, desc: 'Modern block just south of Student Plaza.' }
 ];
 
-// Centreline in metres. Offset both lanes from the same path, then join
-// them around a short turning circle at each terminus.
-const road = [
-  [366,-176],[372,-202],[365,-242],[348,-289],[334,-296],[319,-296],
-  [308,-286],[298,-230],[278,-177],[254,-166],[222,-171],[181,-172],
-  [141,-157],[132,-136],[120,-138],[105,-133],[100,-90],[91,-40],[81,-13],
-  [56,-13],[36,-8],[35,8],[25,26],[2,36],[-18,106],[-30,160],
-  [-45,224],[-62,286],[-73,326],[-75,380],[-64,404]
-];
-function lane(i, side) {
-  const [x,y]=road[i], a=road[Math.max(i-1,0)], b=road[Math.min(i+1,road.length-1)];
-  const dx=b[0]-a[0], dy=b[1]-a[1];
-  const d=side*(i===0||i===road.length-1?4.6:1.65)/Math.hypot(dx,dy);
-  return [x+dy*d,y-dx*d];
-}
-const outbound=road.map((_,i)=>lane(i,1));
-const inbound=road.map((_,i)=>lane(i,-1)).reverse();
-export const BUGGY_WAYPOINTS_CAMPUS = [
-  [366,-171], ...outbound, [-62,408.5], ...inbound
-];
-function stop(id,name,sub,wpIndex){
-  const [x,y]=BUGGY_WAYPOINTS_CAMPUS[wpIndex];
-  return {id,name,sub,x,y,wpIndex};
-}
-export const BUGGY_STOPS = [
-  stop('block16','Block 16 / FC2','B16, B19 & Food Court 2',0),
-  stop('block17','Block 17','B17 & B20',3),
-  stop('adithya','Adithya Mess','Blocks 5, 6, 7 & Apoorva',17),
-  stop('sp','Student Plaza','Gate 2 & Food Court 1',24),
-  stop('sports','Sports Park','Courts & Blocks 1-3',26),
-  stop('ab3','AB3 / Om Xerox','AB3, AB4 & NLH',road.length+1),
-  stop('return','SP southbound','To Adithya & Block 16',2*road.length+1-23)
-];
+export {BUGGY_STOPS} from './drive.mjs';
 export const BUGGY_COUNT = 4;
 export const BUGGY_SPEED_MPS = 13;
 export const BUGGY_DWELL_SEC = 7;

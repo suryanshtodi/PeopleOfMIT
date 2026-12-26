@@ -4,7 +4,7 @@ Open MIT-Manipal-Exteriors.blend in Blender 4.5 LTS. The scene includes the exis
 
 ## Scale and limits
 
-One unit represents one metre. The approximate plaza centre is 74.793324° E, 13.347325° N. Blender uses X east, Y north, Z up. Web assets use X east, Y up, negative Z north. Placement uses a local tangent-plane approximation. The existing plaza reference is rotated by -27 degrees around Blender Z. The live game rotates the streamed tiles into the plaza coordinate frame.
+One unit represents one metre. The approximate plaza centre is 74.793324° E, 13.347325° N. Blender uses X east, Y north, Z up. Web assets use X east, Y up, negative Z north. Placement uses a local tangent-plane approximation. The existing plaza reference is rotated by -117 degrees around Blender Z. The live game rotates the streamed tiles into the plaza coordinate frame.
 
 The plan and buildings.csv index 180 structures, including 166 OpenStreetMap footprints and 14 estimated additions. 118 unnamed footprints retain their source IDs. Map coverage is incomplete. Gate markers are approximate guard structures, not detailed arches. The web client and both servers use the same terrain triangles and buffered wall footprints. The shuttle follows a simplified in-game circuit.
 
@@ -30,7 +30,7 @@ Keep public/models/campus together. Each GLB there references facades.png beside
 Use Python 3.12 with Shapely 2.2, NumPy and Pillow. Run from the repository root. Generated files are replaced on rebuild, so save hand edits in a separate file.
 
 1. Use the included campus/site.json or regenerate it with python campus/survey.py test-results/campus using the two downloads above named campus.osm and terrain.gz.
-2. Run python campus/build.py and python campus/index_map.py (Windows Arial fonts).
+2. With Node 24 on PATH, run python campus/build.py and python campus/index_map.py (Windows Arial fonts).
 3. Run blender -b --factory-startup --python-exit-code 1 --python campus/studio.py with CAMPUS_RENDER=1 for previews. This reads public/models/mit-student-plaza.glb.
 4. Run node campus/check.mjs with the project's dev dependencies and Edge. The test renders all sections at each detail level and checks mesh and draw totals. It does not measure mobile frame rate.
-5. Run `node campus/views.mjs` for nine street and aerial views in the game renderer, or pass a camera name such as `om` for a single shot. The temporary camera override runs only in the test browser.
+5. Run `node campus/views.mjs` for street and aerial views in the game renderer, or pass a camera name such as `om` for a single shot. The temporary camera override runs only in the test browser.

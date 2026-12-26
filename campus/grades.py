@@ -4,6 +4,7 @@ A DEM reading can include a roof or tree canopy. Keep the large-scale relief
 but fit adjoining pads together before interpolating streets between them.
 """
 from functools import lru_cache
+from sports import SITES
 from math import hypot
 
 import shapely as sh
@@ -66,9 +67,9 @@ def calibrate(buildings):
 
 def make_level(buildings,grid):
     """Return a cached, continuous surface in east/north coordinates."""
-    pads = grade_pads(buildings)+[sh.box(-139,122,-71,217)]
-    z = [b['base'] for b in buildings]+[0.,5.6]
-    names = [b['name'] for b in buildings]+['SP','Sports Park']
+    pads = grade_pads(buildings)+[p for _,p,_ in SITES]
+    z = [b['base'] for b in buildings]+[0.]+[base for _,_,base in SITES]
+    names = [b['name'] for b in buildings]+['SP']+[name for name,_,_ in SITES]
     tree = sh.STRtree(pads)
     ab1 = names.index('AB1')
 
@@ -107,7 +108,12 @@ def make_level(buildings,grid):
             w = (1.-dist/radius)**2/dist
             total += w*h
             weight += w
-        return float(total/weight)-_CLEARANCE
+        h=float(total/weight)
+        # Grade the turning bay as one surface across all paving and paint seams.
+        r=hypot(x-146,y+373)
+        if r<20:
+            h=-.55+(h+.55)*max(0.,(r-9)/11)
+        return h-_CLEARANCE
 
     return level
 

@@ -1,8 +1,29 @@
 // Interactive MIT Manipal Campus Map, Live Radar Mini-Map, and Buggy Transit UI.
 import {walls} from './public/models/campus/ground.mjs';
 import {streets} from './public/models/campus/streets.mjs';
-import {CAMPUS_LANDMARKS, BUGGY_STOPS, BUGGY_COUNT, campusToWorld, worldToCampus, SPORTS_PARK_BOUNDS, CUSTOM_BUILDINGS} from './campus-data.mjs';
+import {CAMPUS_LANDMARKS, BUGGY_STOPS, BUGGY_COUNT, campusToWorld, worldToCampus, SPORTS_PARK_BOUNDS, COURTS, CUSTOM_BUILDINGS} from './campus-data.mjs';
 import {BUGGY_WORLD_POINTS, getBuggySchedule, sampleBuggy} from './buggy.mjs';
+
+function drawSport(ctx,x,y,s,area){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(s,s);
+  ctx.fillStyle='#225641';
+  ctx.fillRect(-area.w/2,-area.d/2,area.w,area.d);
+  if(area===COURTS){
+    ctx.fillStyle='#c4baac';
+    for(const u of [-10,10])ctx.fillRect(u-8,-15,16,30);
+  }else{
+    ctx.fillStyle='#2064b0';
+    ctx.fillRect(-75,-86,60,98);
+    ctx.beginPath();
+    ctx.roundRect(-6,-86,88,172,44);
+    ctx.lineWidth=10;
+    ctx.strokeStyle='#c95b4c';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 const CAT_COLORS = {
   hub: '#f4b844',
@@ -131,7 +152,7 @@ export function createCampusUI({
       <div class="dlg-head">
         <div>
           <h2>MIT Buggy Express</h2>
-          <p class="dlg-sub">Seven stops · Four buggies · Six seats per ride</p>
+          <p class="dlg-sub">Eight stops · Four buggies · Six seats per ride</p>
         </div>
         <div class="dlg-head-right">
           <button type="button" class="close-btn" id="buggy-close">Close <kbd class="kbd-badge" aria-hidden="true">Esc</kbd></button>
@@ -156,7 +177,6 @@ export function createCampusUI({
     let best = BUGGY_STOPS[0];
     let bestD = Infinity;
     for (const st of BUGGY_STOPS) {
-      if(st.id==='return')continue;
       const d = Math.hypot(lm.x - st.x, lm.y - st.y);
       if (d < bestD) { bestD = d; best = st; }
     }
@@ -290,13 +310,11 @@ export function createCampusUI({
     for (let y = 0; y < h; y += 36) { bigCtx.beginPath(); bigCtx.moveTo(0, y); bigCtx.lineTo(w, y); bigCtx.stroke(); }
 
     drawPlan(bigCtx,(x,y)=>proj(x,y,w,h),1.45);
-    // Student's Sports Park turf zone
-    const [spx, spy, s] = proj(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y, w, h);
-    bigCtx.fillStyle = 'rgba(56,141,82,0.36)';
-    bigCtx.strokeStyle = 'rgba(87,227,150,0.65)';
-    bigCtx.lineWidth = 1.5;
-    bigCtx.fillRect(spx - SPORTS_PARK_BOUNDS.w * s / 2, spy - SPORTS_PARK_BOUNDS.d * s / 2, SPORTS_PARK_BOUNDS.w * s, SPORTS_PARK_BOUNDS.d * s);
-    bigCtx.strokeRect(spx - SPORTS_PARK_BOUNDS.w * s / 2, spy - SPORTS_PARK_BOUNDS.d * s / 2, SPORTS_PARK_BOUNDS.w * s, SPORTS_PARK_BOUNDS.d * s);
+    const s=proj(0,0,w,h)[2];
+    for(const area of [SPORTS_PARK_BOUNDS,COURTS]){
+      const [x,y]=proj(area.x,area.y,w,h);
+      drawSport(bigCtx,x,y,s,area);
+    }
 
     // Custom added buildings
     for (const cb of CUSTOM_BUILDINGS) {
@@ -439,10 +457,10 @@ export function createCampusUI({
     miniCtx.strokeStyle='#57717b';miniCtx.lineWidth=1.35/scale;miniCtx.stroke(lanes);
     miniCtx.strokeStyle='#38d1c2';miniCtx.lineWidth=2/scale;miniCtx.stroke(transitPath);
     miniCtx.restore();
-    // Sports park green rectangle
-    const [spx, spy] = toMini(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y);
-    miniCtx.fillStyle = 'rgba(56,141,82,0.4)';
-    miniCtx.fillRect(spx - SPORTS_PARK_BOUNDS.w * scale / 2, spy - SPORTS_PARK_BOUNDS.d * scale / 2, SPORTS_PARK_BOUNDS.w * scale, SPORTS_PARK_BOUNDS.d * scale);
+    for(const area of [SPORTS_PARK_BOUNDS,COURTS]){
+      const [x,y]=toMini(area.x,area.y);
+      drawSport(miniCtx,x,y,scale,area);
+    }
 
     // SP circle
     const [sx, sy] = toMini(0, 0);
@@ -485,7 +503,7 @@ export function createCampusUI({
   function renderBuggyPanel() {
     if(!stopCards.size){
       const intro=document.createElement('p');
-      intro.textContent='Travel instantly to a stop. Board a parked buggy nearby to ride the circuit with friends.';
+      intro.textContent='Meet on the ochre strip by the road. Board while the buggy is parked.';
       const grid=document.createElement('div');
       grid.className='card-grid two';
       for(const st of BUGGY_STOPS){
