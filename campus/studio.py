@@ -21,7 +21,7 @@ def move(obj,group):
     for c in list(obj.users_collection):c.objects.unlink(obj)
     group.objects.link(obj)
 groups={k:collection(k) for k in ['Academic','Residential','Support','Site','Student Plaza reference','Cameras']}
-for b in site['buildings']:
+for b in json.loads((root/'envelopes.json').read_text(encoding='utf8')):
     o=bpy.data.objects[b['name']]
     o['source_id']=b['id']
     for k in ['metres','base','floors','levelsSource']:o[k]=b[k]

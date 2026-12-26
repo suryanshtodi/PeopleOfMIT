@@ -49,13 +49,13 @@ function inside(x,y,ring){
   }
   return hit;
 }
-export function campusHeight(wx,wz){
+export function campusHeight(wx,wz,ignoreWalls=false){
   const x=C*wx-S*wz,z=S*wx+C*wz;
   if(x< -305||x>505||z< -820||z>835)return null;
   const key=cell(x,z),list=triangles.get(key);
   if(!list)return null;
   const nearby=buildings.get(key);
-  if(nearby)for(const ring of nearby)if(inside(x,-z,ring))return null;
+  if(!ignoreWalls&&nearby)for(const ring of nearby)if(inside(x,-z,ring))return null;
   for(const i of list){
     const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
     const bx=positions[b]-positions[a],bz=positions[b+2]-positions[a+2];

@@ -56,6 +56,8 @@ try {
   assert.deepEqual(errors,[]);
   const site=JSON.parse(await readFile(root+'campus/site.json','utf8'));
   const zones=JSON.parse(await readFile(root+'public/models/campus/manifest.json','utf8')).zones;
-  assert.deepEqual(zones.flatMap(z=>z.names).sort(),site.buildings.map(b=>b.name).sort());
+  const names=zones.flatMap(z=>z.names);
+  for(const b of site.buildings)assert.ok(names.includes(b.id==='6115982'?'Apoorva Mess':b.name),b.name);
+  for(const name of ['Ananya Mess','Ashraya Mess','Om Xerox row','Campus Cafe'])assert.ok(names.includes(name));
   console.log(result);
 } finally {await app.close()}

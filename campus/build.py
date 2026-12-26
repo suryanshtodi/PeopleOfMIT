@@ -12,7 +12,9 @@ here=Path(__file__).resolve().parent
 out=here.parent/'public/models/campus'
 out.mkdir(parents=True,exist_ok=True)
 data=json.loads((here/'site.json').read_text(encoding='utf8'))
+from details import add_sites,exterior
 buildings=data['buildings']
+add_sites(buildings)
 styles=dict(ivory='f5f1e5',cream='e9d9ba',rust='ae5137',modern='c56745',glass='d9dad4',library='c28062',
             tower='ead8be',gold='dfae58',plain='d5bfa2',clay='f0e4ce',court='e9b876',hall='f7b942')
 size=2048
@@ -119,6 +121,7 @@ def shell(b,near):
     if s in LANDMARKS:
         LANDMARKS[s](m,b,p,near)
         return m
+    exterior(m,b,p,near)
     tone=styles[s]
     roof={'clay':'b96746','rust':'ae9a82','cream':'c0b6a6','hall':'cfc3a8'}.get(s,'bcb5a8')
     if not near:
@@ -228,6 +231,10 @@ def landscape():
     ]
     zones=[]
     remaining=domain
+    # Give the sports slab a level base, with a graded apron.
+    park=box(-139,122,-71,217)
+    zones.append((park,'a8846b'))
+    remaining=remaining.difference(park)
     for width,col in [(6,'545452'),(2.4,'b17b62')]:
         strips=[LineString(pts).buffer(w/2,quad_segs=2) for w,pts in roads if w==width]
         shape=sh.union_all(strips).simplify(.1).intersection(remaining)
@@ -315,6 +322,11 @@ def build():
         objects[b['name']]=m
         near[key].join(m)
         low[key].join(shell(b,False))
+    # Share the shell index with Blender. The website only needs the much
+    # smaller street centreline file for the interactive map.
+    (here/'envelopes.json').write_text(json.dumps([{k:b[k] for k in ('id','name','metres','base','floors','levelsSource','style')} for b in buildings],indent=2),encoding='utf8')
+    streets=[[[round(x,1),round(y,1)] for x,y in pts] for w,pts in data['roads'] if w==6]
+    (out/'streets.mjs').write_text('// OpenStreetMap contributors, ODbL 1.0\nexport const streets='+json.dumps(streets,separators=(',',':'))+';\n',encoding='utf8')
     ground=landscape()
     encode_ground(out,ground,buildings)
     objects['Contour and roads']=ground

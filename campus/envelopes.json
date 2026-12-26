@@ -1,0 +1,1622 @@
+[
+  {
+    "id": "2974025",
+    "name": "10th Block",
+    "metres": 12.6,
+    "base": 3.58,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "2974026",
+    "name": "9th Block",
+    "metres": 12.6,
+    "base": -5.98,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "gold"
+  },
+  {
+    "id": "2974027",
+    "name": "3rd Block",
+    "metres": 12.6,
+    "base": 1.9,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "clay"
+  },
+  {
+    "id": "2974028",
+    "name": "2nd Block",
+    "metres": 12.6,
+    "base": 5.82,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "clay"
+  },
+  {
+    "id": "2974030",
+    "name": "5th Block",
+    "metres": 12.6,
+    "base": -0.56,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "clay"
+  },
+  {
+    "id": "2974031",
+    "name": "6th Block",
+    "metres": 12.6,
+    "base": -0.56,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "clay"
+  },
+  {
+    "id": "2974032",
+    "name": "4th Block",
+    "metres": 12.6,
+    "base": -2.12,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "clay"
+  },
+  {
+    "id": "2974033",
+    "name": "1st Block",
+    "metres": 12.6,
+    "base": 7.56,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "clay"
+  },
+  {
+    "id": "3833342",
+    "name": "AB5",
+    "metres": 25.2,
+    "base": -7.0,
+    "floors": 7,
+    "levelsSource": "OSM",
+    "style": "modern"
+  },
+  {
+    "id": "3833343",
+    "name": "AB1",
+    "metres": 15.4,
+    "base": 6.5,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "ivory"
+  },
+  {
+    "id": "6115982",
+    "name": "Apoorva Mess",
+    "metres": 3.85,
+    "base": -5.42,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "186259823",
+    "name": "AB4 Innovation Centre",
+    "metres": 23.1,
+    "base": 7.4,
+    "floors": 6,
+    "levelsSource": "MTTN level count",
+    "style": "glass"
+  },
+  {
+    "id": "186259825",
+    "name": "NLH",
+    "metres": 11.55,
+    "base": 7.8,
+    "floors": 3,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "186260308",
+    "name": "Block 13",
+    "metres": 15.75,
+    "base": 3.13,
+    "floors": 5,
+    "levelsSource": "estimate",
+    "style": "gold"
+  },
+  {
+    "id": "186260309",
+    "name": "Block 7",
+    "metres": 15.4,
+    "base": 0.66,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "cream"
+  },
+  {
+    "id": "186260324",
+    "name": "Food Court 1",
+    "metres": 13.6,
+    "base": -2.6,
+    "floors": 3,
+    "levelsSource": "OSM",
+    "style": "court"
+  },
+  {
+    "id": "186262699",
+    "name": "14th Block",
+    "metres": 37.8,
+    "base": -9.3,
+    "floors": 12,
+    "levelsSource": "OSM",
+    "style": "tower"
+  },
+  {
+    "id": "186263424",
+    "name": "Workshop 3",
+    "metres": 3.85,
+    "base": 2.28,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "186263437",
+    "name": "Central Library",
+    "metres": 19.25,
+    "base": 6.4,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "library"
+  },
+  {
+    "id": "186263439",
+    "name": "Chemical Block",
+    "metres": 15.4,
+    "base": 3.96,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "236472251",
+    "name": "11th Block",
+    "metres": 12.6,
+    "base": 8.72,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "gold"
+  },
+  {
+    "id": "236472252",
+    "name": "12th Block",
+    "metres": 12.6,
+    "base": 8.64,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "gold"
+  },
+  {
+    "id": "364433280",
+    "name": "AB3",
+    "metres": 15.4,
+    "base": 6.8,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "rust"
+  },
+  {
+    "id": "364434830",
+    "name": "AB2",
+    "metres": 23.1,
+    "base": 4.0,
+    "floors": 6,
+    "levelsSource": "MTTN level count",
+    "style": "cream"
+  },
+  {
+    "id": "408217055",
+    "name": "Annex 408217055",
+    "metres": 3.85,
+    "base": 7.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217061",
+    "name": "Annex 408217061",
+    "metres": 3.85,
+    "base": 6.13,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217068",
+    "name": "Annex 408217068",
+    "metres": 3.85,
+    "base": 5.89,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217074",
+    "name": "Annex 408217074",
+    "metres": 3.85,
+    "base": 6.9,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217080",
+    "name": "Annex 408217080",
+    "metres": 3.85,
+    "base": 8.42,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217082",
+    "name": "Annex 408217082",
+    "metres": 3.85,
+    "base": 2.49,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217108",
+    "name": "Annex 408217108",
+    "metres": 3.85,
+    "base": 7.68,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217189",
+    "name": "Annex 408217189",
+    "metres": 3.85,
+    "base": 8.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217191",
+    "name": "Annex 408217191",
+    "metres": 3.85,
+    "base": 6.79,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217225",
+    "name": "Annex 408217225",
+    "metres": 3.85,
+    "base": 8.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217242",
+    "name": "Annex 408217242",
+    "metres": 3.85,
+    "base": 7.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217254",
+    "name": "Annex 408217254",
+    "metres": 3.85,
+    "base": 5.93,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217270",
+    "name": "Annex 408217270",
+    "metres": 3.85,
+    "base": 5.77,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217274",
+    "name": "Annex 408217274",
+    "metres": 3.85,
+    "base": 6.5,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217275",
+    "name": "Annex 408217275",
+    "metres": 3.85,
+    "base": 7.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217277",
+    "name": "Annex 408217277",
+    "metres": 3.85,
+    "base": 7.93,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217287",
+    "name": "Annex 408217287",
+    "metres": 3.85,
+    "base": 6.94,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217292",
+    "name": "Annex 408217292",
+    "metres": 3.85,
+    "base": 5.2,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217305",
+    "name": "Annex 408217305",
+    "metres": 3.85,
+    "base": 8.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217307",
+    "name": "Annex 408217307",
+    "metres": 3.85,
+    "base": 7.77,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217329",
+    "name": "Annex 408217329",
+    "metres": 3.85,
+    "base": 7.0,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217350",
+    "name": "Annex 408217350",
+    "metres": 3.85,
+    "base": 6.94,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217356",
+    "name": "Annex 408217356",
+    "metres": 3.85,
+    "base": 5.75,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217363",
+    "name": "Annex 408217363",
+    "metres": 3.85,
+    "base": 8.62,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217370",
+    "name": "Annex 408217370",
+    "metres": 3.85,
+    "base": 5.33,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217377",
+    "name": "Annex 408217377",
+    "metres": 3.85,
+    "base": 7.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217383",
+    "name": "Annex 408217383",
+    "metres": 3.85,
+    "base": 7.23,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217388",
+    "name": "Annex 408217388",
+    "metres": 3.85,
+    "base": 7.74,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217413",
+    "name": "Annex 408217413",
+    "metres": 3.85,
+    "base": 6.63,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217430",
+    "name": "Annex 408217430",
+    "metres": 3.85,
+    "base": 3.27,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217439",
+    "name": "Annex 408217439",
+    "metres": 3.85,
+    "base": 7.71,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217444",
+    "name": "Annex 408217444",
+    "metres": 3.85,
+    "base": 8.22,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217446",
+    "name": "Annex 408217446",
+    "metres": 3.85,
+    "base": 5.97,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408217460",
+    "name": "Annex 408217460",
+    "metres": 3.85,
+    "base": 2.32,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408501650",
+    "name": "Annex 408501650",
+    "metres": 3.85,
+    "base": 3.14,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408501654",
+    "name": "SP Workshop",
+    "metres": 7.7,
+    "base": 3.17,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408501669",
+    "name": "Annex 408501669",
+    "metres": 7.7,
+    "base": 3.17,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "408570365",
+    "name": "Workshop 1",
+    "metres": 3.85,
+    "base": 2.59,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408570426",
+    "name": "Workshop 4",
+    "metres": 3.85,
+    "base": 3.05,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408570434",
+    "name": "Annex 408570434",
+    "metres": 3.85,
+    "base": 0.14,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408570438",
+    "name": "Workshop 2",
+    "metres": 3.85,
+    "base": 2.98,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408570444",
+    "name": "Annex 408570444",
+    "metres": 3.85,
+    "base": 0.82,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597490",
+    "name": "Annex 408597490",
+    "metres": 3.85,
+    "base": 1.37,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597492",
+    "name": "Annex 408597492",
+    "metres": 3.85,
+    "base": 0.36,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597495",
+    "name": "Annex 408597495",
+    "metres": 3.85,
+    "base": 0.99,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597498",
+    "name": "Annex 408597498",
+    "metres": 3.85,
+    "base": 0.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597500",
+    "name": "Annex 408597500",
+    "metres": 3.85,
+    "base": -4.31,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597505",
+    "name": "Annex 408597505",
+    "metres": 3.85,
+    "base": 0.67,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597508",
+    "name": "Annex 408597508",
+    "metres": 3.85,
+    "base": -0.46,
+    "floors": 1,
+    "levelsSource": "OSM",
+    "style": "plain"
+  },
+  {
+    "id": "408597510",
+    "name": "Annex 408597510",
+    "metres": 3.85,
+    "base": -2.98,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597513",
+    "name": "Annex 408597513",
+    "metres": 3.85,
+    "base": 0.07,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597515",
+    "name": "Annex 408597515",
+    "metres": 3.85,
+    "base": -2.11,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597523",
+    "name": "Annex 408597523",
+    "metres": 3.85,
+    "base": -5.96,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597525",
+    "name": "Annex 408597525",
+    "metres": 3.85,
+    "base": -8.88,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597527",
+    "name": "Block 8",
+    "metres": 15.4,
+    "base": -5.8,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "408597532",
+    "name": "Annex 408597532",
+    "metres": 7.7,
+    "base": -2.07,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "408597537",
+    "name": "Annex 408597537",
+    "metres": 3.85,
+    "base": 2.06,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597541",
+    "name": "Utility",
+    "metres": 3.85,
+    "base": -18.04,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597543",
+    "name": "Annex 408597543",
+    "metres": 7.7,
+    "base": -14.47,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "408597548",
+    "name": "Annex 408597548",
+    "metres": 3.85,
+    "base": -6.25,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597554",
+    "name": "Annex 408597554",
+    "metres": 3.85,
+    "base": 0.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597560",
+    "name": "Annex 408597560",
+    "metres": 3.85,
+    "base": -16.91,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597564",
+    "name": "Annex 408597564",
+    "metres": 3.85,
+    "base": 3.69,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597585",
+    "name": "Annex 408597585",
+    "metres": 3.85,
+    "base": -3.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597587",
+    "name": "Annex 408597587",
+    "metres": 3.85,
+    "base": -8.74,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597595",
+    "name": "Annex 408597595",
+    "metres": 3.85,
+    "base": 0.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597606",
+    "name": "Annex 408597606",
+    "metres": 3.85,
+    "base": 0.65,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597617",
+    "name": "Sindhi Mess",
+    "metres": 3.85,
+    "base": -8.77,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597621",
+    "name": "Annex 408597621",
+    "metres": 3.85,
+    "base": -3.39,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597627",
+    "name": "Annex 408597627",
+    "metres": 3.85,
+    "base": -1.27,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597631",
+    "name": "Annex 408597631",
+    "metres": 3.85,
+    "base": -16.45,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597633",
+    "name": "Annex 408597633",
+    "metres": 3.85,
+    "base": -16.19,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597635",
+    "name": "Annex 408597635",
+    "metres": 3.85,
+    "base": 0.04,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597640",
+    "name": "Annex 408597640",
+    "metres": 3.85,
+    "base": 3.53,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597642",
+    "name": "Annex 408597642",
+    "metres": 3.85,
+    "base": 0.47,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597644",
+    "name": "Annex 408597644",
+    "metres": 3.85,
+    "base": -2.37,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408597646",
+    "name": "Annex 408597646",
+    "metres": 3.85,
+    "base": -2.74,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612816",
+    "name": "Annex 408612816",
+    "metres": 3.85,
+    "base": -33.55,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612837",
+    "name": "Annex 408612837",
+    "metres": 3.85,
+    "base": -32.39,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612867",
+    "name": "Department of Design",
+    "metres": 15.4,
+    "base": -2.36,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "408612928",
+    "name": "Annex 408612928",
+    "metres": 3.85,
+    "base": -33.43,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612936",
+    "name": "Annex 408612936",
+    "metres": 3.85,
+    "base": -35.04,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612940",
+    "name": "Annex 408612940",
+    "metres": 3.85,
+    "base": -33.53,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612951",
+    "name": "Annex 408612951",
+    "metres": 3.85,
+    "base": -33.38,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "408612981",
+    "name": "Annex 408612981",
+    "metres": 7.7,
+    "base": -30.27,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "408612989",
+    "name": "Library south wing",
+    "metres": 15.4,
+    "base": 6.35,
+    "floors": 4,
+    "levelsSource": "OSM",
+    "style": "library"
+  },
+  {
+    "id": "410155422",
+    "name": "Annex 410155422",
+    "metres": 3.85,
+    "base": -7.4,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410155423",
+    "name": "Annex 410155423",
+    "metres": 3.85,
+    "base": -4.77,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410155434",
+    "name": "Annex 410155434",
+    "metres": 3.85,
+    "base": -10.37,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410155462",
+    "name": "Annex 410155462",
+    "metres": 3.85,
+    "base": -10.54,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410155478",
+    "name": "Annex 410155478",
+    "metres": 3.85,
+    "base": -4.77,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410155484",
+    "name": "Annex 410155484",
+    "metres": 3.85,
+    "base": -9.54,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410155495",
+    "name": "Annapoorna",
+    "metres": 7.7,
+    "base": -3.69,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "410155503",
+    "name": "Annex 410155503",
+    "metres": 3.85,
+    "base": -4.77,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410184449",
+    "name": "Annex 410184449",
+    "metres": 3.85,
+    "base": -33.54,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "410283749",
+    "name": "17th Block",
+    "metres": 37.8,
+    "base": -25.96,
+    "floors": 12,
+    "levelsSource": "OSM",
+    "style": "tower"
+  },
+  {
+    "id": "410283750",
+    "name": "15th Block",
+    "metres": 37.8,
+    "base": -14.15,
+    "floors": 12,
+    "levelsSource": "OSM",
+    "style": "tower"
+  },
+  {
+    "id": "410283751",
+    "name": "16th Block",
+    "metres": 37.8,
+    "base": -23.6,
+    "floors": 12,
+    "levelsSource": "OSM",
+    "style": "tower"
+  },
+  {
+    "id": "524421532",
+    "name": "Block 19",
+    "metres": 15.75,
+    "base": -26.83,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "524421533",
+    "name": "Block 18",
+    "metres": 15.75,
+    "base": -30.38,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "524421534",
+    "name": "Block 20",
+    "metres": 15.75,
+    "base": -29.37,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "613492726",
+    "name": "Faculty quarters",
+    "metres": 15.4,
+    "base": 2.72,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "cream"
+  },
+  {
+    "id": "613492727",
+    "name": "Block 21 N",
+    "metres": 15.75,
+    "base": 2.46,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "613492728",
+    "name": "Block 21 S",
+    "metres": 15.75,
+    "base": 2.11,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "1174034502",
+    "name": "Food Court 2",
+    "metres": 9.2,
+    "base": -22.5,
+    "floors": 2,
+    "levelsSource": "estimate",
+    "style": "hall"
+  },
+  {
+    "id": "1279985829",
+    "name": "KEF",
+    "metres": 15.4,
+    "base": -2.28,
+    "floors": 4,
+    "levelsSource": "estimate",
+    "style": "library"
+  },
+  {
+    "id": "1461499639",
+    "name": "Block 22",
+    "metres": 15.75,
+    "base": 2.64,
+    "floors": 5,
+    "levelsSource": "OSM",
+    "style": "gold"
+  },
+  {
+    "id": "1493868574",
+    "name": "Adithya Mess",
+    "metres": 3.85,
+    "base": -0.56,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1493868576",
+    "name": "Gate 2",
+    "metres": 3.85,
+    "base": 1.4,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428312",
+    "name": "Annex 1525428312",
+    "metres": 3.85,
+    "base": -9.08,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428313",
+    "name": "Annex 1525428313",
+    "metres": 3.85,
+    "base": -6.29,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428314",
+    "name": "Annex 1525428314",
+    "metres": 3.85,
+    "base": -1.1,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428315",
+    "name": "Annex 1525428315",
+    "metres": 3.85,
+    "base": 5.08,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428316",
+    "name": "Annex 1525428316",
+    "metres": 3.85,
+    "base": 3.97,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428317",
+    "name": "Annex 1525428317",
+    "metres": 3.85,
+    "base": 3.37,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428318",
+    "name": "Annex 1525428318",
+    "metres": 3.85,
+    "base": 4.18,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428319",
+    "name": "Annex 1525428319",
+    "metres": 3.85,
+    "base": 5.24,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428320",
+    "name": "Annex 1525428320",
+    "metres": 3.85,
+    "base": 4.9,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428321",
+    "name": "Annex 1525428321",
+    "metres": 3.85,
+    "base": 4.5,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428322",
+    "name": "Annex 1525428322",
+    "metres": 3.85,
+    "base": 4.02,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428323",
+    "name": "Annex 1525428323",
+    "metres": 3.85,
+    "base": 3.33,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428324",
+    "name": "Annex 1525428324",
+    "metres": 3.85,
+    "base": 2.61,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428325",
+    "name": "Annex 1525428325",
+    "metres": 3.85,
+    "base": 3.85,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428326",
+    "name": "Annex 1525428326",
+    "metres": 3.85,
+    "base": 3.49,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428327",
+    "name": "Annex 1525428327",
+    "metres": 3.85,
+    "base": 2.93,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428328",
+    "name": "Annex 1525428328",
+    "metres": 3.85,
+    "base": 2.31,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428329",
+    "name": "Annex 1525428329",
+    "metres": 3.85,
+    "base": 4.53,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428330",
+    "name": "Annex 1525428330",
+    "metres": 3.85,
+    "base": 4.66,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428331",
+    "name": "Annex 1525428331",
+    "metres": 3.85,
+    "base": 5.02,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428332",
+    "name": "Annex 1525428332",
+    "metres": 3.85,
+    "base": 5.32,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428333",
+    "name": "Annex 1525428333",
+    "metres": 3.85,
+    "base": 4.71,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428334",
+    "name": "Annex 1525428334",
+    "metres": 3.85,
+    "base": 4.43,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428335",
+    "name": "Annex 1525428335",
+    "metres": 3.85,
+    "base": 3.76,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428336",
+    "name": "Annex 1525428336",
+    "metres": 3.85,
+    "base": 3.86,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428337",
+    "name": "Annex 1525428337",
+    "metres": 3.85,
+    "base": 6.59,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428338",
+    "name": "Annex 1525428338",
+    "metres": 3.85,
+    "base": 6.59,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428339",
+    "name": "Annex 1525428339",
+    "metres": 3.85,
+    "base": 6.51,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525428340",
+    "name": "Annex 1525428340",
+    "metres": 3.85,
+    "base": 6.33,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525429600",
+    "name": "Annex 1525429600",
+    "metres": 3.85,
+    "base": 3.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525429601",
+    "name": "Annex 1525429601",
+    "metres": 3.85,
+    "base": 4.05,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525429602",
+    "name": "Annex 1525429602",
+    "metres": 3.85,
+    "base": 4.55,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "1525429603",
+    "name": "Annex 1525429603",
+    "metres": 3.85,
+    "base": 4.93,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Block 23",
+    "name": "Block 23",
+    "metres": 17.0,
+    "base": 0.65,
+    "floors": 5,
+    "levelsSource": "estimate",
+    "style": "gold"
+  },
+  {
+    "id": "estimate-Gate 1",
+    "name": "Gate 1",
+    "metres": 3.4,
+    "base": 0.86,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Gate 3",
+    "name": "Gate 3",
+    "metres": 3.4,
+    "base": 4.92,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Gate 4",
+    "name": "Gate 4",
+    "metres": 3.4,
+    "base": 4.64,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Gate 5",
+    "name": "Gate 5",
+    "metres": 3.4,
+    "base": 4.24,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Gate 8",
+    "name": "Gate 8",
+    "metres": 3.4,
+    "base": -15.96,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Mechanical workshops",
+    "name": "Mechanical workshops",
+    "metres": 3.4,
+    "base": 2.01,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Automotive workshop",
+    "name": "Automotive workshop",
+    "metres": 3.4,
+    "base": 1.44,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Robotics workshops",
+    "name": "Robotics workshops",
+    "metres": 3.4,
+    "base": -10.98,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-CNC workshops",
+    "name": "CNC workshops",
+    "metres": 3.4,
+    "base": -11.2,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Ananya Mess",
+    "name": "Ananya Mess",
+    "metres": 4.1,
+    "base": 6.4,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Ashraya Mess",
+    "name": "Ashraya Mess",
+    "metres": 4.1,
+    "base": 0.2,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Om Xerox row",
+    "name": "Om Xerox row",
+    "metres": 3.6,
+    "base": 7.36,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  },
+  {
+    "id": "estimate-Campus Cafe",
+    "name": "Campus Cafe",
+    "metres": 3.6,
+    "base": 6.65,
+    "floors": 1,
+    "levelsSource": "estimate",
+    "style": "plain"
+  }
+]

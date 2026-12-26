@@ -2,10 +2,10 @@
 // - FC2 (The Indian Kitchen) upgrade, FC1 accents, Adithya Mess, Apoorva Mess, Annapoorna, Sindhi Mess
 // - Om Xerox & adjacent AB3 shop strip
 // - Student's Sports Park (football turf, basketball court, volleyball court, bleachers, pavilion, floodlights)
-// - 4 MIT Buggy Stop shelters & distance-culled landmark signs for all Blocks 1–22 & AB1–AB5
+// - MIT Buggy Stop shelters & distance-culled landmark signs for all Blocks 1–22 & AB1–AB5
 import * as T from 'three';
 import {campusHeight, campusRotation} from './campus-surface.mjs';
-import {campusToWorld, CAMPUS_LANDMARKS, SPORTS_PARK_BOUNDS} from './campus-data.mjs';
+import {palms,campusToWorld, CAMPUS_LANDMARKS, SPORTS_PARK_BOUNDS} from './campus-data.mjs';
 import {BUGGY_STOP_WORLD, BUGGY_WORLD_POINTS} from './buggy.mjs';
 
 function makeBoardTex(title, sub = '', bg = '#122636', fg = '#fff7e8', accent = '#f4b844', w = 512, h = 128) {
@@ -60,7 +60,7 @@ function makeBadgeSprite(short, cat) {
   tex.minFilter = T.LinearFilter;
   tex.colorSpace = T.SRGBColorSpace;
   const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-  const scale = cat === 'hub' || cat === 'academic' || cat === 'sports' ? 11.5 : cat === 'mess' || cat === 'shop' ? 9.5 : 8.0;
+  const scale = cat === 'hub' || cat === 'academic' || cat === 'sports' ? 8 : cat === 'mess' || cat === 'shop' ? 6 : 5.5;
   s.scale.set(scale, scale * (68 / 256), 1);
   return s;
 }
@@ -115,12 +115,54 @@ export function buildCampusLandmarks(scene) {
   root.name = 'Campus landmarks';
   scene.add(root);
 
+  // One instanced draw for the avenues. Bend each folded frond from the crown.
+  const vertices=[],tints=[];
+  function face(a,b,c,color){
+    vertices.push(...a,...b,...c);
+    const tint=new T.Color(color);
+    for(let i=0;i<3;i++)tints.push(tint.r,tint.g,tint.b);
+  }
+  for(let j=0;j<10;j++){
+    const a=j*Math.PI/5, u=Math.cos(a),v=Math.sin(a);
+    const tip=(r,h,d=0)=>[r*u-d*v,h,r*v+d*u];
+    const next=(r,h)=>[r*Math.cos(a+Math.PI/5),h,r*Math.sin(a+Math.PI/5)];
+    face(tip(.21,-.3),next(.21,-.3),tip(.11,8.4),0x806754);
+    face(tip(.11,8.4),next(.21,-.3),next(.11,8.4),0x967960);
+    const lift=j%2?1.45:.28;
+    const top=tip(1.5,8.35+lift), end=tip(3.45,6.65+lift);
+    for(const side of [-1,1]){
+      const edge=tip(1.6,8+lift,.5*side);
+      face([0,8.15,0],edge,top,j%2?0x68934a:0x326642);
+      face(top,edge,end,side===1?0x4d8039:0x3d743d);
+    }
+  }
+  const tree=new T.BufferGeometry();
+  tree.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  tree.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+  tree.computeVertexNormals();
+  const grove=new T.InstancedMesh(tree,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),palms.length);
+  const matrix=new T.Matrix4();
+  let groveX=Infinity,groveZ=Infinity;
+  root.add(grove);
+  function updateTrees(px,pz,low){
+    if((groveX-px)**2+(groveZ-pz)**2<144)return;
+    groveX=px;groveZ=pz;
+    let i=0;
+    palms.forEach(({x,y,base},j)=>{
+      const w=campusToWorld(x,y);
+      if((px-w.x)**2+(pz-w.z)**2>(low?130:215)**2)return;
+      matrix.makeRotationY(j*2.4).scale(new T.Vector3(1,.84+.28*(j%7)/6,1));
+      grove.setMatrixAt(i++,matrix.setPosition(w.x,base,w.z));
+    });
+    grove.count=i;grove.instanceMatrix.needsUpdate=true;
+    grove.computeBoundingSphere();
+  }
   const cameraSolids = [];
   const badges = [];
 
   const gndY = (east, north) => {
     const w = campusToWorld(east, north);
-    return Math.hypot(w.x, w.z) <= 32 ? 0 : (campusHeight(w.x, w.z) ?? 0);
+    return Math.hypot(w.x, w.z) <= 32 ? 0 : (campusHeight(w.x, w.z, true) ?? 0);
   };
 
   function placeGroup(east, north, yOverride) {
@@ -144,98 +186,32 @@ export function buildCampusLandmarks(scene) {
     return m;
   };
 
-  // === 1. APOORVA MESS (Right east of Block 13: x=113, y=162) ===
-  {
-    const g = placeGroup(113, 162);
-    const wall = mat(0xf3ead8, 0.88);
-    const trim = mat(0x9b4531, 0.78);
-    const roof = mat(0x7c3e2f, 0.85);
-    const glass = mat(0x284554, 0.25, { metalness: 0.2 });
-    const glow = new T.MeshBasicMaterial({ color: 0xffdf99 });
-
-    // Foundation plinth (buried deep so hillside slopes never expose air)
-    box(g, 22.4, 3.6, 17.4, 0, -1.5, 0, mat(0x88796b, 0.9));
-    // Main two-bay dining hall
-    box(g, 21, 5.2, 16, 0, 2.9, 0, wall, true);
-    // Terracotta pitched overhang cornice
-    box(g, 22.6, 0.45, 17.6, 0, 5.55, 0, roof);
-    box(g, 19.6, 0.65, 14.6, 0, 6.0, 0, mat(0xb56244, 0.82));
-    // Front veranda awning facing west toward Block 13
-    box(g, 3.2, 0.22, 15.2, -11.4, 3.25, 0, trim);
-    for (const tz of [-6.8, -2.2, 2.2, 6.8]) {
-      box(g, 0.22, 3.2, 0.22, -12.6, 1.65, tz, mat(0x463a33));
-    }
-    // Glazed serving & seating facade + glowing match-night TV screen
-    box(g, 0.14, 2.2, 11.4, -10.52, 1.9, 0, glass);
-    box(g, 0.18, 1.3, 2.3, -10.58, 2.2, -4.4, mat(0x1f628e, 0.3, { emissive: 0x103854, emissiveIntensity: 0.8 }));
-    // Serving counter ledge + warm ceiling lights
-    box(g, 1.1, 0.95, 6.0, -10.9, 0.78, 2.6, mat(0x5b3b29));
-    box(g, 1.25, 0.08, 6.1, -10.9, 1.28, 2.6, mat(0xf4ead8));
-    for (const lz of [-5, -1.5, 2, 5.5]) {
-      box(g, 0.25, 0.12, 0.25, -11.6, 3.08, lz, glow);
-    }
-    // Signboard
-    const sign = new T.Mesh(
-      new T.PlaneGeometry(10.5, 1.65),
-      new T.MeshBasicMaterial({ map: makeBoardTex('APOORVA MESS', 'Rolls · Shakes · Block 13 Hangout', '#5a1e18', '#fff5dc', '#f5b942') })
-    );
-    sign.position.set(-13.06, 4.35, 0);
-    sign.rotation.y = -Math.PI / 2;
-    g.add(sign);
-    // Outdoor tables out front
-    for (const tz of [-4.5, -1.0, 2.5, 6.0]) {
-      box(g, 1.6, 0.08, 1.0, -14.2, 0.82, tz, mat(0x9a643b));
-      box(g, 0.12, 0.75, 0.12, -14.2, 0.42, tz, mat(0x3a3e40));
-    }
-  }
-
-  // === 2. OM XEROX & ADJACENT SHOPS (West of AB3 / AB4: x=-101, y=451) ===
-  {
-    const g = placeGroup(-101, 451);
-    const shops = [
-      { z: -12, title: 'OM XEROX', sub: 'Notes · PYQs · Binding · Akka', bg: '#133a7a', accent: '#ffcb36', awning: 0x1e56a0 },
-      { z: -4,  title: 'STATIONERY & ART', sub: 'Records · Drafters · Print', bg: '#1e4a35', accent: '#d8f3c6', awning: 0x2c6e49 },
-      { z: 4,   title: 'JUICE & MAGGI', sub: 'Fresh Lime · Masala Maggi', bg: '#692d14', accent: '#ffbe4f', awning: 0xd96c2b },
-      { z: 12,  title: 'AMUL PARLOUR', sub: 'Milkshakes · Ice Cream', bg: '#1d4d88', accent: '#e63946', awning: 0xd62828 }
-    ];
-    // Plinth & main shell (facing east +X toward AB3/AB4)
-    box(g, 11.2, 3.8, 33.4, 0, -1.65, 0, mat(0x7c746b, 0.9));
-    box(g, 9.5, 4.3, 32.0, 0, 2.4, 0, mat(0xf3ead8, 0.85), true);
-    box(g, 10.6, 0.35, 33.0, 0, 4.65, 0, mat(0x8e867c, 0.85));
-    // Continuous covered veranda roof + pillars
-    box(g, 3.2, 0.18, 32.0, 6.2, 3.0, 0, mat(0x4f4742, 0.85));
-    for (const pz of [-15.2, -8, 0, 8, 15.2]) {
-      box(g, 0.22, 2.95, 0.22, 7.55, 1.5, pz, mat(0x3a3d40));
-    }
-    for (const s of shops) {
-      // Coloured storefront awning
-      const aw = box(g, 2.4, 0.14, 7.4, 6.0, 2.86, s.z, mat(s.awning, 0.72));
-      aw.rotation.z = -0.18;
-      // Glazed shutter front + interior counter glow
-      box(g, 0.14, 2.35, 6.2, 4.78, 1.45, s.z, mat(0x203542, 0.28, { metalness: 0.25 }));
-      box(g, 0.75, 0.92, 5.2, 5.15, 0.74, s.z, mat(0xe6dcc8, 0.75));
-      if (s.title === 'OM XEROX') {
-        // Twin white photocopiers & tall stacks of exam notes visible inside
-        box(g, 0.65, 0.85, 0.95, 5.05, 1.55, s.z - 1.5, mat(0xf2f4f5));
-        box(g, 0.65, 0.85, 0.95, 5.05, 1.55, s.z + 0.2, mat(0xe8ebed));
-        box(g, 0.55, 0.7, 0.7, 5.05, 1.48, s.z + 1.8, mat(0xfff5c2));
-      }
-      // Fascia signboard facing AB3
-      const board = new T.Mesh(
-        new T.PlaneGeometry(7.2, 1.05),
-        new T.MeshBasicMaterial({ map: makeBoardTex(s.title, s.sub, s.bg, '#fffaf0', s.accent) })
-      );
-      board.position.set(7.65, 3.65, s.z);
-      board.rotation.y = Math.PI / 2;
-      g.add(board);
-      // Warm porch bulb
-      box(g, 0.22, 0.1, 0.22, 6.2, 2.82, s.z, new T.MeshBasicMaterial({ color: 0xffeba8 }));
-    }
+  // Boards sit on the real fascia line of each streamed shell. Positions are
+  // east/north, absolute height relative to SP, and angle of the outward normal.
+  for(const [title,x,y,z,width,deg,col] of [
+    ['OM XEROX',-44.45,485.96,10.46,6,18.8,'#235779'],
+    ['MAGGI STALL',-50.18,482.25,10.46,5.9,18.8,'#a75034'],
+    ['CLASSIC XEROX',-56.5,480.1,10.46,6,18.8,'#25675c'],
+    ['CAMPUS CAFE',-10.1,488.3,9.75,6.5,18,'#6c3024'],
+    ['APOORVA MESS',130,-131.88,-2.35,6,12.1,'#7a3327'],
+    ['ADITHYA MESS',69.35,-78.65,2.55,6,101.8,'#224f43'],
+    ['ANANYA MESS',14.5,215.7,9.47,5.4,13,'#8f4435'],
+    ['ASHRAYA MESS',48.36,97.62,3.3,5.4,12,'#8f4435'],
+    ['SINDHI MESS',141.3,-26.74,-5.68,5.1,9.4,'#7a3327'],
+    ['ANNAPOORNA',202.3,-427,-.6,6,-77.9,'#6c3024'],
+    ['FOOD COURT 1',50.9,18.95,5.8,8,-77.3,'#20394a'],
+    ['FOOD COURT 2',361.7,-188.3,-15.65,10,101,'#1c3f56']
+  ]){
+    const group=placeGroup(x,y,z);
+    const board=new T.Mesh(new T.PlaneGeometry(width,Math.min(width*.16,1.6)),
+      new T.MeshBasicMaterial({map:makeBoardTex(title,'',col)}));
+    board.rotation.y=deg*Math.PI/180;
+    group.add(board);
   }
 
   // === 3. STUDENT'S SPORTS PARK (West of Block 2 & 3: x=-103, y=165) ===
   {
-    const baseH = gndY(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y);
+    const baseH = gndY(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y)-.215;
     const g = placeGroup(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y, baseH);
     const pad = box(g, 60, 2.8, 82, 0, -1.18, 0, mat(0x52645a, 0.92));
     pad.receiveShadow = true;
@@ -299,79 +275,6 @@ export function buildCampusLandmarks(scene) {
     g.add(spSign);
   }
 
-  // === 4. FOOD COURT 2 (The Indian Kitchen) REAL-LIFE UPGRADE ===
-  {
-    const g = placeGroup(338.8, -194.0, -22.5);
-    const glassMat = mat(0x1f3d52, 0.22, { metalness: 0.35 });
-    const canopyMat = mat(0xf4ead8, 0.72);
-    const accentMat = mat(0xd98a2b, 0.7);
-    // Broad cantilevered canopy & glass curtain frontage facing the buggy road
-    box(g, 42.0, 0.65, 5.5, 0, 4.5, -29.0, canopyMat);
-    box(g, 38.0, 4.6, 0.25, 0, 6.8, -26.8, glassMat);
-    box(g, 42.0, 0.45, 0.55, 0, 9.2, -27.2, accentMat);
-    // East frontage canopy facing Block 17 buggy stop
-    box(g, 4.8, 0.55, 38.0, 26.2, 4.6, -2.0, canopyMat);
-    const fc2Sign = new T.Mesh(
-      new T.PlaneGeometry(16.0, 2.2),
-      new T.MeshBasicMaterial({ map: makeBoardTex('FOOD COURT 2 (FC2)', 'The Indian Kitchen · Hostel Mess', '#102432', '#fff7e8', '#f5b942') })
-    );
-    fc2Sign.position.set(28.7, 6.2, -2.0);
-    fc2Sign.rotation.y = Math.PI / 2;
-    g.add(fc2Sign);
-    const fc2SignN = fc2Sign.clone();
-    fc2SignN.position.set(0, 6.2, -31.8);
-    fc2SignN.rotation.y = Math.PI;
-    g.add(fc2SignN);
-    // Outdoor patio awning lamps
-    const lampMat = new T.MeshBasicMaterial({ color: 0xffdf8c });
-    for (const lz of [-15, -6, 3, 12]) box(g, 0.45, 0.2, 0.45, 27.6, 4.25, lz, lampMat);
-  }
-
-  // === 5. ADITHYA MESS (Blocks 5 & 6: x=58.1, y=-80.9) ===
-  {
-    const g = placeGroup(58.1, -80.9);
-    // Striped terracotta & teal overhang facing the Block 6 road (+X)
-    box(g, 3.6, 0.18, 12.6, 12.0, 3.15, 0, mat(0x287670, 0.78));
-    box(g, 3.6, 0.14, 12.6, 12.0, 3.30, 0, mat(0xe39432, 0.75));
-    const sign = new T.Mesh(
-      new T.PlaneGeometry(8.8, 1.35),
-      new T.MeshBasicMaterial({ map: makeBoardTex('ADITHYA MESS', 'Blocks 5 & 6 Dining Hall', '#173836', '#fff8e8', '#f4b844') })
-    );
-    sign.position.set(13.9, 4.05, 0);
-    sign.rotation.y = Math.PI / 2;
-    g.add(sign);
-  }
-
-  // === 6. FC1, ANNAPOORNA & SINDHI MESS SIGNAGE ===
-  {
-    const fc1 = placeGroup(79.7, 25.4);
-    const s1 = new T.Mesh(
-      new T.PlaneGeometry(14.5, 2.0),
-      new T.MeshBasicMaterial({ map: makeBoardTex('FOOD COURT 1 (FC1)', 'AC Dining Hall · Shops', '#142a3b', '#fff8ea', '#f5b942') })
-    );
-    s1.position.set(-28.0, 11.2, 0);
-    s1.rotation.y = -Math.PI / 2;
-    fc1.add(s1);
-
-    const anna = placeGroup(209.6, -425.5);
-    const s2 = new T.Mesh(
-      new T.PlaneGeometry(9.0, 1.4),
-      new T.MeshBasicMaterial({ map: makeBoardTex('ANNAPOORNA MESS', '9th & 10th Block Dining', '#3c2519', '#fff6e2', '#f4b844') })
-    );
-    s2.position.set(0, 9.0, -14.5);
-    s2.rotation.y = Math.PI;
-    anna.add(s2);
-
-    const sindhi = placeGroup(140.1, -19.7);
-    const s3 = new T.Mesh(
-      new T.PlaneGeometry(6.8, 1.15),
-      new T.MeshBasicMaterial({ map: makeBoardTex('SINDHI MESS', 'Near Block 5 & FC1', '#2c3024', '#fff7e8', '#f5b942') })
-    );
-    s3.position.set(-6.0, 4.6, 0);
-    s3.rotation.y = -Math.PI / 2;
-    sindhi.add(s3);
-  }
-
   // === 7. MIT BUGGY STOP SHELTERS ===
   const shelterRoofMat = mat(0x1f6e6a, 0.45);
   const shelterPostMat = mat(0x28363e, 0.6);
@@ -421,7 +324,7 @@ export function buildCampusLandmarks(scene) {
   for (const lm of CAMPUS_LANDMARKS) {
     if (lm.id === 'sp-canteen') continue;
     const w = campusToWorld(lm.x, lm.y);
-    const base = Math.hypot(w.x, w.z) <= 32 ? 0.6 : (campusHeight(w.x, w.z) ?? 0);
+    const base = Math.hypot(w.x, w.z) <= 32 ? 0.6 : (campusHeight(w.x, w.z, true) ?? 0);
     const lift = lm.cat === 'academic' ? 25 : lm.id.match(/^b(14|15|16|17)$/) ? 41 : lm.cat === 'hostel' ? 20 : lm.cat === 'sports' ? 12 : 12.5;
     const sprite = makeBadgeSprite(lm.short, lm.cat);
     sprite.position.set(w.x, base + lift, w.z);
@@ -449,20 +352,26 @@ export function buildCampusLandmarks(scene) {
   function setWaypoint(lm) {
     if (!lm) { waypointGroup.visible = false; return; }
     const w = campusToWorld(lm.x, lm.y);
-    const y = Math.hypot(w.x, w.z) <= 32 ? 0.6 : (campusHeight(w.x, w.z) ?? 0);
+    const y = Math.hypot(w.x, w.z) <= 32 ? 0.6 : (campusHeight(w.x, w.z, true) ?? 0);
     waypointGroup.position.set(w.x, y, w.z);
     waypointGroup.visible = true;
   }
 
+  const staticGroups=root.children.filter(g=>g.isGroup&&g!==waypointGroup);
   function update(px, pz, time, low) {
-    const maxDistSq = (low ? 190 : 320) ** 2;
+    updateTrees(px,pz,low);
+    const maxDistSq = (low ? 105 : 165) ** 2;
+    for (const g of staticGroups) {
+      g.visible=(g.position.x-px)**2+(g.position.z-pz)**2<(low?125:185)**2;
+    }
     for (const b of badges) {
       const dx = b.x - px, dz = b.z - pz;
       const dSq = dx * dx + dz * dz;
       const show = b.cat === 'hub' || b.cat === 'sports' || b.cat === 'academic'
-        ? dSq < (low ? 360 : 620) ** 2 && dSq > 26 ** 2
+        ? dSq < (low ? 140 : 210) ** 2 && dSq > 26 ** 2
         : dSq < maxDistSq && dSq > 18 ** 2;
       b.sprite.visible = show;
+      if(show)b.sprite.material.opacity=Math.min(1,(Math.sqrt(dSq)-18)/20);
     }
     if (waypointGroup.visible) {
       const pulse = 1 + 0.14 * Math.sin(time * 0.005);

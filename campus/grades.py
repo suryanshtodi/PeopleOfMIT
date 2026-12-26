@@ -66,9 +66,9 @@ def calibrate(buildings):
 
 def make_level(buildings,grid):
     """Return a cached, continuous surface in east/north coordinates."""
-    pads = grade_pads(buildings)
-    z = [b['base'] for b in buildings]+[0.]
-    names = [b['name'] for b in buildings]+['SP']
+    pads = grade_pads(buildings)+[sh.box(-139,122,-71,217)]
+    z = [b['base'] for b in buildings]+[0.,5.6]
+    names = [b['name'] for b in buildings]+['SP','Sports Park']
     tree = sh.STRtree(pads)
     ab1 = names.index('AB1')
 

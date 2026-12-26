@@ -7,67 +7,71 @@
 6,AB2,364434830,OpenStreetMap,65.2,577.9,7000,4.0,6,MTTN level count,23.1
 7,NLH,186259825,OpenStreetMap,-34.7,511.5,1941,7.8,3,estimate,11.55
 8,KEF,1279985829,OpenStreetMap,92.9,502.5,1015,-2.28,4,estimate,15.4
-9,Central Library,186263437,OpenStreetMap,1.5,476.2,1062,6.4,5,OSM,19.25
-10,CNC workshops,estimate-CNC workshops,Approximate,179.0,471.0,616,-11.2,1,estimate,3.4
-11,AB4 Innovation Centre,186259823,OpenStreetMap,-68.9,454.6,1270,7.4,6,MTTN level count,23.1
-12,AB3,364433280,OpenStreetMap,-33.7,444.5,1363,6.8,4,OSM,15.4
-13,Library south wing,408612989,OpenStreetMap,-1.6,435.5,606,6.35,4,OSM,15.4
-14,Robotics workshops,estimate-Robotics workshops,Approximate,141.0,430.0,720,-10.98,1,estimate,3.4
-15,Mechanical workshops,estimate-Mechanical workshops,Approximate,39.0,417.0,920,2.01,1,estimate,3.4
-16,Automotive workshop,estimate-Automotive workshop,Approximate,61.0,376.0,540,1.44,1,estimate,3.4
+9,Campus Cafe,estimate-Campus Cafe,Approximate,-11.0,491.0,32,6.65,1,estimate,3.6
+10,Om Xerox row,estimate-Om Xerox row,Approximate,-51.0,484.6,68,7.36,1,estimate,3.6
+11,Central Library,186263437,OpenStreetMap,1.5,476.2,1062,6.4,5,OSM,19.25
+12,CNC workshops,estimate-CNC workshops,Approximate,179.0,471.0,616,-11.2,1,estimate,3.4
+13,AB4 Innovation Centre,186259823,OpenStreetMap,-68.9,454.6,1270,7.4,6,MTTN level count,23.1
+14,AB3,364433280,OpenStreetMap,-33.7,444.5,1363,6.8,4,OSM,15.4
+15,Library south wing,408612989,OpenStreetMap,-1.6,435.5,606,6.35,4,OSM,15.4
+16,Robotics workshops,estimate-Robotics workshops,Approximate,141.0,430.0,720,-10.98,1,estimate,3.4
+17,Mechanical workshops,estimate-Mechanical workshops,Approximate,39.0,417.0,920,2.01,1,estimate,3.4
+18,Automotive workshop,estimate-Automotive workshop,Approximate,61.0,376.0,540,1.44,1,estimate,3.4
 ,Annex 408570444,408570444,OpenStreetMap,33.3,375.2,360,0.82,1,estimate,3.85
-17,Workshop 3,186263424,OpenStreetMap,1.9,369.5,831,2.28,1,estimate,3.85
-18,Workshop 4,408570426,OpenStreetMap,-29.0,368.3,1145,3.05,1,estimate,3.85
-19,Chemical Block,186263439,OpenStreetMap,-56.0,339.7,1077,3.96,4,estimate,15.4
-20,Workshop 2,408570438,OpenStreetMap,-25.6,324.3,1326,2.98,1,estimate,3.85
+19,Workshop 3,186263424,OpenStreetMap,1.9,369.5,831,2.28,1,estimate,3.85
+20,Workshop 4,408570426,OpenStreetMap,-29.0,368.3,1145,3.05,1,estimate,3.85
+21,Chemical Block,186263439,OpenStreetMap,-56.0,339.7,1077,3.96,4,estimate,15.4
+22,Workshop 2,408570438,OpenStreetMap,-25.6,324.3,1326,2.98,1,estimate,3.85
 ,Annex 408570434,408570434,OpenStreetMap,33.8,321.7,442,0.14,1,estimate,3.85
-21,Workshop 1,408570365,OpenStreetMap,4.3,320.1,612,2.59,1,estimate,3.85
-22,1st Block,2974033,OpenStreetMap,-19.5,247.1,894,7.56,4,estimate,12.6
-23,Block 13,186260308,OpenStreetMap,66.5,187.3,2584,3.13,5,estimate,15.75
-24,2nd Block,2974028,OpenStreetMap,-4.8,186.4,866,5.82,4,estimate,12.6
-25,3rd Block,2974027,OpenStreetMap,7.4,127.6,895,1.9,4,estimate,12.6
-26,4th Block,2974032,OpenStreetMap,20.5,67.2,889,-2.12,4,estimate,12.6
+23,Workshop 1,408570365,OpenStreetMap,4.3,320.1,612,2.59,1,estimate,3.85
+24,1st Block,2974033,OpenStreetMap,-19.5,247.1,894,7.56,4,estimate,12.6
+25,Ananya Mess,estimate-Ananya Mess,Approximate,13.0,222.0,198,6.4,1,estimate,4.1
+26,Block 13,186260308,OpenStreetMap,66.5,187.3,2584,3.13,5,estimate,15.75
+27,2nd Block,2974028,OpenStreetMap,-4.8,186.4,866,5.82,4,estimate,12.6
+28,3rd Block,2974027,OpenStreetMap,7.4,127.6,895,1.9,4,estimate,12.6
+29,Ashraya Mess,estimate-Ashraya Mess,Approximate,47.0,104.0,198,0.2,1,estimate,4.1
+30,4th Block,2974032,OpenStreetMap,20.5,67.2,889,-2.12,4,estimate,12.6
 ,Annex 408501650,408501650,OpenStreetMap,-130.0,64.5,21,3.14,1,estimate,3.85
 ,Annex 408612981,408612981,OpenStreetMap,349.8,48.2,537,-30.27,2,estimate,7.7
-27,Gate 2,1493868576,OpenStreetMap,-14.9,45.4,55,1.4,1,estimate,3.85
-28,SP Workshop,408501654,OpenStreetMap,-146.4,41.1,1381,3.17,2,estimate,7.7
+31,Gate 2,1493868576,OpenStreetMap,-14.9,45.4,55,1.4,1,estimate,3.85
+32,SP Workshop,408501654,OpenStreetMap,-146.4,41.1,1381,3.17,2,estimate,7.7
 ,Annex 408501669,408501669,OpenStreetMap,-168.7,37.7,1003,3.17,2,estimate,7.7
-29,Food Court 1,186260324,OpenStreetMap,79.7,25.4,3227,-2.6,3,OSM,13.6
+33,Food Court 1,186260324,OpenStreetMap,79.7,25.4,3227,-2.6,3,OSM,13.6
 ,Annex 408597633,408597633,OpenStreetMap,194.0,8.5,132,-16.19,1,estimate,3.85
 ,Annex 410184449,410184449,OpenStreetMap,425.4,-1.9,102,-33.54,1,estimate,3.85
 ,Annex 408612837,408612837,OpenStreetMap,408.8,-3.4,95,-32.39,1,estimate,3.85
-30,Sindhi Mess,408597617,OpenStreetMap,140.1,-19.7,73,-8.77,1,estimate,3.85
-31,Block 18,524421533,OpenStreetMap,365.5,-22.6,2078,-30.38,5,OSM,15.75
-32,Utility,408597541,OpenStreetMap,210.8,-23.1,75,-18.04,1,estimate,3.85
-33,Faculty quarters,613492726,OpenStreetMap,-171.8,-31.9,1323,2.72,4,estimate,15.4
+34,Sindhi Mess,408597617,OpenStreetMap,140.1,-19.7,73,-8.77,1,estimate,3.85
+35,Block 18,524421533,OpenStreetMap,365.5,-22.6,2078,-30.38,5,OSM,15.75
+36,Utility,408597541,OpenStreetMap,210.8,-23.1,75,-18.04,1,estimate,3.85
+37,Faculty quarters,613492726,OpenStreetMap,-171.8,-31.9,1323,2.72,4,estimate,15.4
 ,Annex 1525428314,1525428314,OpenStreetMap,73.0,-38.7,224,-1.1,1,estimate,3.85
 ,Annex 408597548,408597548,OpenStreetMap,116.3,-39.1,182,-6.25,1,estimate,3.85
 ,Annex 408612936,408612936,OpenStreetMap,432.3,-48.3,147,-35.04,1,estimate,3.85
 ,Annex 408612816,408612816,OpenStreetMap,415.3,-51.5,26,-33.55,1,estimate,3.85
-34,5th Block,2974030,OpenStreetMap,49.0,-53.1,1229,-0.56,4,OSM,12.6
+38,5th Block,2974030,OpenStreetMap,49.0,-53.1,1229,-0.56,4,OSM,12.6
 ,Annex 1525428313,1525428313,OpenStreetMap,119.7,-55.3,127,-6.29,1,estimate,3.85
 ,Annex 408612940,408612940,OpenStreetMap,416.7,-60.3,64,-33.53,1,estimate,3.85
-35,Gate 3,estimate-Gate 3,Approximate,-216.0,-63.0,36,4.92,1,estimate,3.4
+39,Gate 3,estimate-Gate 3,Approximate,-216.0,-63.0,36,4.92,1,estimate,3.4
 ,Annex 408612928,408612928,OpenStreetMap,418.7,-70.6,32,-33.43,1,estimate,3.85
 ,Annex 408612951,408612951,OpenStreetMap,419.5,-77.0,20,-33.38,1,estimate,3.85
 ,Annex 1525428312,1525428312,OpenStreetMap,161.4,-77.2,102,-9.08,1,estimate,3.85
-36,Adithya Mess,1493868574,OpenStreetMap,58.1,-80.9,293,-0.56,1,estimate,3.85
+40,Adithya Mess,1493868574,OpenStreetMap,58.1,-80.9,293,-0.56,1,estimate,3.85
 ,Annex 408597525,408597525,OpenStreetMap,168.4,-87.0,92,-8.88,1,estimate,3.85
 ,Annex 1525428328,1525428328,OpenStreetMap,-100.0,-93.3,265,2.31,1,estimate,3.85
 ,Annex 408597587,408597587,OpenStreetMap,169.8,-97.2,105,-8.74,1,estimate,3.85
 ,Annex 1525428324,1525428324,OpenStreetMap,-79.4,-102.6,265,2.61,1,estimate,3.85
-37,Block 22,1461499639,OpenStreetMap,-1.7,-103.8,1946,2.64,5,OSM,15.75
-38,6th Block,2974031,OpenStreetMap,61.1,-108.6,1347,-0.56,4,OSM,12.6
+41,Block 22,1461499639,OpenStreetMap,-1.7,-103.8,1946,2.64,5,OSM,15.75
+42,6th Block,2974031,OpenStreetMap,61.1,-108.6,1347,-0.56,4,OSM,12.6
 ,Annex 1525428327,1525428327,OpenStreetMap,-111.2,-112.3,265,2.93,1,estimate,3.85
 ,Annex 408597523,408597523,OpenStreetMap,146.2,-112.6,85,-5.96,1,estimate,3.85
-39,Block 19,524421532,OpenStreetMap,393.0,-120.0,2023,-26.83,5,OSM,15.75
+43,Block 19,524421532,OpenStreetMap,393.0,-120.0,2023,-26.83,5,OSM,15.75
 ,Annex 1525428323,1525428323,OpenStreetMap,-89.6,-124.8,265,3.33,1,estimate,3.85
-,Annex 6115982,6115982,OpenStreetMap,128.8,-125.5,161,-5.42,1,estimate,3.85
+44,Apoorva Mess,6115982,OpenStreetMap,128.8,-125.5,161,-5.42,1,estimate,3.85
 ,Annex 1525428317,1525428317,OpenStreetMap,-40.5,-126.1,217,3.37,1,estimate,3.85
 ,Annex 408597560,408597560,OpenStreetMap,284.6,-129.3,371,-16.91,1,estimate,3.85
-40,16th Block,410283751,OpenStreetMap,351.3,-130.9,1225,-23.6,12,OSM,37.8
+45,16th Block,410283751,OpenStreetMap,351.3,-130.9,1225,-23.6,12,OSM,37.8
 ,Annex 1525428326,1525428326,OpenStreetMap,-121.5,-131.5,265,3.49,1,estimate,3.85
-41,Block 8,408597527,OpenStreetMap,149.6,-136.0,395,-5.8,4,estimate,15.4
+46,Block 8,408597527,OpenStreetMap,149.6,-136.0,395,-5.8,4,estimate,15.4
 ,Annex 408597631,408597631,OpenStreetMap,267.7,-138.5,440,-16.45,1,estimate,3.85
 ,Annex 1525428316,1525428316,OpenStreetMap,-61.9,-144.3,179,3.97,1,estimate,3.85
 ,Annex 408597543,408597543,OpenStreetMap,230.0,-144.5,578,-14.47,2,estimate,7.7
@@ -80,17 +84,17 @@
 ,Annex 1525429601,1525429601,OpenStreetMap,-221.1,-166.3,265,4.05,1,estimate,3.85
 ,Annex 1525428315,1525428315,OpenStreetMap,-74.6,-167.3,336,5.08,1,estimate,3.85
 ,Annex 408597627,408597627,OpenStreetMap,115.8,-167.4,223,-1.27,1,estimate,3.85
-42,Block 7,186260309,OpenStreetMap,60.6,-169.3,514,0.66,4,OSM,15.4
+47,Block 7,186260309,OpenStreetMap,60.6,-169.3,514,0.66,4,OSM,15.4
 ,Annex 1525428319,1525428319,OpenStreetMap,-63.8,-178.7,188,5.24,1,estimate,3.85
 ,Annex 1525428336,1525428336,OpenStreetMap,-143.0,-179.7,265,3.86,1,estimate,3.85
 ,Annex 408597500,408597500,OpenStreetMap,169.3,-182.4,155,-4.31,1,estimate,3.85
-43,Block 21 N,613492727,OpenStreetMap,6.6,-183.2,582,2.46,5,OSM,15.75
+48,Block 21 N,613492727,OpenStreetMap,6.6,-183.2,582,2.46,5,OSM,15.75
 ,Annex 1525429602,1525429602,OpenStreetMap,-231.4,-185.1,265,4.55,1,estimate,3.85
 ,Annex 1525428320,1525428320,OpenStreetMap,-46.9,-185.3,323,4.9,1,estimate,3.85
 ,Annex 408597621,408597621,OpenStreetMap,154.1,-189.4,93,-3.39,1,estimate,3.85
 ,Annex 1525428329,1525428329,OpenStreetMap,-122.8,-192.4,265,4.53,1,estimate,3.85
 ,Annex 408597508,408597508,OpenStreetMap,125.7,-192.5,190,-0.46,1,OSM,3.85
-44,Food Court 2,1174034502,OpenStreetMap,341.4,-193.0,2176,-22.5,2,estimate,9.2
+49,Food Court 2,1174034502,OpenStreetMap,341.4,-193.0,2176,-22.5,2,estimate,9.2
 ,Annex 408597635,408597635,OpenStreetMap,109.6,-196.2,172,0.04,1,estimate,3.85
 ,Annex 1525428335,1525428335,OpenStreetMap,-154.0,-199.3,265,3.76,1,estimate,3.85
 ,Annex 408597498,408597498,OpenStreetMap,79.4,-202.4,128,0.64,1,estimate,3.85
@@ -103,20 +107,20 @@
 ,Annex 408597513,408597513,OpenStreetMap,131.6,-215.9,189,0.07,1,estimate,3.85
 ,Annex 408597642,408597642,OpenStreetMap,114.8,-219.7,196,0.47,1,estimate,3.85
 ,Annex 1525428334,1525428334,OpenStreetMap,-164.6,-219.8,265,4.43,1,estimate,3.85
-45,15th Block,410283750,OpenStreetMap,275.6,-222.6,1036,-14.15,12,OSM,37.8
+50,15th Block,410283750,OpenStreetMap,275.6,-222.6,1036,-14.15,12,OSM,37.8
 ,Annex 1525428338,1525428338,OpenStreetMap,-104.5,-225.3,265,6.59,1,estimate,3.85
 ,Annex 408597595,408597595,OpenStreetMap,83.4,-225.5,113,0.64,1,estimate,3.85
 ,Annex 408597606,408597606,OpenStreetMap,67.5,-227.9,105,0.65,1,estimate,3.85
 ,Annex 1525428331,1525428331,OpenStreetMap,-141.3,-229.6,265,5.02,1,estimate,3.85
-46,Block 21 S,613492728,OpenStreetMap,17.2,-229.7,522,2.11,5,OSM,15.75
+51,Block 21 S,613492728,OpenStreetMap,17.2,-229.7,522,2.11,5,OSM,15.75
 ,Annex 408597515,408597515,OpenStreetMap,180.1,-230.8,180,-2.11,1,estimate,3.85
-47,14th Block,186262699,OpenStreetMap,234.7,-231.2,1036,-9.3,12,OSM,37.8
+52,14th Block,186262699,OpenStreetMap,234.7,-231.2,1036,-9.3,12,OSM,37.8
 ,Annex 408597644,408597644,OpenStreetMap,164.5,-232.6,206,-2.37,1,estimate,3.85
-48,Block 20,524421534,OpenStreetMap,421.1,-237.4,2095,-29.37,5,OSM,15.75
+53,Block 20,524421534,OpenStreetMap,421.1,-237.4,2095,-29.37,5,OSM,15.75
 ,Annex 408597492,408597492,OpenStreetMap,136.0,-239.6,198,0.36,1,estimate,3.85
 ,Annex 1525428333,1525428333,OpenStreetMap,-175.0,-241.1,265,4.71,1,estimate,3.85
 ,Annex 408597505,408597505,OpenStreetMap,119.6,-243.0,169,0.67,1,estimate,3.85
-49,17th Block,410283749,OpenStreetMap,380.6,-243.2,1036,-25.96,12,OSM,37.8
+54,17th Block,410283749,OpenStreetMap,380.6,-243.2,1036,-25.96,12,OSM,37.8
 ,Annex 1525428339,1525428339,OpenStreetMap,-113.3,-244.4,265,6.51,1,estimate,3.85
 ,Annex 408597490,408597490,OpenStreetMap,91.1,-249.1,199,1.37,1,estimate,3.85
 ,Annex 1525428332,1525428332,OpenStreetMap,-151.9,-249.3,265,5.32,1,estimate,3.85
@@ -125,13 +129,13 @@
 ,Annex 1525428340,1525428340,OpenStreetMap,-118.3,-267.6,265,6.33,1,estimate,3.85
 ,Annex 408597537,408597537,OpenStreetMap,22.5,-271.5,262,2.06,1,estimate,3.85
 ,Annex 408597564,408597564,OpenStreetMap,-8.6,-275.7,125,3.69,1,estimate,3.85
-50,Gate 4,estimate-Gate 4,Approximate,-274.0,-281.0,42,4.64,1,estimate,3.4
+55,Gate 4,estimate-Gate 4,Approximate,-274.0,-281.0,42,4.64,1,estimate,3.4
 ,Annex 408597532,408597532,OpenStreetMap,139.1,-282.5,777,-2.07,2,estimate,7.7
 ,Annex 408217413,408217413,OpenStreetMap,-111.9,-318.3,101,6.63,1,estimate,3.85
 ,Annex 408217074,408217074,OpenStreetMap,-94.0,-326.7,113,6.9,1,estimate,3.85
 ,Annex 408217287,408217287,OpenStreetMap,-75.3,-335.5,80,6.94,1,estimate,3.85
 ,Annex 408217274,408217274,OpenStreetMap,-142.3,-337.7,39,6.5,1,estimate,3.85
-51,9th Block,2974026,OpenStreetMap,209.4,-345.6,3919,-5.98,4,estimate,12.6
+56,9th Block,2974026,OpenStreetMap,209.4,-345.6,3919,-5.98,4,estimate,12.6
 ,Annex 408217383,408217383,OpenStreetMap,-128.7,-346.4,99,7.23,1,estimate,3.85
 ,Annex 408217329,408217329,OpenStreetMap,-166.4,-354.9,131,7.0,1,estimate,3.85
 ,Annex 408217055,408217055,OpenStreetMap,-109.5,-357.0,75,7.64,1,estimate,3.85
@@ -144,22 +148,22 @@
 ,Annex 408217444,408217444,OpenStreetMap,-136.8,-402.5,124,8.22,1,estimate,3.85
 ,Annex 408217242,408217242,OpenStreetMap,-117.0,-413.2,64,7.64,1,estimate,3.85
 ,Annex 408217189,408217189,OpenStreetMap,-149.6,-422.8,115,8.64,1,estimate,3.85
-52,Annapoorna,410155495,OpenStreetMap,209.6,-425.5,517,-3.69,2,estimate,7.7
+57,Annapoorna,410155495,OpenStreetMap,209.6,-425.5,517,-3.69,2,estimate,7.7
 ,Annex 410155484,410155484,OpenStreetMap,260.7,-426.3,55,-9.54,1,estimate,3.85
 ,Annex 408217061,408217061,OpenStreetMap,-248.7,-433.4,55,6.13,1,estimate,3.85
 ,Annex 408217277,408217277,OpenStreetMap,-128.1,-439.6,113,7.93,1,estimate,3.85
-53,12th Block,236472252,OpenStreetMap,-177.7,-441.4,1690,8.64,4,estimate,12.6
+58,12th Block,236472252,OpenStreetMap,-177.7,-441.4,1690,8.64,4,estimate,12.6
 ,Annex 410155434,410155434,OpenStreetMap,264.5,-455.4,131,-10.37,1,estimate,3.85
 ,Annex 410155462,410155462,OpenStreetMap,266.3,-467.6,76,-10.54,1,estimate,3.85
 ,Annex 408217363,408217363,OpenStreetMap,-144.7,-468.8,80,8.62,1,estimate,3.85
 ,Annex 408217350,408217350,OpenStreetMap,-199.8,-473.9,104,6.94,1,estimate,3.85
-54,11th Block,236472251,OpenStreetMap,-93.9,-474.6,840,8.72,4,estimate,12.6
+59,11th Block,236472251,OpenStreetMap,-93.9,-474.6,840,8.72,4,estimate,12.6
 ,Annex 410155422,410155422,OpenStreetMap,241.3,-476.2,213,-7.4,1,estimate,3.85
 ,Annex 408217388,408217388,OpenStreetMap,-176.6,-484.3,106,7.74,1,estimate,3.85
 ,Annex 408217356,408217356,OpenStreetMap,-232.5,-488.8,103,5.75,1,estimate,3.85
 ,Annex 408217080,408217080,OpenStreetMap,-156.1,-494.5,86,8.42,1,estimate,3.85
 ,Annex 408217270,408217270,OpenStreetMap,-212.3,-498.8,129,5.77,1,estimate,3.85
-55,Gate 5,estimate-Gate 5,Approximate,-282.0,-509.0,48,4.24,1,estimate,3.4
+60,Gate 5,estimate-Gate 5,Approximate,-282.0,-509.0,48,4.24,1,estimate,3.4
 ,Annex 408217191,408217191,OpenStreetMap,-190.3,-509.6,132,6.79,1,estimate,3.85
 ,Annex 408217292,408217292,OpenStreetMap,-245.7,-512.6,97,5.2,1,estimate,3.85
 ,Annex 410155503,410155503,OpenStreetMap,259.2,-515.3,107,-4.77,1,estimate,3.85
@@ -168,10 +172,10 @@
 ,Annex 410155478,410155478,OpenStreetMap,241.2,-518.3,152,-4.77,1,estimate,3.85
 ,Annex 408217370,408217370,OpenStreetMap,-225.0,-522.1,118,5.33,1,estimate,3.85
 ,Annex 408217446,408217446,OpenStreetMap,-199.7,-534.8,83,5.97,1,estimate,3.85
-56,10th Block,2974025,OpenStreetMap,139.7,-595.5,6417,3.58,4,OSM,12.6
+61,10th Block,2974025,OpenStreetMap,139.7,-595.5,6417,3.58,4,OSM,12.6
 ,Annex 408217254,408217254,OpenStreetMap,-198.4,-602.7,61,5.93,1,estimate,3.85
 ,Annex 408217068,408217068,OpenStreetMap,-191.0,-613.8,34,5.89,1,estimate,3.85
 ,Annex 408217430,408217430,OpenStreetMap,-150.4,-647.9,58,3.27,1,estimate,3.85
 ,Annex 408217082,408217082,OpenStreetMap,-133.4,-661.1,120,2.49,1,estimate,3.85
 ,Annex 408217460,408217460,OpenStreetMap,-118.8,-669.8,144,2.32,1,estimate,3.85
-57,Department of Design,408612867,OpenStreetMap,167.9,-753.6,3863,-2.36,4,estimate,15.4
+62,Department of Design,408612867,OpenStreetMap,167.9,-753.6,3863,-2.36,4,estimate,15.4
