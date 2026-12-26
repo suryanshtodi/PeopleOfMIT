@@ -44,12 +44,20 @@ try{
     assert.equal(await page.evaluate(()=>window.plazaLanding.getState().mood),'morning');
     await page.locator('a.play-btn').first().click();
     await page.waitForURL(base+(edge?'/play':'/'));
-    if(passes)await page.locator('input[name=pass]').fill(passes[i]);
+    if(passes){
+      if(i){
+        await page.evaluate(code=>{location.hash='pass='+code;location.reload();},passes[i]);
+        await page.locator('.invite').waitFor();
+        await page.waitForFunction(()=>location.hash==='');
+        assert.equal(await page.locator('input[name=pass]').count(),0);
+      }else await page.locator('input[name=pass]').fill(passes[i]);
+      await page.screenshot({path:out+'/signin-'+i+'.png',scale:'css'});
+    }
     else await page.locator('input[name=collegeId]').fill('23090510'+(1+i));
     await page.locator('input[name=fullName]').fill(i?'Diya Patel':'Aarav Sharma');
     await page.locator('dialog input[type=checkbox]').check();
     await page.getByRole('button',{name:'Enter Student Plaza',exact:true}).click();
-    await page.waitForFunction(()=>window.probe?.().self&&window.probe().tiles.length);
+    await page.waitForFunction(()=>window.probe?.().me&&window.probe().tiles.length);
     await page.evaluate(d=>window.aim(d),i?-19:-35);
   }
   const [desk,mobile]=pages;
@@ -68,7 +76,8 @@ try{
     await page.locator('#buggy-button').click();
     await page.screenshot({path:out+'/transit-'+i+'.png',scale:'css'});
   });
-  const plan=getBuggySchedule(Date.now()/1000).filter(s=>s.etaSec>=3).sort((a,b)=>a.etaSec-b.etaSec)[0];
+  await both(page=>page.waitForFunction(()=>window.probe().server.length>=2));
+  const plan=getBuggySchedule(Date.now()/1000).filter(s=>s.etaSec>=6).sort((a,b)=>a.etaSec-b.etaSec)[0];
   console.log('Meet at',plan.id,plan.etaSec);
   await both(async(page,i)=>{
     const card=page.locator('#buggy-body .ui-card').filter({has:page.getByRole('heading',{name:plan.name,exact:true})});

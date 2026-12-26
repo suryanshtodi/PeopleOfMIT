@@ -795,11 +795,13 @@ async function enter(){
     onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);if(st)showPlazaToast(`Arrived at ${st.name}`,2000);},
     onPause:open=>{menuOpen=open;if(open)reset();}
   });
-  connectRealtime();
+  document.body.classList.add("joining");
+  connectRealtime(true);
   return true;
 }
 
 function applyState(state,received=performance.now(),sent=received){
+  if(!lastSnapshot)document.body.classList.remove('joining');
   if(state.positionProof)positionProof=state.positionProof;
   if(pendingAction&&state.actionAck>=pendingAction.id){
     const cmd=pendingAction.command,me=state.players.find(p=>p.id===self);
@@ -963,11 +965,11 @@ function sendInput(force=false){
   if(sentInputs.size>32)sentInputs.delete(sentInputs.keys().next().value);
   realtime.send(JSON.stringify(frame));pendingEmote=undefined;lastInputSent=now;window._lastRealtimeInput=Date.now();
 }
-async function connectRealtime(){
+async function connectRealtime(first=false){
   if(!token)return;
   clearTimeout(reconnectTimer);
-  if(realtimeUrl){
-    try{const refreshed=await post('/realtime-token');if(!refreshed.ok)throw Error('Session expired');const data=await refreshed.json();realtimeToken=data.token;realtimeRoom=data.room||realtimeRoom;}
+  if(realtimeUrl&&(!first||!realtimeToken)){
+    try{const refreshed=await post('/realtime-token');if(refreshed.status===401){status.textContent='Open your invite again.';return;}if(!refreshed.ok)throw Error('Offline');const data=await refreshed.json();realtimeToken=data.token;realtimeRoom=data.room||realtimeRoom;}
     catch{status.textContent='Reconnecting…';reconnectTimer=setTimeout(connectRealtime,2000);return;}
   }
   const url=new URL(realtimeUrl||'/realtime',location.href);url.protocol=url.protocol==='https:'?'wss:':url.protocol==='http:'?'ws:':url.protocol;
