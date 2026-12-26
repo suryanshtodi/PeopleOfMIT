@@ -9,15 +9,19 @@ import {campusToWorld} from '../campus-data.mjs';
 const views={
   fc1:[[32,8,4],[55,18,5]],
   fc2:[[380,-216,-14],[356,-191,-15]],
+  fc2front:[[385,-185,-16],[358,-191,-15]],
+  fc2side:[[367,-231,-16],[342,-208,-15]],
   om:[[-49,472.5,9.5],[-48,484,9.25]],
   apoorva:[[134,-143,-2.65],[129,-131,-3.3]],
   adithya:[[82,-81,2.6],[69,-79,1.4]],
   courts:[[-70,122,42],[-103,165,5.6]],
-  park:[[48,-465,115],[37,-417,3.5]],
+  park:[[42,-454,195],[37,-414,3.5]],
   parkGate:[[117,-369,8],[55,-409,4.5]],
   ab3:[[-52,454,10],[-43,446,13]],
-  ab4:[[-47.5,450,11],[-59,461,17]],
+  ab4:[[-49,442,11],[-59,461,17]],
   sp:[[3,48,6],[0,0,4]],
+  bridge:[[-49,468,12],[-49,449,14]],
+  workshops:[[-1,400,4.8],[-42,399,5]],
   road:[[99,-104,3],[86,-41,1]],
   ab1:[[-81,673,11],[-58,631,14]],
   ab5:[[-28,654,6.3],[0,674,9]],
@@ -38,8 +42,8 @@ try{
     const body=(await response.text())
       .replace('const anchorX=localAvatar?', 'const anchorX=window.eye?window.eye[0]:localAvatar?')
       .replace('const anchorZ=localAvatar?', 'const anchorZ=window.eye?window.eye[2]:localAvatar?')
-      .replace('  if(sun.castShadow){','  if(window.eye){camera.position.set(...eye);focus.set(...aim);camera.lookAt(focus);camera.updateMatrixWorld();} if(sun.castShadow){');
-    await route.fulfill({response,body:body+'\nwindow.inspectView=(e,a)=>{window.eye=e;window.aim=a;settings.quality="high";settings.shadows=true;applyRendererSettings()};'});
+      .replace('  if(sun.castShadow){','  if(window.eye){if(eye[1]>100)scene.fog.density=.0014;camera.position.set(...eye);focus.set(...aim);camera.lookAt(focus);camera.updateMatrixWorld();} if(sun.castShadow){');
+    await route.fulfill({response,body:body+'\nwindow.inspectView=(e,a)=>{window.eye=e;window.aim=a;camera.near=e[1]>100?1:.1;settings.quality="high";settings.shadows=true;applyRendererSettings()};'});
   });
   await page.goto('http://127.0.0.1:4195/');
   await page.locator('[data-quick-test]').click();

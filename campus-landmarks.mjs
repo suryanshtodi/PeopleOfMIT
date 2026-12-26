@@ -117,7 +117,7 @@ export function buildCampusLandmarks(scene) {
   frontage('SINDHI MESS',141.17,-25.97,-5.68,5.1,9.4,'#7a3327');
   frontage('ANNAPOORNA',203.15,-426.85,-.6,6,-77.9,'#6c3024');
   frontage('FOOD COURT 1',50.9,18.95,5.8,8,-77.3,'#20394a',0);
-  frontage('FOOD COURT 2',361.7,-188.3,-15.65,10,101,'#1c3f56',0);
+  frontage('FOOD COURT 2',361.5,-191.22,-9.43,6.5,101,'#88492c',0);
 
   // GPS Waypoint Beam (shown when player selects any destination on the interactive Campus Map).
   const waypointGroup = new T.Group();

@@ -9,8 +9,8 @@
   "units": "metres, X east, Y up, -Z north",
   "ground": {
     "file": "terrain.glb",
-    "bytes": 515032,
-    "triangles": 22329,
+    "bytes": 517228,
+    "triangles": 22415,
     "draws": 1
   },
   "zones": [
@@ -158,8 +158,8 @@
       ],
       "near": {
         "file": "zone-2-4.glb",
-        "bytes": 134952,
-        "triangles": 4828,
+        "bytes": 171256,
+        "triangles": 5932,
         "draws": 1
       },
       "far": {
@@ -194,8 +194,8 @@
       ],
       "near": {
         "file": "zone-1-2.glb",
-        "bytes": 57884,
-        "triangles": 2297,
+        "bytes": 67860,
+        "triangles": 2813,
         "draws": 1
       },
       "far": {
@@ -250,18 +250,18 @@
       "max": [
         20.132573994703566,
         33.34,
-        -417.5
+        -418.1103411675672
       ],
       "near": {
         "file": "zone-1-1.glb",
-        "bytes": 275860,
-        "triangles": 11928,
+        "bytes": 306860,
+        "triangles": 13526,
         "draws": 1
       },
       "far": {
         "file": "zone-1-1-far.glb",
-        "bytes": 14804,
-        "triangles": 508,
+        "bytes": 19612,
+        "triangles": 756,
         "draws": 1
       }
     },
@@ -384,14 +384,14 @@
         -648.3136225567966
       ],
       "max": [
-        201.0,
+        201.115,
         30.400000000000002,
         -464.0
       ],
       "near": {
         "file": "zone-2-1.glb",
-        "bytes": 49240,
-        "triangles": 1844,
+        "bytes": 52732,
+        "triangles": 2024,
         "draws": 1
       },
       "far": {
@@ -707,7 +707,7 @@
       "min": [
         253.97075281739697,
         -33.370000000000005,
-        157.16716683845107
+        161.6855751352252
       ],
       "max": [
         433.78477597053256,
@@ -716,14 +716,14 @@
       ],
       "near": {
         "file": "zone-3-5.glb",
-        "bytes": 63940,
-        "triangles": 2284,
+        "bytes": 135888,
+        "triangles": 5058,
         "draws": 1
       },
       "far": {
         "file": "zone-3-5-far.glb",
-        "bytes": 11672,
-        "triangles": 294,
+        "bytes": 20636,
+        "triangles": 744,
         "draws": 1
       }
     },
@@ -824,19 +824,19 @@
         "Robotics workshops"
       ],
       "min": [
-        52.88,
+        52.70197166220418,
         -14.98,
-        -439.125
+        -439.45
       ],
       "max": [
-        165.0,
+        165.115,
         5.39,
         -357.75
       ],
       "near": {
         "file": "zone-2-2.glb",
-        "bytes": 6764,
-        "triangles": 228,
+        "bytes": 12360,
+        "triangles": 516,
         "draws": 1
       },
       "far": {

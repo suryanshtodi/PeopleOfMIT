@@ -143,7 +143,7 @@ def main_block(m,b,p,near):
                     (*local(12.88*side,d),z+1.09),(*local(8.53*side,d),z+3.55)],'565450')
 
 def innovation(m,b,p,near):
-    z=b['base'];h=z+b['metres'];step=b['metres']/6
+    z=b['base'];h=z+b['metres']
     silver='d4d7d4'
     # Replace the mapped curved return with a continuous glass drum.
     pts=list(p.exterior.coords[:-1])
@@ -168,7 +168,7 @@ def innovation(m,b,p,near):
     ring=[(x+7.18*cos(i*2*pi/n),y+7.18*sin(i*2*pi/n)) for i in range(n)]
     for i,a in enumerate(ring):
         e=ring[(i+1)%n]
-        m.wall(a,e,z-.4,h+2.12,['235578','275d7b','2e6684','337599'][int((1+cos(i*2*pi/n)) *1.95)])
+        m.wall(a,e,z-.4,h+2.12,['326e8e','3580a4','4997b3','488bac'][int((1+cos(i*2*pi/n)) *1.95)])
         if near:m.bar(a,between(a,(x,y),.015),z+1.2,h+2.12,.07,'254254')
     m.solid(Point(x,y).buffer(7.55,quad_segs=n//4),h+2.1,h+2.84,silver,'959b9b')
     if not near:return
@@ -177,12 +177,6 @@ def innovation(m,b,p,near):
         for i in range(n):
             a,e=ring[i],ring[(i+1)%n]
             if a[0]>x-1:m.bar(a,e,t,t+.062,.08,'24425a')
-    # Silver cantilevers taper toward the south, clearing the exterior entrance steps.
-    for j in (4,5):
-        t=z+j*step+.65
-        pts=[(-59,467),(-59,447),(-50.6,436),(-52.1,460)]
-        m.solid(Polygon(pts),t,t+.93,silver)
-        m.face([(*q,t) for q in pts[::-1]],'868888')
     for i in range(8):
         m.solid(Polygon([(-56,455),(-49-i*.37,455),(-49-i*.37,465),(-56,465)]),z-.28,z+.16*(i+1),'a6a195')
     # Recessed dark glass doors and aluminium transoms at the top landing.
@@ -197,10 +191,56 @@ def innovation(m,b,p,near):
             x0=-49.2-.37*j
             m.bar((x0,y0),(x0+.06,y0),z+.16*(1+j),z+1.11+.16*(1+j),.055,silver)
         m.face([(-49.2,y0,z+1.11),(-51.79,y0,z+2.23),(-51.79,y0,z+2.3),(-49.2,y0,z+1.18)],silver)
-    # Enclosed bridge crossing the path to AB3, exterior surfaces only.
-    m.solid(Polygon([(-56,459),(-43,460),(-43,463),(-56,462)]),z+5.38,z+8.61,'2d5f79')
-    for t in (5.3,7.99):
-        m.bar((-55,460.5),(-43,461.5),z+t,z+t+.65,3.25,silver)
+    # The glazed passage leaves the side of the drum, clear of the entrance.
+    a,e=(-58.4,452),(-38.8,452.8)
+    pt,length=frame(a,e)
+    ledge(m,pt,0,length,-1.85,1.85,z+7.0,z+10.4,'2d647e')
+    for t in (6.7,9.82):
+        ledge(m,pt,0,length,-1.96,1.96,z+t,z+t+.76,'eceadf')
+    for i in range(14):
+        u=i*length/14
+        ledge(m,pt,u,u+.064,-1.89,1.89,z+7.46,z+9.82,'213f50')
+    for u in (2.6,4.7):
+        m.solid(Point(*pt(u,1.37)).buffer(.37,quad_segs=3),z-.56,z+6.72,'cb9648')
+    for v in (453.4,455.8):
+        m.solid(Point(-53,v).buffer(.49,quad_segs=4),z-.45,z+15.9,'d8a150')
+    for t in (z+15.9,z+19.78):
+        fin=Polygon([(-60,462),(-59,449),(-55.3,439),(-52.3,441.7),(-51.4,451),(-53,458)])
+        m.solid(fin,t,t+.48,'e6e5db')
+        m.face([(*q,t) for q in list(sh.orient_polygons(fin).exterior.coords[:-1])[::-1]],'b1b3a9')
     for j in range(5):
         m.bar((-80,450+j*4),(-63,450+j*4),h+.82,h+1.1,3,'415d6b')
     m.solid(Point(-71.5,470).buffer(3.65,quad_segs=5),h+.6,h+2.7,'bec0ba')
+
+
+def academic_three(m,p,z,h,near):
+    # A broad arc in the mapped western return faces the bridge to AB4.
+    a,b=p.exterior.coords[6],p.exterior.coords[9]
+    pt,length=frame(a,b)
+    def curve(t,d=0):
+        return pt(t*length,1.4*sin(pi*t)+d)
+    count=12 if near else 4
+    glass=['244952','345955','214553','2a4e54']
+    for i in range(count):
+        t,u=i/count,(i+1)/count
+        def band(d0,d1,lo,hi,color):
+            q=Polygon([curve(t,d0),curve(t,d1),curve(u,d1),curve(u,d0)])
+            m.solid(q,z+lo,z+hi,color)
+            m.face([(*v,z+lo) for v in list(sh.orient_polygons(q).exterior.coords[:-1])[::-1]],'eee4d1')
+        m.wall(curve(t,.52),curve(u,.52),z-.25,h+.54,glass[i%4])
+        band(.49,.65,3.45,4.42,'ebb322')
+        band(.49,.64,7.02,7.88,'ca8d25')
+        for lo,hi in [(7.87,8.98),(11.36,12.88)]:
+            band(.44,1.68,lo,hi,'ac5a39')
+            if near:band(.47,1.74,lo-.15,lo,'eee6cf')
+        if near:
+            m.bar(curve(t,.48),curve(t,.59),z+.1,h+.35,.066,'2c3c3e')
+            for v in (1.93,5.95,14.22):
+                m.bar(curve(t,.57),curve(u,.57),z+v,z+v+.065,.07,'1c3339')
+            m.bar(curve(t,.42),curve(t,1.95),h+.32,h+.59,.22,'f5d78a')
+        band(-.5,2.06,15.95,16.22,'e8ab52')
+    if not near:return
+    for x,y in [(-47.4,437.8),(-42,450.4)]:
+        m.solid(Polygon([(x-1,y-1),(x+2,y-1),(x+2,y+1),(x-1,y+1)]),z-.4,h+1.21,'ab5c3c')
+        for i in range(1,9):
+            m.bar((x-1,y-1),(x-1,y+1),z+1.88*i,z+1.88*i+.135,.08,'543936')

@@ -24,8 +24,12 @@ def encode_ground(out,mesh,buildings):
         p=Polygon(b['rings'][0])
         if b['name']=='AB1':
             p=p.union(Polygon([(-67,640),(-71,653),(-51,659),(-47,644)]))
+        elif b['name']=='AB3':
+            p=p.union(Polygon([(-48.55,437),(-47.55,443),(-43,451),(-39,449),(-43,438)]))
         elif b['name']=='AB4 Innovation Centre':
             p=p.union(Polygon([(-58,453),(-48,454),(-48,466),(-58,466)]))
+        elif b['name']=='Food Court 2':
+            p=p.union(LineString([(361.8,-194.2),(360.85,-189.2)]).buffer(2.2))
         elif b['style']=='tower':
             p=p.union(LineString(b['rings'][0][5:7]).buffer(2.4,cap_style='square'))
         elif b['name'] not in ('AB5','Food Court 1') and p.area>300:
