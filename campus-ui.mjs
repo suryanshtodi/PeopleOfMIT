@@ -410,6 +410,18 @@ export function createCampusUI({
     }
   }
 
+  // Retain the map outlines in metre space. Panning then only changes the
+  // transform instead of allocating new arrays for every vertex on each tick.
+  function traced(paths,closed){
+    const path=new Path2D();
+    for(const points of paths){
+      points.forEach(([x,y],i)=>i?path.lineTo(x,-y):path.moveTo(x,-y));
+      if(closed)path.closePath();
+    }
+    return path;
+  }
+  const outlines=traced(walls,true),lanes=traced(streets,false);
+  const transitPath=traced([BUGGY_WORLD_POINTS.map(pt=>[pt.e,pt.n])],true);
   function drawMiniMap() {
     const w = miniCanvas.width, h = miniCanvas.height;
     const me = getPlayer();
@@ -420,24 +432,17 @@ export function createCampusUI({
     const scale = 0.24; // ~340m radius visible
     const toMini = (east, north) => [w / 2 + (east - mc.east) * scale, h / 2 - (north - mc.north) * scale];
 
-    drawPlan(miniCtx,toMini,1.35);
+    miniCtx.save();
+    miniCtx.translate(w/2-mc.east*scale,h/2+mc.north*scale);
+    miniCtx.scale(scale,scale);
+    miniCtx.fillStyle='#304753';miniCtx.fill(outlines);
+    miniCtx.strokeStyle='#57717b';miniCtx.lineWidth=1.35/scale;miniCtx.stroke(lanes);
+    miniCtx.strokeStyle='#38d1c2';miniCtx.lineWidth=2/scale;miniCtx.stroke(transitPath);
+    miniCtx.restore();
     // Sports park green rectangle
     const [spx, spy] = toMini(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y);
     miniCtx.fillStyle = 'rgba(56,141,82,0.4)';
     miniCtx.fillRect(spx - SPORTS_PARK_BOUNDS.w * scale / 2, spy - SPORTS_PARK_BOUNDS.d * scale / 2, SPORTS_PARK_BOUNDS.w * scale, SPORTS_PARK_BOUNDS.d * scale);
-
-    // Buggy route loop
-    miniCtx.strokeStyle = 'rgba(56,209,194,0.85)';
-    miniCtx.lineWidth = 2;
-    miniCtx.beginPath();
-    BUGGY_WORLD_POINTS.forEach((pt, i) => {
-      const c = worldToCampus(pt.x, pt.z);
-      const [rx, ry] = toMini(c.east, c.north);
-      if (i === 0) miniCtx.moveTo(rx, ry);
-      else miniCtx.lineTo(rx, ry);
-    });
-    miniCtx.closePath();
-    miniCtx.stroke();
 
     // SP circle
     const [sx, sy] = toMini(0, 0);

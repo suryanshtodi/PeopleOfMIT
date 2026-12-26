@@ -113,6 +113,8 @@ export function createSkyDome({ radius = 82 } = {}) {
         col = mix(col, cloudShade, uOvercast * 0.48 * skyMask);
 
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     side: T.BackSide,

@@ -19,7 +19,7 @@ function makeRouteSign() {
   return new T.MeshBasicMaterial({ map: tex });
 }
 
-export function createBuggyFleet(scene) {
+export function createBuggyFleet(scene,bakeRigid) {
   const fleet = [];
   const routeMat = makeRouteSign();
   const bodyMat = new T.MeshLambertMaterial({ color: 0xf6efe2 });
@@ -77,10 +77,10 @@ export function createBuggyFleet(scene) {
     const backGeo = new T.BoxGeometry(1.76, 0.44, 0.14);
     for (const bz of [0.85, -0.35, -1.55]) {
       const seat = new T.Mesh(benchGeo, seatMat);
-      seat.position.set(0, 1.18, bz);
+      seat.position.set(0, 1.07, bz);
       group.add(seat);
       const back = new T.Mesh(backGeo, seatMat);
-      back.position.set(0, 1.44, bz - 0.25);
+      back.position.set(0, 1.35, bz - 0.29);
       group.add(back);
     }
 
@@ -98,6 +98,7 @@ export function createBuggyFleet(scene) {
     group.add(sign);
     const beacon = new T.Mesh(new T.BoxGeometry(0.32, 0.18, 0.24), trimMat);
     beacon.position.set(0, 2.62, 1.35);
+    beacon.userData.animated=true;
     group.add(beacon);
 
     for (const lx of [-0.68, 0.68]) {
@@ -115,17 +116,21 @@ export function createBuggyFleet(scene) {
       const pivot = new T.Group();
       pivot.position.set(wx, 0.42, wz);
       pivot.add(new T.Mesh(wheelGeo, tireMat), new T.Mesh(hubGeo, hubMat));
+      bakeRigid(pivot,'buggy-wheel');
       group.add(pivot);
       wheels.push(pivot);
     }
 
+    bakeRigid(group,'buggy-chassis');
     fleet.push({ index: i, group, wheels, beacon, wheelSpin: 0, state: sampleBuggy(i, Date.now() / 1000) });
   }
 
-  function update(dt, serverTimeSec) {
+  function update(dt, serverTimeSec, px, pz, low) {
     for (const b of fleet) {
       const s = sampleBuggy(b.index, serverTimeSec);
       b.state = s;
+      b.group.visible=(s.x-px)**2+(s.z-pz)**2<(low?135:215)**2;
+      if(!b.group.visible)continue;
       b.group.position.set(s.x, s.y, s.z);
       b.group.rotation.order = 'YXZ';
       b.group.rotation.y = s.yaw;

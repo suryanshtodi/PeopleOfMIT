@@ -38,6 +38,9 @@ try{
     await page.goto(base+(edge?'/':'/home'));
     await page.waitForTimeout(1250);
     await page.screenshot({path:out+'/landing-'+i+'.png',scale:'css'});
+    await page.waitForFunction(()=>window.plazaLanding);
+    await page.locator('[data-mood=morning]').click();
+    assert.equal(await page.evaluate(()=>window.plazaLanding.getState().mood),'morning');
     await page.locator('a.play-btn').first().click();
     await page.waitForURL(base+(edge?'/play':'/'));
     await page.locator('input[name=collegeId]').fill('23090510'+(1+i));
@@ -65,12 +68,17 @@ try{
   });
   const plan=getBuggySchedule(Date.now()/1000).filter(s=>s.etaSec>=3).sort((a,b)=>a.etaSec-b.etaSec)[0];
   console.log('Meet at',plan.id,plan.etaSec);
-  await both(async page=>{
+  await both(async(page,i)=>{
     const card=page.locator('#buggy-body .ui-card').filter({has:page.getByRole('heading',{name:plan.name,exact:true})});
     await card.locator('.btn-secondary').click();
     await page.waitForFunction(st=>Math.hypot(window.probe().me.x-st.wx,window.probe().me.z-st.wz)<8,plan);
-    await page.locator('#buggy-button').click();
-    await card.locator('.btn-primary').click({timeout:(plan.etaSec+10)*1000});
+    if(i){
+      await page.locator('#buggy-button').tap();
+      await card.locator('.btn-primary').tap({timeout:(plan.etaSec+10)*1000});
+    }else{
+      await page.locator('#action').filter({hasText:'Board Buggy'}).waitFor({timeout:(plan.etaSec+10)*1000});
+      await page.keyboard.press('e');
+    }
     await page.waitForFunction(()=>window.probe().ride>=0);
   });
   const states=await Promise.all(pages.map(p=>p.evaluate(()=>window.probe().me)));

@@ -594,7 +594,7 @@
           <section class="poll-card" aria-labelledby="poll-title">
             <div class="poll-head">
               <h3 id="poll-title">First stop when you spawn?</h3>
-              <span id="poll-note">Tap to vote · saved locally</span>
+              <span id="poll-note">Pick your plan for this device</span>
             </div>
             <div class="poll-options" id="poll-options">
               <button type="button" class="poll-opt" data-opt="chai"><span class="poll-bar"></span><span>Cutting chai / filter kaapi at the arcade</span><span class="poll-pct"></span></button>
@@ -729,35 +729,31 @@
 
     // Local "First stop" plaza poll (persisted in localStorage).
     const POLL_KEY='peopleofmit_landing_poll_v1';
-    const baseCounts={chai:38,noodles:24,steps:22,monsoon:16};
     const pollBtns=[...document.querySelectorAll('.poll-opt')];
     const pollNote=document.querySelector('#poll-note');
-    let myVote=localStorage.getItem(POLL_KEY)||'';
+    let choice='';
+    try{choice=localStorage.getItem(POLL_KEY)||'';}catch{}
     function renderPoll(){
-      const counts={...baseCounts};
-      if(myVote&&counts[myVote]!==undefined)counts[myVote]+=1;
-      const total=Object.values(counts).reduce((a,b)=>a+b,0);
       for(const btn of pollBtns){
-        const id=btn.dataset.opt;
-        const pct=Math.round((counts[id]/total)*100);
-        btn.classList.toggle('selected',id===myVote);
-        const bar=btn.querySelector('.poll-bar');
-        const label=btn.querySelector('.poll-pct');
-        if(myVote){
-          if(bar)bar.style.width=`${pct}%`;
-          if(label)label.textContent=`${pct}%`;
-        }else{
-          if(bar)bar.style.width='0%';
-          if(label)label.textContent='Vote';
-        }
+        const selected=btn.dataset.opt===choice;
+        btn.classList.toggle('selected',selected);
+        btn.setAttribute('aria-pressed',String(selected));
+        btn.querySelector('.poll-pct').textContent=selected?'Picked':'Pick';
       }
-      if(pollNote)pollNote.textContent=myVote?'Vote saved locally · tap another to change':'Tap to vote · saved locally';
     }
     for(const btn of pollBtns)btn.addEventListener('click',()=>{
-      myVote=btn.dataset.opt;
-      localStorage.setItem(POLL_KEY,myVote);
+      choice=btn.dataset.opt;
+      try{
+        localStorage.setItem(POLL_KEY,choice);
+        pollNote.textContent='Saved on this device';
+      }catch{pollNote.textContent='Selected for this visit';}
+      setViewForPlan(choice);
       renderPoll();
     });
+    function setViewForPlan(id){
+      window.plazaLanding?.setMood(id==='monsoon'?'monsoon':'dusk');
+      window.plazaLanding?.setView(id==='steps'?'steps':id==='monsoon'?'archway':'canteen');
+    }
     renderPoll();
 
     import('/landing-scene.js').catch(()=>{

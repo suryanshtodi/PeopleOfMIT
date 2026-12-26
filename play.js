@@ -2,8 +2,8 @@ import {loadCampus} from './campus-view.mjs';
 import {buildCampusLandmarks} from './campus-landmarks.mjs';
 import {createBuggyFleet} from './buggy-view.mjs';
 import {createCampusUI} from './campus-ui.mjs';
-import {sampleBuggy,BUGGY_STOP_WORLD,passenger} from './buggy.mjs';
-import {nearestLandmark,BUGGY_COUNT} from './campus-data.mjs';
+import {BUGGY_STOP_WORLD,passenger} from './buggy.mjs';
+import {nearestLandmark} from './campus-data.mjs';
 import {height} from './movement.mjs';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -33,7 +33,9 @@ const hemi=new T.HemisphereLight(0xf6f7ea,0x856a52,1.95);
 scene.add(hemi);
 const sun=new T.DirectionalLight(0xffe4be,2.25);
 sun.position.set(-22,38,22);
-scene.add(sun);
+scene.add(sun,sun.target);
+const shadowBasis=new T.Quaternion();
+const lightOffset=sun.position.clone().multiplyScalar(1.7);
 
 const camera=new T.PerspectiveCamera(settings.fov||55,1,.1,135);
 
@@ -59,6 +61,9 @@ function applyRendererSettings(){
     sun.shadow.mapSize.set(1024,1024);
     sun.shadow.camera.left=sun.shadow.camera.bottom=-36;
     sun.shadow.camera.right=sun.shadow.camera.top=36;
+    sun.shadow.camera.far=175;
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias=.032;
   }
   if(fpsBadge)fpsBadge.hidden=!settings.showFps;
   if(qualityBadge)qualityBadge.textContent=`${q.toUpperCase()}`;
@@ -81,8 +86,8 @@ let weatherLabel='Light drizzle';
 // Pre-allocated color palette endpoints for zero-GC atmosphere interpolation.
 const ATM={
   clearTop:new T.Color(0x4b7796),stormTop:new T.Color(0x2b4052),
-  clearMid:new T.Color(0x9dc7d0),stormMid:new T.Color(0x58717f),
-  clearHor:new T.Color(0xf3d4a5),stormHor:new T.Color(0x889ca6),
+  clearMid:new T.Color(0x9dc7d0),stormMid:new T.Color(0x809dab),
+  clearHor:new T.Color(0xc2d6d3),stormHor:new T.Color(0x889ca6),
   clearFog:new T.Color(0xaecdd4),stormFog:new T.Color(0x889ca6),
   clearHemiSky:new T.Color(0xf6f7ea),stormHemiSky:new T.Color(0xbcd0da),
   clearHemiGnd:new T.Color(0x856a52),stormHemiGnd:new T.Color(0x534840),
@@ -99,8 +104,30 @@ scene.add(plaza);
 const campus=await loadCampus(scene);
 const landmarks=buildCampusLandmarks(scene);
 cameraSolids.push(...landmarks.cameraSolids);
-const buggies=createBuggyFleet(scene);
-let ridingBuggyId=-1,nearbyBuggy=null;
+const rigidCache=new Map(),rigidMaterial=new T.MeshLambertMaterial({vertexColors:true});
+function bakeRigid(group,key){
+  const parts=group.children.filter(m=>m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial&&!m.material.transparent&&!m.material.map&&!m.userData.animated);
+  if(parts.length<2)return;
+  if(!rigidCache.has(key)){
+    const pieces=parts.map(m=>{
+      m.updateMatrix();
+      const g=m.geometry.clone().applyMatrix4(m.matrix);
+      g.deleteAttribute('uv');
+      const colors=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+      const {r,g:green,b}=m.material.color;
+      for(let i=0;i<colors.count;i++)colors.setXYZ(i,r,green,b);
+      g.setAttribute('color',colors);
+      return g;
+    });
+    const geometry=mergeGeometries(pieces);
+    if(!geometry)return;
+    rigidCache.set(key,geometry);
+  }
+  group.remove(...parts);
+  group.add(new T.Mesh(rigidCache.get(key),rigidMaterial));
+}
+const buggies=createBuggyFleet(scene,bakeRigid);
+let ridingBuggyId=-1,nearbyBuggy=null,nextBoardCheck=0;
 let campusUI=null;
 const isAnyDialogOpen=()=>Boolean(document.querySelector('dialog[open]'));
 
@@ -406,28 +433,6 @@ function oval(parent,color,size,pos){
   mesh.scale.set(...size);mesh.position.set(...pos);parent.add(mesh);return mesh;
 }
 // Bake rigid pieces once per outfit. Keep each animated joint and prop independent.
-const rigidCache=new Map(),rigidMaterial=new T.MeshLambertMaterial({vertexColors:true});
-function bakeRigid(group,key){
-  const parts=group.children.filter(m=>m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial);
-  if(parts.length<2)return;
-  if(!rigidCache.has(key)){
-    const pieces=parts.map(m=>{
-      m.updateMatrix();
-      const g=m.geometry.clone().applyMatrix4(m.matrix);
-      g.deleteAttribute('uv');
-      const colors=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
-      const {r,g:green,b}=m.material.color;
-      for(let i=0;i<colors.count;i++)colors.setXYZ(i,r,green,b);
-      g.setAttribute('color',colors);
-      return g;
-    });
-    const geometry=mergeGeometries(pieces);
-    if(!geometry)return;
-    rigidCache.set(key,geometry);
-  }
-  group.remove(...parts);
-  group.add(new T.Mesh(rigidCache.get(key),rigidMaterial));
-}
 function avatar(shirtKey){
   const theme=SHIRT_THEMES[shirtKey]||SHIRT_THEMES.charcoal;
   const root=new T.Group(),body=new T.Group();root.add(body);scene.add(root);
@@ -823,7 +828,7 @@ function applyState(state,received=performance.now(),sent=received){
       if(!a){a=avatar(p.shirt);a.shirt=p.shirt;avatars.set(p.id,a);a.root.position.set(p.x,p.y,p.z);}
       // Do not blend through walls on station transfers or on exit.
       if((a.buggyId>=0&&!(p.buggyId>=0))||(!(p.buggyId>=0)&&a.root.position.distanceToSquared(p)>100)){
-        a.samples=[];a.jumpArc=null;a.predicted=null;a.integratedAt=null;
+        a.samples=[];a.jumpArc=null;a.predicted=null;a.integratedAt=null;a.cameraY=p.y;
         a.root.position.set(p.x,p.y,p.z);a.errorX=a.errorZ=a.pendingX=a.pendingZ=0;
         if(p.id===self)sentInputs.clear();
       }
@@ -872,7 +877,6 @@ function applyState(state,received=performance.now(),sent=received){
   const me=realtimePlayers.get(self);
   nearbyStudent=null;
   nearbyKiosk=null;
-  nearbyBuggy=null;
   if(me){
     ridingBuggyId=me.buggyId>=0?me.buggyId:-1;
     document.body.classList.toggle('in-transit',ridingBuggyId>=0);
@@ -881,9 +885,6 @@ function applyState(state,received=performance.now(),sent=received){
     const lm=nearestLandmark(me.x,me.z,75);
     const label=ridingBuggyId>=0?`MIT Buggy #${ridingBuggyId+1}`:outside?(lm?.name||'MIT Manipal'):'Student Plaza';
     if(place&&place.textContent!==label)place.textContent=label;
-    for(const {state:b} of buggies.fleet){
-      if(b.stopped&&Math.hypot(b.x-me.x,b.z-me.z)<7.75){nearbyBuggy=b.index;break;}
-    }
     let bestDist=3.6;
     for(const other of realtimePlayers.values()){
       if(other.id===self||Math.abs(other.y-me.y)>2.2)continue;
@@ -896,16 +897,26 @@ function applyState(state,received=performance.now(),sent=received){
       if(d<bestKioskDist){bestKioskDist=d;nearbyKiosk=k;}
     }
     document.body.classList.toggle('by-canteen',!!state.nearShop);
-    const disabled=ridingBuggyId<0&&nearbyBuggy===null&&!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
-    if(action.disabled!==disabled)action.disabled=disabled;
-    const meetName=(nearbyStudent?.name||'Student').split(/\s+/)[0];
-    const prompt=ridingBuggyId>=0?'Hop off buggy [E]':seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyBuggy!==null?`Board Buggy #${nearbyBuggy+1} [E]`:nearbyStudent?`Meet ${meetName} [E]`:nearbyKiosk?nearbyKiosk.prompt:outside?(lm?`${lm.short} · ${lm.distance} m`:Math.round(Math.hypot(me.x,me.z))+' m to SP'):'Approach steps';
-    if(action.textContent!==prompt)action.textContent=prompt;
+    syncAction(me);
   }
   if(!state.partial)for(const [id,a] of avatars)if(!realtimePlayers.has(id)){disposeAvatar(a);avatars.delete(id);}
   const selfName=realtimePlayers.get(self)?.name||'Student';
   const summary=`${selfName} · ${state.room} · ${realtimePlayers.size}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
   if(status.textContent!==summary)status.textContent=summary;
+}
+// A parked vehicle can arrive and leave during a single idle heartbeat.
+function syncAction(me,onlyOnChange=false){
+  const previous=nearbyBuggy;
+  nearbyBuggy=null;
+  if(ridingBuggyId<0)for(const {state:b} of buggies.fleet){
+    if(b.dwellLeft>.15&&Math.hypot(b.x-me.x,b.z-me.z)<7.75){nearbyBuggy=b.index;break;}
+  }
+  if(onlyOnChange&&nearbyBuggy===previous)return;
+  const disabled=ridingBuggyId<0&&nearbyBuggy===null&&!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
+  if(action.disabled!==disabled)action.disabled=disabled;
+  const meetName=(nearbyStudent?.name||'Student').split(/\s+/)[0];
+  const prompt=ridingBuggyId>=0?'Hop off buggy [E]':seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyBuggy!==null?`Board Buggy #${nearbyBuggy+1} [E]`:nearbyStudent?`Meet ${meetName} [E]`:nearbyKiosk?nearbyKiosk.prompt:'Approach steps';
+  if(action.textContent!==prompt)action.textContent=prompt;
 }
 function moveDirection(){
   const x=stickX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
@@ -1003,7 +1014,11 @@ renderer.setAnimationLoop(time=>{
   const anchorX=localAvatar?localAvatar.root.position.x:0;
   const anchorZ=localAvatar?localAvatar.root.position.z:0;
   const serverTimeSec=(Number.isFinite(clockOffset)?time-clockOffset:Date.now())/1000;
-  buggies.update(dt,serverTimeSec);
+  buggies.update(dt,serverTimeSec,anchorX,anchorZ,q==='low');
+  if(time>=nextBoardCheck&&localAvatar){
+    syncAction(localAvatar.root.position,true);
+    nextBoardCheck=time+120;
+  }
   campus.update(anchorX,anchorZ,q==='low',time);
   landmarks.update(anchorX,anchorZ,time,q==='low');
   const activeRide=ridingBuggyId>=0?buggies.fleet[ridingBuggyId]?.state:null;
@@ -1019,10 +1034,10 @@ renderer.setAnimationLoop(time=>{
   skyDome.material.uniforms.uTime.value=time*0.001;
   scene.fog.color.lerpColors(ATM.clearFog,ATM.stormFog,oc);
   scene.background.copy(scene.fog.color);
-  scene.fog.density=T.MathUtils.lerp(q==='low'?.009:.0067,.0112,oc);
+  scene.fog.density=T.MathUtils.lerp(q==='low'?.008:.0054,q==='low'?.0102:.0088,oc);
   hemi.color.lerpColors(ATM.clearHemiSky,ATM.stormHemiSky,oc);
   hemi.groundColor.lerpColors(ATM.clearHemiGnd,ATM.stormHemiGnd,oc);
-  hemi.intensity=T.MathUtils.lerp(1.95,1.35,oc);
+  hemi.intensity=T.MathUtils.lerp(2.08,1.66,oc);
   sun.color.lerpColors(ATM.clearSun,ATM.stormSun,oc);
   sun.intensity=T.MathUtils.lerp(2.25,0.68,oc);
   weather.rainMat.uniforms.uColor.value.lerpColors(ATM.clearRain,ATM.stormRain,oc);
@@ -1094,7 +1109,7 @@ renderer.setAnimationLoop(time=>{
       a.sitting=true;
       a.predicted=null;a.pendingX=a.pendingZ=0;a.errorX=a.errorZ=0;
       pos.set(ride.x,ride.y,ride.z);a.airborne=false;a.jumpArc=null;
-      a.root.rotation.y=ride.yaw;
+      a.root.rotation.y=ride.yaw;a.body.position.y=-.705;
       distance=0;
     }else if(local&&!a.sitting&&!isAnyDialogOpen()){
       // Simulate independently from the displayed body and camera.
@@ -1246,6 +1261,15 @@ renderer.setAnimationLoop(time=>{
       other.root.visible=viewFrustum.intersectsSphere(avatarBounds);
       if(other.nameLabel)other.nameLabel.visible=other.buggyId<0&&other.root.position.distanceToSquared(camera.position)>2.8**2&&other.root.position.distanceToSquared(a.root.position)<40**2;
     }
+  }
+  // Keep the high-quality shadow map on the active neighbourhood. An integer
+  // texel grid prevents shimmering while the camera follows a moving buggy.
+  if(sun.castShadow){
+    const step=72/1024;
+    const center=sun.target.position;
+    center.copy(focus).applyQuaternion(shadowBasis.copy(sun.shadow.camera.quaternion).invert());
+    center.multiplyScalar(1/step).round().multiplyScalar(step).applyQuaternion(sun.shadow.camera.quaternion);
+    sun.position.copy(center).add(lightOffset);
   }
   skyDome.position.copy(camera.position);
   // Three traverses hidden descendants during matrix updates. Update only visible
