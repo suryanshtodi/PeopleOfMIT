@@ -49,7 +49,7 @@ const SHOP_X=24.05*Math.cos(223*Math.PI/180),SHOP_Z=24.05*Math.sin(223*Math.PI/1
 const nearShop=p=>Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<2.2&&p.y<2;
 
 const players = new Map();
-const parties=partyService(players);
+const parties=partyService(players,{getAccount,blocked});
 const seats = [8,258].flatMap(start => [0,1,2,3].flatMap(row=>Array.from({length:15},(_,i)=>{
   const angle=(start+3+i*2.4)*Math.PI/180;
   const radius=22.38+row*.65;

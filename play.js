@@ -767,7 +767,7 @@ async function post(path,body){
     headers:{'x-plaza':'1',...(token?{authorization:token}:{}),...(positionProof?{'x-plaza-position':positionProof}:{}),...(body?{'Content-Type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined,
     cache:'no-store',
-    signal:AbortSignal.timeout(2500)
+    signal:AbortSignal.timeout(path==='/join'?10000:5000)
   });
 }
 
@@ -975,7 +975,7 @@ async function connectRealtime(){
   const ws=new WebSocket(url);realtime=ws;let openedAt=performance.now();
   ws.addEventListener('open',()=>{ws.send(JSON.stringify({type:'join',token:realtimeToken||token}));sendInput(true);});
   ws.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='state')applyState(state);else if(state.type==='room-move'){realtimeToken=state.token||realtimeToken;realtimeRoom=state.room||realtimeRoom;ws.close();}}catch{}});
-  ws.addEventListener('close',event=>{if(realtime===ws){realtime=null;if(event.code===4003){status.textContent='Session ended. Reload to sign in again.';action.disabled=true;return;}status.textContent='Reconnecting…';action.disabled=true;reconnectTimer=setTimeout(connectRealtime,1500);}});
+  ws.addEventListener('close',event=>{if(realtime===ws){realtime=null;if(event.code===4003||event.code===4001){status.textContent='Session ended. Reload to sign in again.';action.disabled=true;return;}status.textContent='Reconnecting…';action.disabled=true;reconnectTimer=setTimeout(connectRealtime,1500);}});
   ws.addEventListener('error',()=>ws.close());
 }
 addEventListener('plaza-realtime-refresh',event=>{
@@ -991,7 +991,12 @@ if(await enter())setInterval(()=>{
   const latest=avatars.get(self)?.samples?.at(-1);
   if(moving||latest?.moving||queued||pendingAction||avatars.get(self)?.samples?.at(-1)?.airborne||Date.now()-(window._lastRealtimeInput||0)>10000)sendInput();
 },25);
-if(realtimeUrl)setInterval(()=>{post('/session-heartbeat').then(r=>{if(r.status===401)realtime?.close(4003,'Session inactive');}).catch(()=>{});},20000);
+if(realtimeUrl)setInterval(()=>{post('/session-heartbeat').then(async r=>{
+  if(r.status===401)return realtime?.close(4003,'Session inactive');
+  if(!r.ok)return;
+  const detail=await r.json();
+  if(detail.token)dispatchEvent(new CustomEvent('plaza-realtime-refresh',{detail}));
+}).catch(()=>{});},20000);
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(!isAnyDialogOpen()&&!isTyping(e)&&/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)){if(type==='keydown')keys.add(e.code);else keys.delete(e.code);if(!e.repeat)sendInput(true);}});
 
 const probeHits=[],lastFocus=new T.Vector3(Infinity,Infinity,Infinity),lastOffset=new T.Vector3();

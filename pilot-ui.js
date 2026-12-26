@@ -45,8 +45,12 @@ function showToast(text){
 }
 
 export async function chooseAccount(tryJoin){
+  const hosted=document.body.hasAttribute('data-hosted');
+  const invite=hosted&&(await fetch('/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))).access==='invite';
+  const pass=invite?new URLSearchParams(location.hash.slice(1)).get('pass'):'';
+  if(pass)history.replaceState(null,'',location.pathname);
   let saved={};
-  try{saved=JSON.parse(localStorage.getItem(SIGNIN_CACHE_KEY)||'{}');}catch{}
+  if(!invite)try{saved=JSON.parse(localStorage.getItem(SIGNIN_CACHE_KEY)||'{}');}catch{}
 
   const dialog=document.createElement('dialog');
   dialog.setAttribute('aria-label','Sign in with MIT College ID');
@@ -100,8 +104,25 @@ export async function chooseAccount(tryJoin){
   const submitBtn=form.querySelector('button[type=submit]');
   const quickTestBtn=form.querySelector('[data-quick-test]');
   let joinResolve;
+  if(invite){
+    dialog.classList.add('invite');
+    dialog.setAttribute('aria-label','Student Plaza invite');
+    dialog.querySelector('h2').textContent='Meet at Student Plaza';
+    dialog.querySelector('.dlg-sub').textContent='Private playtest · Each invite saves one player and their kit.';
+    idInput.name='pass';
+    idInput.type='password';
+    idInput.autocomplete='off';
+    idInput.placeholder='Paste your 32-character pass';
+    idInput.parentElement.firstChild.textContent='Player pass';
+    nameInput.parentElement.firstChild.textContent='Name your friends will see';
+    nameInput.autocomplete='nickname';
+    courseInput.closest('.card-grid').remove();
+    agreeBox.nextElementSibling.textContent='I’m 18 or older and agree to respect other players.';
+    quickTestBtn.parentElement.remove();
+    if(pass&&/^[\w-]{32}$/.test(pass))idInput.parentElement.remove();
+  }
 
-  idInput.value=saved.collegeId||'';
+  idInput.value=invite?pass||'':saved.collegeId||'';
   nameInput.value=saved.fullName||'';
   courseInput.value=saved.course||'BTech';
   branchInput.value=saved.branch||'Undecided';
@@ -131,7 +152,7 @@ export async function chooseAccount(tryJoin){
   dialog.addEventListener('cancel',e=>e.preventDefault());
   dialog.showModal();
 
-  if(document.body.hasAttribute('data-hosted'))quickTestBtn.hidden=true;
+  if(hosted)quickTestBtn.hidden=true;
   quickTestBtn.onclick=async()=>{
     if(!tryJoin){msg.textContent='Quick test is available from the local game server.';return;}
     quickTestBtn.disabled=true;quickTestBtn.textContent='Joining demo…';
@@ -150,13 +171,13 @@ export async function chooseAccount(tryJoin){
       msg.textContent='';
       const collegeId=idInput.value.trim();
       const fullName=nameInput.value.replace(/\s+/g,' ').trim();
-      if(!collegeId){msg.textContent='Enter your MIT College ID or learner email.';idInput.focus();return;}
-      if(fullName.length<2){msg.textContent='Enter your full real name as on your College ID.';nameInput.focus();return;}
+      if(!collegeId){msg.textContent=invite?'Use the private link your host sent.':'Enter your MIT College ID or learner email.';idInput.focus();return;}
+      if(fullName.length<2){msg.textContent=invite?'Choose a name with at least two letters.':'Enter your full real name as on your College ID.';nameInput.focus();return;}
       const prof=checkProfanity(fullName);
       if(prof.blocked){msg.textContent='Name blocked: '+prof.reason;nameInput.focus();return;}
       if(!agreeBox.checked){msg.textContent='Confirm the 18+ and community rules checkbox first.';agreeBox.focus();return;}
 
-      const payload={
+      const payload=invite?{pass:collegeId,adult:true,fullName,shirt:chosenShirt}:{
         collegeId,
         fullName,
         course:courseInput.value.trim(),
@@ -177,7 +198,7 @@ export async function chooseAccount(tryJoin){
           msg.textContent=err.error||'Could not sign in with that College ID.';
           return;
         }
-        try{localStorage.setItem(SIGNIN_CACHE_KEY,JSON.stringify(payload));}catch{}
+        if(!invite)try{localStorage.setItem(SIGNIN_CACHE_KEY,JSON.stringify(payload));}catch{}
         const data=await response.json();
         dialog.remove();
         resolve(data);
@@ -340,9 +361,9 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     if(tab==='Profile'){
       const card=node('div','',section,'ui-card');
       const title=node('h3',account.name,card);
-      if(account.collegeId){
-        const badge=node('span','College ID verified',title,'badge-verified');
-        badge.title='Name locked to your MIT College ID';
+      if(account.collegeVerified){
+        const badge=node('span','Student checked',title,'badge-verified');
+        badge.title='The host checked this player’s student status.';
       }
       const form=node('form','',card);
       const fields={};
@@ -430,7 +451,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
           card.style.outlineOffset='2px';
         }
         const h=node('h3',p?.name||`Student ${id}`,card);
-        if(p?.collegeVerified)node('span','Verified',h,'badge-verified');
+        if(p?.collegeVerified)node('span','Student checked',h,'badge-verified');
         if(p)node('p',[p.course,p.branch,p.year,p.bio].filter(Boolean).join(' · ')||'In the plaza',card);
         const row=node('div','',card,'row-actions');
         if(account.blocked.includes(id)){
@@ -595,7 +616,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
 
       const rules=node('div','',section,'ui-card');rules.style.marginTop='12px';
       node('h3','Community rules & privacy',rules);
-      node('p','Use your real College ID name, respect other students, and use block or report if someone makes the plaza uncomfortable.',rules);
+      node('p','Respect other players. Block or report a player if someone makes the plaza uncomfortable.',rules);
       node('p','Profiles, relationships, reports, inventory, and Machaas transactions are stored locally for this pilot.',rules);
       const modDetails=document.createElement('details');modDetails.style.marginTop='10px';rules.append(modDetails);
       const modSummary=document.createElement('summary');modSummary.textContent='Local support access';modDetails.append(modSummary);
@@ -656,7 +677,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     }else{
       const card=node('div','',section,'ui-card');
       node('h3','Campus rules & privacy',card);
-      node('p','Use your real College ID name and respect other students. Harassment and impersonation are not allowed.',card);
+      node('p','Respect other students. Harassment and impersonation are not allowed.',card);
       node('p','Profiles, relationships, reports, inventory, and Machaas transactions are stored locally in data/pilot.sqlite.',card);
       node('p','Use the People menu [F] anytime to block a student or file a report for the local moderator.',card);
     }
