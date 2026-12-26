@@ -1,4 +1,6 @@
 // Interactive MIT Manipal Campus Map, Live Radar Mini-Map, and Buggy Transit UI.
+import {walls} from './public/models/campus/ground.mjs';
+import {streets} from './public/models/campus/streets.mjs';
 import {CAMPUS_LANDMARKS, BUGGY_STOPS, BUGGY_COUNT, campusToWorld, worldToCampus, SPORTS_PARK_BOUNDS, CUSTOM_BUILDINGS} from './campus-data.mjs';
 import {BUGGY_WORLD_POINTS, getBuggySchedule, sampleBuggy} from './buggy.mjs';
 
@@ -72,8 +74,8 @@ export function createCampusUI({
     <div class="dlg-shell">
       <div class="dlg-head">
         <div>
-          <h2>MIT Manipal Campus Map</h2>
-          <p class="dlg-sub">Blocks 1–22 · AB1–AB5 · FC1, FC2, Adithya &amp; Apoorva · Sports Park · Om Xerox · Live Buggies</p>
+          <h2>Campus map</h2>
+          <p class="dlg-sub">Choose a destination or tap a marker.</p>
         </div>
         <div class="dlg-head-right">
           <button type="button" class="close-btn" id="map-close">Close <kbd class="kbd-badge" aria-hidden="true">Esc</kbd></button>
@@ -93,6 +95,7 @@ export function createCampusUI({
           </div>
         </div>
         <div class="map-side">
+          <input id="map-search" type="search" placeholder="Search blocks, shops or messes" aria-label="Search campus" autocomplete="off">
           <div class="map-cats"></div>
           <div class="ui-card" id="map-detail"></div>
           <div class="map-list"></div>
@@ -105,7 +108,19 @@ export function createCampusUI({
   const bigCtx = bigCanvas.getContext('2d');
   const mapCats = mapDlg.querySelector('.map-cats');
   const mapDetail = mapDlg.querySelector('#map-detail');
+  const labelHits=[];
   const mapList = mapDlg.querySelector('.map-list');
+
+  const search=mapDlg.querySelector('#map-search');
+  const normalise=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const matches=lm=>(activeCat==='all'||lm.cat===activeCat)&&normalise(lm.name+' '+lm.short).includes(normalise(search.value));
+  function filterMap(){
+    const first=CAMPUS_LANDMARKS.find(matches);
+    if(first)selectedId=first.id;
+    mapDetail.hidden=!first;
+    renderList();renderDetail();drawBigMap();
+  }
+  search.oninput=filterMap;
 
   // --- 4. Buggy Transit Sheet ([V]) ---
   const buggyDlg = document.createElement('dialog');
@@ -116,7 +131,7 @@ export function createCampusUI({
       <div class="dlg-head">
         <div>
           <h2>MIT Buggy Express</h2>
-          <p class="dlg-sub">Continuous fast loop: Block 17 ⇄ Block 16/FC2 ⇄ Student Plaza ⇄ AB3 / Om Xerox</p>
+          <p class="dlg-sub">Seven stops · Four buggies · Six seats per ride</p>
         </div>
         <div class="dlg-head-right">
           <button type="button" class="close-btn" id="buggy-close">Close <kbd class="kbd-badge" aria-hidden="true">Esc</kbd></button>
@@ -141,6 +156,7 @@ export function createCampusUI({
     let best = BUGGY_STOPS[0];
     let bestD = Infinity;
     for (const st of BUGGY_STOPS) {
+      if(st.id==='return')continue;
       const d = Math.hypot(lm.x - st.x, lm.y - st.y);
       if (d < bestD) { bestD = d; best = st; }
     }
@@ -169,16 +185,16 @@ export function createCampusUI({
     const wpBtn = document.createElement('button');
     wpBtn.type = 'button';
     wpBtn.className = 'btn-primary';
-    wpBtn.textContent = isWp ? 'Clear GPS Beacon' : 'Set GPS Beacon';
+    wpBtn.textContent = isWp ? 'Clear pin' : 'Pin on map';
     wpBtn.onclick = () => {
       activeWaypoint = isWp ? null : lm;
       onSetWaypoint(activeWaypoint);
-      renderDetail();
+      renderDetail();drawBigMap();
     };
     const goBtn = document.createElement('button');
     goBtn.type = 'button';
     goBtn.className = 'btn-secondary';
-    goBtn.textContent = `Go to ${nearSt.name} Stop`;
+    goBtn.textContent = `Travel to ${nearSt.name}`;
     goBtn.onclick = () => {
       onGoStop(nearSt.id);
       activeWaypoint = lm;
@@ -191,7 +207,8 @@ export function createCampusUI({
 
   function renderList() {
     mapList.innerHTML = '';
-    const items = activeCat === 'all' ? CAMPUS_LANDMARKS : CAMPUS_LANDMARKS.filter(l => l.cat === activeCat);
+    const items=CAMPUS_LANDMARKS.filter(matches);
+    if(!items.length)mapList.textContent='No matches. Try another name or category.';
     for (const lm of items) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -210,8 +227,7 @@ export function createCampusUI({
     b.onclick = () => {
       activeCat = cat;
       for (const ch of mapCats.children) ch.classList.toggle('active', ch === b);
-      renderList();
-      drawBigMap();
+      search.value="";filterMap();
     };
     mapCats.append(b);
   }
@@ -222,15 +238,48 @@ export function createCampusUI({
     const my = (e.clientY - rect.top) * (bigCanvas.height / rect.height);
     let best = null, bestD = 22;
     for (const lm of CAMPUS_LANDMARKS) {
+      if(!matches(lm))continue;
       const [px, py] = proj(lm.x, lm.y, bigCanvas.width, bigCanvas.height);
       const d = Math.hypot(mx - px, my - py);
       if (d < bestD) { bestD = d; best = lm; }
     }
-    if (best) { selectedId = best.id; renderDetail(); renderList(); drawBigMap(); }
+    const label=labelHits.find(l=>mx>=l.x&&mx<=l.x+l.width&&Math.abs(my-l.y)<9);
+    if(label)best=label.lm;
+    if (best) { selectedId = best.id; renderDetail(); renderList(); drawBigMap(); mapDetail.scrollIntoView({block:"nearest"}); }
   });
 
+  function drawPlan(ctx,project,width){
+    ctx.fillStyle='#304753';
+    ctx.strokeStyle='#57717b';
+    ctx.lineWidth=width;
+    function trace(path){
+      for(let i=0;i<path.length;i++){
+        const [x,y]=project(...path[i]);
+        if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+      }
+    }
+    ctx.beginPath();
+    for(const ring of walls){trace(ring);ctx.closePath();}
+    ctx.fill();
+    ctx.beginPath();
+    for(const road of streets)trace(road);
+    ctx.stroke();
+  }
+
+  let cachedKey='',backdrop=document.createElement('canvas');
   function drawBigMap() {
     const w = bigCanvas.width, h = bigCanvas.height;
+    const key=[activeCat,selectedId,search.value,activeWaypoint?.id].join('/');
+    if(cachedKey!==key){
+      cachedKey=key;
+      backdrop.width=w;backdrop.height=h;
+      drawStaticMap(w,h);
+      backdrop.getContext('2d').drawImage(bigCanvas,0,0);
+    }else bigCtx.drawImage(backdrop,0,0);
+    drawLive(w,h);
+  }
+
+  function drawStaticMap(w,h){
     bigCtx.fillStyle = '#0c1d29';
     bigCtx.fillRect(0, 0, w, h);
 
@@ -240,6 +289,7 @@ export function createCampusUI({
     for (let x = 0; x < w; x += 36) { bigCtx.beginPath(); bigCtx.moveTo(x, 0); bigCtx.lineTo(x, h); bigCtx.stroke(); }
     for (let y = 0; y < h; y += 36) { bigCtx.beginPath(); bigCtx.moveTo(0, y); bigCtx.lineTo(w, y); bigCtx.stroke(); }
 
+    drawPlan(bigCtx,(x,y)=>proj(x,y,w,h),1.45);
     // Student's Sports Park turf zone
     const [spx, spy, s] = proj(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y, w, h);
     bigCtx.fillStyle = 'rgba(56,141,82,0.36)';
@@ -280,11 +330,25 @@ export function createCampusUI({
     bigCtx.fill(); bigCtx.stroke();
 
     // Landmarks & labels
-    bigCtx.font = '700 10.5px system-ui,sans-serif';
+    labelHits.length=0;
+    // Preserve north-to-south order in each column so leaders never cross.
+    const layout=new Map();
+    for(const left of [true,false]){
+      const labels=CAMPUS_LANDMARKS.filter(lm=>matches(lm)&&(lm.id!=='sp-canteen'||search.value)&&(lm.x<100)===left)
+        .sort((a,b)=>b.y-a.y);
+      const gap=Math.min(18,(h-30)/Math.max(1,labels.length-1));
+      let previous=13-gap;
+      labels.forEach((lm,i)=>{
+        const [,y]=proj(lm.x,lm.y,w,h);
+        previous=Math.min(h-14-(labels.length-1-i)*gap,Math.max(y,previous+gap));
+        layout.set(lm.id,previous);
+      });
+    }
+    bigCtx.font='bold 14px system-ui,sans-serif';
     bigCtx.textAlign = 'center';
     for (const lm of CAMPUS_LANDMARKS) {
-      if (lm.id === 'sp-canteen') continue;
-      const dim = activeCat !== 'all' && lm.cat !== activeCat;
+      if (lm.id === 'sp-canteen'&&!search.value) continue;
+      const dim=!matches(lm);
       const [lx, ly] = proj(lm.x, lm.y, w, h);
       bigCtx.globalAlpha = dim ? 0.25 : 1;
       const isSel = lm.id === selectedId;
@@ -297,10 +361,23 @@ export function createCampusUI({
       bigCtx.fillStyle = CAT_COLORS[lm.cat] || '#fff';
       bigCtx.beginPath(); bigCtx.arc(lx, ly, isSel ? 5.5 : 4.2, 0, Math.PI * 2); bigCtx.fill();
       bigCtx.fillStyle = '#fff9eb';
-      bigCtx.fillText(lm.short, lx, ly - 8);
+      if(dim)continue;
+      const left=lm.x<100;
+      const tx=left?112:w-112;
+      const ty=layout.get(lm.id);
+      const width=bigCtx.measureText(lm.short).width;
+      labelHits.push({lm,y:ty,width,x:left?tx-width-5:tx+5});
+      bigCtx.strokeStyle='#9abdca88';bigCtx.lineWidth=1;
+      bigCtx.beginPath();bigCtx.moveTo(lx,ly);bigCtx.lineTo(tx,ty);bigCtx.stroke();
+      bigCtx.fillStyle=isSel?'#ffcd6b':'#edf6f7';
+      bigCtx.textAlign=left?'right':'left';
+      bigCtx.fillText(lm.short,tx+(left?-5:5),ty+5);
+
     }
     bigCtx.globalAlpha = 1;
 
+  }
+  function drawLive(w,h){
     // Live Buggy positions
     const nowSec = getServerTimeSec();
     for (let i = 0; i < BUGGY_COUNT; i++) {
@@ -343,6 +420,7 @@ export function createCampusUI({
     const scale = 0.24; // ~340m radius visible
     const toMini = (east, north) => [w / 2 + (east - mc.east) * scale, h / 2 - (north - mc.north) * scale];
 
+    drawPlan(miniCtx,toMini,1.35);
     // Sports park green rectangle
     const [spx, spy] = toMini(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y);
     miniCtx.fillStyle = 'rgba(56,141,82,0.4)';
@@ -385,6 +463,12 @@ export function createCampusUI({
       miniCtx.beginPath(); miniCtx.arc(bx, by, 3.8, 0, Math.PI * 2); miniCtx.fill();
     }
 
+    if(activeWaypoint){
+      const dx=activeWaypoint.x-mc.east,dy=mc.north-activeWaypoint.y;
+      const d=Math.min(scale,(w/2-10)/Math.max(1,Math.hypot(dx,dy)));
+      miniCtx.strokeStyle='#ffd361';miniCtx.lineWidth=3;
+      miniCtx.beginPath();miniCtx.arc(w/2+dx*d,h/2+dy*d,6,0,2*Math.PI);miniCtx.stroke();
+    }
     // Player dot at center
     miniCtx.fillStyle = '#f4b844';
     miniCtx.strokeStyle = '#0d202d';
@@ -451,11 +535,11 @@ export function createCampusUI({
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const el = e.target;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
-    if (document.querySelector('dialog[aria-label="Sign in with MIT College ID"]')) return;
-    if (e.code === 'KeyN') {
+    if (e.repeat || (document.querySelector('dialog[open]')&&!mapDlg.open&&!buggyDlg.open))return;
+    if (e.code === 'KeyN'&&!buggyDlg.open) {
       e.preventDefault();
       if (mapDlg.open) mapDlg.close(); else openMap();
-    } else if (e.code === 'KeyV') {
+    } else if (e.code === 'KeyV'&&!mapDlg.open) {
       e.preventDefault();
       if (buggyDlg.open) buggyDlg.close(); else openBuggy();
     }
@@ -463,9 +547,9 @@ export function createCampusUI({
 
   let lastRideDraw=0, lastDraw = 0, lastBuggyDraw = 0;
   function tick(now, ridingBuggyState) {
-    if (now - lastDraw > 120) {
+    if (now - lastDraw > 175) {
       lastDraw = now;
-      drawMiniMap();
+      if(!mapDlg.open&&!ridingBuggyState&&!buggyDlg.open)drawMiniMap();
       if (mapDlg.open) drawBigMap();
     }
     if (buggyDlg.open && now - lastBuggyDraw > 1000) {

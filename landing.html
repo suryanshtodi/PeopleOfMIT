@@ -6,9 +6,11 @@
   <meta name="theme-color" content="#102432">
   <title>People of MIT — Meet at Student Plaza</title>
   <meta name="description" content="Walk MIT Manipal's Student Plaza in 3D, sign in with your College ID, meet friends in party rooms, and grab chai at the canteen.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans.woff2" crossorigin>
+  <style>
+    @font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans.woff2') format('woff2');font-weight:200 800;font-display:swap}
+    @font-face{font-family:'Bricolage Grotesque';src:url('/fonts/bricolage-grotesque.woff2') format('woff2');font-weight:200 800;font-display:swap}
+  </style>
   <style>
     :root{
       --slate-deep:#0d1e2b;
@@ -460,6 +462,49 @@
 .scene-tools{position:relative;inset:auto;width:90%;margin:0 auto 22px;align-items:flex-start}
 .scene-tools>*{max-width:100%;flex-wrap:wrap}
 }
+    .hero-body{max-width: min(55vw,740px);padding-block:3vh 9vh;pointer-events:none}
+    .hero-body :is(button,a){pointer-events:auto}
+    h1{font-size:clamp(68px,8.4vw,134px);letter-spacing:-.055em;text-wrap:balance}
+    h1 em{font-style:normal;color:#ffc354}
+    .shade{background:linear-gradient(90deg,#081e2afc 1%,#0a1e2dd9 26%,#11283338 60%,transparent 95%),linear-gradient(0deg,#081b29dc,transparent 25%,transparent 82%,#071d3080)}
+    .lead{max-width:34ch;font-size:clamp(16px,1.37vw,21px);line-height:1.55}
+    .campus-line-wrap{min-height:42px;margin-bottom:18px;max-width:40ch}
+    .campus-line{font-size:13px}
+    .drag-hint{display:none}
+    .meta-line{font-size:12px;color:#d2e5e8}
+    .scene-tools{pointer-events:none;max-width:48vw;bottom:4vh}
+    .scene-tools button{pointer-events:auto;min-height:36px}
+    @media(max-width:860px){
+      .cover{justify-content:flex-start;background:#0c202d}
+      #world{top:auto;height:clamp(370px,53svh,550px)}
+      .shade{background:linear-gradient(0deg,#0a1f30e6,transparent 19%,transparent 33%,#0c202d 51%)}
+      nav{padding-block:17px}
+      .hero-body{max-width:none;padding:16px 5vw 0}
+      h1{font-size:clamp(52px,12vw,84px);margin:0 0 14px}
+      .lead{font-size:15px;margin:0 0 20px;max-width:39ch}
+      .status-chip{margin-bottom:14px;font-size:11px}
+      .actions{gap:12px}
+      .actions a{font-size:14px;padding:12px 14px}
+      .secondary-btn{display:none}
+      .nav-right .hide-sm{display:inline-flex}
+      .nav-right .nav-cta{display:none}
+      .meta-line,.campus-line-wrap{display:none}
+      .scene-tools{max-width:none;bottom:auto;margin-top:auto;padding-top:clamp(210px,30svh,395px);gap:6px}
+      .scene-tools button{font-size:12px;padding:8px}
+      .scene-row{justify-content:flex-start}
+      #scene-status{display:none}
+      .scene-tools .motion-btn{padding:8px;font-size:11px}
+    }
+    @media(min-width:861px) and (max-width:1100px){
+      .actions .secondary-btn{display:none}
+      .scene-tools{max-width:46vw}
+    }
+    @media(max-height:640px) and (min-width:861px){
+      h1{font-size:66px}
+      nav{padding-block:12px}
+      .hero-body{padding-block:10px}
+      .campus-line-wrap{display:none}
+    }
 </style>
 </head>
 <body>
@@ -483,8 +528,8 @@
           <span class="dot" aria-hidden="true"></span>
           <span id="live-status">Student Plaza, Manipal · Loading live status</span>
         </div>
-        <h1>Meet at the plaza.</h1>
-        <p class="lead">Walk the real MIT Manipal campus in 3D — Blocks 1–22, AB1–AB5, Student Plaza, Sports Park, Om Xerox, FC1, FC2, Adithya &amp; Apoorva Mess, plus a fast electric buggy loop.</p>
+        <h1>Meet at<br>the <em>plaza.</em></h1>
+        <p class="lead">Catch a buggy to class, race the rain to FC1 or save a spot on the steps for a friend.</p>
         <div class="campus-line-wrap">
           <p class="campus-line" id="campus-line" aria-live="polite">Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”</p>
           <button class="line-next" id="next-line" type="button" aria-label="Next campus line">Next ↻</button>
@@ -493,8 +538,8 @@
           <a class="play-btn" href="/">Enter Student Plaza <span aria-hidden="true">▶</span></a>
           <a class="secondary-btn" href="#play-guide">Controls &amp; shortcuts</a>
         </div>
-        <p class="meta-line">Real College ID names enforced · Adaptive FPS for low-end PCs &amp; phones</p>
-        <p class="drag-hint">Tip: drag anywhere on the 3D plaza to look around · scroll gently to zoom</p>
+        <p class="meta-line">MIT Manipal &nbsp; / &nbsp; Multiplayer pilot &nbsp; / &nbsp; Up to 16 per room</p>
+        <p class="drag-hint">Drag the plaza to look around</p>
       </div>
 
       <div class="scene-tools">
@@ -521,8 +566,8 @@
     <section class="band" id="play-guide">
       <div class="band-grid">
         <div>
-          <h2>A familiar campus spot, built for smooth play everywhere.</h2>
-          <p class="band-copy">Explore the brick arches, covered seating tiers, and the modeled Chai &amp; Noodles kiosk inside the shop arcade. Performance scales automatically so laptops and phones stay responsive.</p>
+          <h2>Your first lap of Manipal</h2>
+          <p class="band-copy">Pick a view to preview the plaza. Inside the game, open the map to find your block or meet friends at a buggy stop.</p>
           <div class="features">
             <button type="button" class="feature" data-feature="signin" data-jump="overview" aria-pressed="false">
               <h3>College ID sign-in</h3>
@@ -534,11 +579,11 @@
             </button>
             <button type="button" class="feature" data-feature="buggy" data-jump="overview" aria-pressed="false">
               <h3>Campus Buggy Express</h3>
-              <p>3 fast electric shuttles looping Block 17 ⇄ Block 16/FC2 ⇄ Student Plaza ⇄ AB3 / Om Xerox.</p>
+              <p>Four electric buggies. Take a seat at any of seven stops, from Block 17 to the academic avenue.</p>
             </button>
             <button type="button" class="feature" data-feature="map" data-jump="steps" aria-pressed="false">
               <h3>Full MIT Manipal Map</h3>
-              <p>Hostels 1–7, 9, 10, 13–22, AB1–AB5, Student’s Sports Park, FC1, FC2, Adithya &amp; Apoorva Mess.</p>
+              <p>Hostels 1–22, AB1–AB5, Student’s Sports Park, FC1, FC2, Adithya &amp; Apoorva Mess.</p>
             </button>
           </div>
           <div class="feature-preview" id="feature-preview" aria-live="polite">
@@ -561,7 +606,7 @@
         </div>
 
         <aside class="controls-panel">
-          <h3>Interactive shortcut tester</h3>
+          <h3>Try the controls</h3>
           <ul class="key-list" id="key-list">
             <li data-keys="w,a,s,d,arrowup,arrowdown,arrowleft,arrowright" data-msg="Walking across the circular courtyard…"><span>Walk around</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
             <li data-keys="shift, " data-msg="Sprinting / jumping over the plaza steps!"><span>Sprint / Jump</span><span><kbd>Shift</kbd> / <kbd>Space</kbd></span></li>
@@ -615,7 +660,7 @@
     fetch('/accounts').then(r=>r.json()).then(d=>{
       const el=document.querySelector('#live-status');
       if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;
-    }).catch(()=>{});
+    }).catch(()=>{document.querySelector('#live-status').textContent='Student Plaza, Manipal';});
 
     // Mood & Viewpoint controls wired to the 3D scene.
     const viewButtons=[...document.querySelectorAll('[data-view]')];
@@ -658,7 +703,7 @@
       window.scrollTo({top:0,behavior:'smooth'});
     });
 
-    // Interactive shortcut tester (click OR real keypress).
+    // Try the controls (click OR real keypress).
     const keyItems=[...document.querySelectorAll('#key-list li')];
     const keyFeedback=document.querySelector('#key-feedback');
     let keyTimer=0;

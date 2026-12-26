@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>People of MIT · Student Plaza</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans.woff2" crossorigin>
+  <style>
+    @font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans.woff2') format('woff2');font-weight:200 800;font-display:swap}
+    @font-face{font-family:'Bricolage Grotesque';src:url('/fonts/bricolage-grotesque.woff2') format('woff2');font-weight:200 800;font-display:swap}
+  </style>
   <style>
     :root{
       --hud-bg:rgba(13,28,39,.80);
@@ -411,6 +413,84 @@
 #notice-board-dialog .dlg-sub{display:none}
 }
 @media(pointer:coarse) and (orientation:landscape){#hud-dock{top:10px}}
+/* Reserve the centre for the player and the edges for actions. */
+header{padding:10px 13px;max-width:min(310px,calc(100vw - 24px))}
+header a{pointer-events:auto}
+@media(min-width:781px){
+  #big-campus-map{max-height:calc(90dvh - 163px);width:auto;max-width:100%;align-self:center}
+  #campus-map-dialog .map-layout{grid-template-columns:1.1fr 1fr}
+  .map-side .map-list{max-height:calc(90dvh - 418px);min-height:120px}
+  .map-side .map-cats{gap:3px}
+  .map-side .tab-btn{padding:7px 9px;font-size:12px}
+}
+header .keys,#quality-badge,#people-button,#settings-button{display:none}
+#status,h1{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#hud-dock{max-width:calc(100vw - 350px)}
+.hud-btn{padding:8px 11px}
+#mini-map{width:112px;height:112px}
+#action:disabled{display:none}
+body.in-transit :is(#pad,footer,#mini-map-btn){display:none}
+#buggy-hud{bottom:max(18px,env(safe-area-inset-bottom));width:max-content;max-width:95vw;flex-wrap:nowrap;justify-content:space-between}
+#ride-alight{white-space:nowrap;min-height:44px}
+#buggy-body strong{display:block;margin-block:8px;font-size:13px;color:#19645c}
+#buggy-body button[hidden]{display:none}
+#campus-map-dialog .dlg-head{padding-block:12px}
+#map-search{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #b6c2bf;border-radius:10px;background:#fff;color:#182c37}
+.map-side,.map-canvas-wrap{min-width:0}
+#map-detail h3{display:flex;gap:6px;align-items:center;justify-content:space-between}
+#map-detail p{margin-block:7px}
+#map-detail .badge-verified{white-space:nowrap}
+.map-list{max-height:30dvh;overscroll-behavior:contain}
+.map-item{text-align:left}
+.map-item i{border:1px solid #0002}
+#campus-map-dialog .dlg-shell{max-height:90dvh;overflow:hidden}
+#campus-map-dialog .map-layout{max-height:calc(90dvh - 82px);overscroll-behavior:contain}
+#big-campus-map{touch-action:pan-y}
+@media(max-width:1150px){
+  #hud-dock .kbd-badge,#help-button,#party-button{display:none}
+}
+@media(pointer:coarse),(max-width:840px){
+  #mini-map-btn{bottom:max(141px,calc(125px + env(safe-area-inset-bottom)))}
+  #mini-map{width:70px;height:70px}
+  header{top:max(8px,env(safe-area-inset-top));left:10px;padding:7px 10px}
+  #status{font-size:11px;margin-top:2px}
+  h1{font-size:15px}
+  #hud-dock{max-width:calc(100vw - 20px);top:max(64px,calc(56px + env(safe-area-inset-top)));right:10px;gap:5px}
+  #hud-dock .hud-btn{font-size:12px;min-height:41px;padding:8px 10px}
+  #hud-dock .kbd-badge{display:none}
+  #hud-toast{bottom:136px}
+  #action{font-size:13px;padding:9px;max-width:100%}
+  body:not(.by-canteen) #shop-button{display:none}
+  .by-canteen #wheel-button{display:none}
+  #buggy-hud{width:calc(100vw - 24px);max-width:390px;padding:9px 11px;gap:5px}
+  #ride-meta{font-size:11px}
+}
+@media(max-width:780px){
+  #campus-map-dialog .dlg-sub,#buggy-dialog .dlg-sub{display:none}
+  #campus-map-dialog .dlg-head h2{font-size:18px}
+  #campus-map-dialog .map-layout{grid-template-columns:1fr;padding:10px;gap:12px}
+  .map-side{order:-1;gap:7px}
+  #map-detail{padding:10px}
+  .map-list{max-height:22dvh}
+  .map-item{min-height:42px}
+  .map-cats{gap:4px}
+  .map-cats .tab-btn{min-height:36px;padding-inline:7px;font-size:12px}
+  .map-cats button{flex-shrink:0}
+  .map-legend{gap:7px}
+}
+@media(max-height:530px) and (min-width:600px){
+  #hud-dock{top:8px;max-width:calc(100vw - 278px)}
+  header{max-width:250px}
+  #mini-map-btn{display:none}
+  #buggy-hud{bottom:8px}
+  #hud-toast{bottom:78px}
+}
+@media(max-width:370px){
+  #hud-dock .hud-btn{padding-inline:8px}
+  #pad{width:94px;height:94px}
+  footer{max-width:calc(100vw - 118px)}
+  footer button{padding-inline:10px}
+}
 </style></head>
 <body>
   <header>

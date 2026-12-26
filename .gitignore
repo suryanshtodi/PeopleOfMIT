@@ -16,3 +16,5 @@ scripts/serve-preview.mjs
 scripts/test-*.mjs
 !scripts/test-realtime.mjs
 !scripts/test-stalls.mjs
+!scripts/test-playability.mjs
+.wrangler/

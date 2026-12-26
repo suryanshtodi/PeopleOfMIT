@@ -38,22 +38,20 @@ const weather = createMonsoonWeather(scene, {
 weather.setQualityRatio(isMobile ? 0.55 : 0.88);
 const rainMat = {opacity: 0.42};
 const rain = {visible: true};
-const positions = [];
-const rainGeo = {attributes: {position: {needsUpdate: false}}};
 
 const MOODS = {
   dusk: {
     label: 'Student Plaza at dusk',
-    bg: 0x1b3749,
+    bg: 0x526c83,
     fog: 0x28495c,
     fogDensity: 0.0075,
     hemiSky: 0x9fd0ea,
     hemiGround: 0x5a3e2e,
     hemiIntensity: 1.85,
     sunColor: 0xffcb88,
-    sunIntensity: 2.4,
+    sunIntensity: 3.05,
     sunPos: [-34, 32, 18],
-    exposure: 1.08,
+    exposure: 1.26,
     rainOpacity: 0.42,
     rainSpeed: 7.5
   },
@@ -90,7 +88,7 @@ const MOODS = {
 };
 
 const VIEWS = {
-  overview: {label: 'Overview', phase: 2.8, radius: 44, height: 22, target: [-3, 2.2, -3], orbit: 0.032},
+  overview: {label: 'Overview', phase: 3.55, radius: 42, height: 24, target: [-3, 2.2, -3], orbit: 0.032},
   steps: {label: 'Circular steps', phase: 0.95, radius: 26, height: 10.5, target: [0, 1.8, 0], orbit: 0.018},
   canteen: {label: 'Chai & Noodles kiosk', phase: 4.15, radius: 23, height: 8.5, target: [-8, 2.4, -7], orbit: 0.012},
   archway: {label: 'Brick arches', phase: 2.15, radius: 29, height: 12.5, target: [4, 3.2, -5], orbit: 0.016}
@@ -138,7 +136,7 @@ function setMood(id) {
   if (!MOODS[id]) return;
   activeMood = id;
   updateStatus();
-  if (paused) applyMood(1);
+  if (paused) render(0);
   window.dispatchEvent(new CustomEvent('plaza:mood', {detail: {id}}));
 }
 
@@ -190,6 +188,9 @@ function resize() {
   if (!width || !h) return;
   renderer.setSize(width, h, false);
   camera.aspect = width / h;
+  camera.clearViewOffset();
+  if(innerWidth>860)camera.setViewOffset(width,h,-width*.19,0,width,h);
+  else camera.setViewOffset(width,h,0,h*.025,width,h);
   camera.updateProjectionMatrix();
   render(0);
 }
@@ -204,13 +205,6 @@ function render(dt) {
       if (userIdleTimer > 1.8) {
         goalPhase += dt * v.orbit;
       }
-    }
-    if (m.rainSpeed > 0) {
-      for (let i = 1; i < positions.length; i += 3) {
-        positions[i] -= dt * m.rainSpeed;
-        if (positions[i] < 0) positions[i] = 40;
-      }
-      rainGeo.attributes.position.needsUpdate = true;
     }
   }
 
@@ -313,10 +307,13 @@ updateStatus();
 sync();
 resize();
 addEventListener('resize', resize);
+let inView=true;
+new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;}).observe(host);
+new ResizeObserver(resize).observe(host);
 renderer.setAnimationLoop((time) => {
   const dt = Math.min(0.05, Math.max(0, (time - last) / 1000));
   last = time;
-  if (!document.hidden) render(paused ? 0 : dt);
+  if (inView && !document.hidden && !paused) render(dt);
 });
 document.addEventListener('visibilitychange', () => {
   last = performance.now();

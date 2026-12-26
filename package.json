@@ -8,12 +8,16 @@
     "cf:dev": "wrangler dev",
     "cf:check": "wrangler deploy --dry-run",
     "cf:deploy": "wrangler deploy",
-    "cf:deploy:prod": "wrangler deploy --env production"
+    "cf:deploy:prod": "wrangler deploy --env production",
+    "test:campus": "node campus/transit.test.mjs && node campus/check.mjs && node campus/explore.mjs && node campus/ride.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.0",
     "three": "0.181.2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "wrangler": "4.177.0"
   }
 }

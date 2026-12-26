@@ -875,6 +875,7 @@ function applyState(state,received=performance.now(),sent=received){
   nearbyBuggy=null;
   if(me){
     ridingBuggyId=me.buggyId>=0?me.buggyId:-1;
+    document.body.classList.toggle('in-transit',ridingBuggyId>=0);
     const outside=Math.hypot(me.x,me.z)>28;
     const place=document.querySelector('header h1 a');
     const lm=nearestLandmark(me.x,me.z,75);
@@ -894,6 +895,7 @@ function applyState(state,received=performance.now(),sent=received){
       const d=Math.hypot(k.x-me.x,k.z-me.z);
       if(d<bestKioskDist){bestKioskDist=d;nearbyKiosk=k;}
     }
+    document.body.classList.toggle('by-canteen',!!state.nearShop);
     const disabled=ridingBuggyId<0&&nearbyBuggy===null&&!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
     if(action.disabled!==disabled)action.disabled=disabled;
     const meetName=(nearbyStudent?.name||'Student').split(/\s+/)[0];
@@ -1234,7 +1236,7 @@ renderer.setAnimationLoop(time=>{
     }
     boom=Math.min(limit,T.MathUtils.lerp(boom,limit,1-Math.exp(-5*dt)));
     a.root.visible=boom>.48;
-    if(a.nameLabel)a.nameLabel.visible=boom>2.8;
+    if(a.nameLabel)a.nameLabel.visible=false;
     camera.position.copy(focus).addScaledVector(offset,boom);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
@@ -1242,7 +1244,7 @@ renderer.setAnimationLoop(time=>{
     for(const other of avatars.values())if(other!==a){
       avatarBounds.center.copy(other.root.position);avatarBounds.center.y+=1.3;
       other.root.visible=viewFrustum.intersectsSphere(avatarBounds);
-      other.nameLabel.visible=other.root.position.distanceToSquared(camera.position)>2.8**2;
+      if(other.nameLabel)other.nameLabel.visible=other.buggyId<0&&other.root.position.distanceToSquared(camera.position)>2.8**2&&other.root.position.distanceToSquared(a.root.position)<40**2;
     }
   }
   skyDome.position.copy(camera.position);
