@@ -1,3 +1,4 @@
+import {transit,updateRider} from '../buggy.mjs';
 import {height,inputTime} from '../movement.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
@@ -163,7 +164,7 @@ export class PlazaRoom extends DurableObject {
     const elapsed=Math.min(.65,(simTime-player.updated_ms)/1000);
     let {x:px,y:py,z:pz,vy}=player;
     const fresh=Number.isSafeInteger(msg.actionId)&&msg.actionId>player.action_ack;
-    if(player.seat<0){
+    if(player.seat<0&&!(player.buggyId>=0)){
       const mag=Math.max(1,Math.hypot(player.dx,player.dz)),speed=player.sprint?7.6:3.8;
       const count=Math.ceil(elapsed/.02), peers=this.activePlayers();
       for(let i=0;i<count;i++){
@@ -182,9 +183,11 @@ export class PlazaRoom extends DurableObject {
     attachment.seq=msg.seq;attachment.lastInput=now;attachment.lastFrameAt=now;
     let seat=player.seat,yaw=x||z?Math.atan2(x,z):player.yaw;
     if(fresh&&msg.action==='stand')seat=-1;
-    if(fresh&&msg.action==='sit'&&seat<0&&!vy){const nearest=this.nearestSeat(px,pz);if(nearest&&nearest.distance<2.4){seat=nearest.index;px=nearest.x;pz=nearest.z;py=nearest.y;vy=0;yaw=Math.atan2(-px,-pz);}}
+    if(fresh&&msg.action==='sit'&&seat<0&&!(player.buggyId>=0)&&!vy){const nearest=this.nearestSeat(px,pz);if(nearest&&nearest.distance<2.4){seat=nearest.index;px=nearest.x;pz=nearest.z;py=nearest.y;vy=0;yaw=Math.atan2(-px,-pz);}}
     const ack=Number.isSafeInteger(msg.actionId)?Math.max(player.action_ack,msg.actionId):player.action_ack;
     attachment.player={...player,x:px,y:py,z:pz,yaw,dx:x,dz:z,sprint:msg.sprint===true,seat,vy,seq:msg.seq,action_ack:ack,updated_ms:simTime};
+    if(fresh&&msg.action)transit(attachment.player,msg.action,now,this.activePlayers().filter(r=>r.claims.uid!==claims.uid).map(r=>r.player));
+    updateRider(attachment.player,now);
     ws.serializeAttachment(attachment);
     await this.broadcast(claims.uid);
   }
@@ -237,7 +240,7 @@ export class PlazaRoom extends DurableObject {
   tierFor(player){const r=Math.hypot(player.x,player.z);return r>=22.05&&r<24.6?1+Math.min(3,Math.floor((r-22.05)/.65)):null;}
   profile(data){
     const c=data.claims,p=data.player,sx=24.05*Math.cos(223*Math.PI/180),sz=24.05*Math.sin(223*Math.PI/180);
-    return{...c.profile,id:Number(c.uid),emote:p.emote,emoteEnd:p.emoteEnd,seq:p.seq,dx:p.dx,dz:p.dz,sprint:p.sprint,x:p.x,y:p.y,z:p.z,yaw:p.yaw,seat:p.seat,vy:p.vy,airborne:!!p.vy,
+    return{...c.profile,id:Number(c.uid),emote:p.emote,emoteEnd:p.emoteEnd,seq:p.seq,dx:p.dx,dz:p.dz,sprint:p.sprint,x:p.x,y:p.y,z:p.z,yaw:p.yaw,seat:p.seat,buggyId:p.buggyId??-1,buggySeat:p.buggySeat??-1,vy:p.vy,airborne:!!p.vy,
       collegeVerified:!!c.profile?.collegeVerified,shirt:c.profile?.shirt||'teal',equipped:c.equipped||'none',umbrella:c.equipped==='umbrella',effect:c.effect||{chai:0,noodles:0},nearShop:Math.hypot(p.x-sx,p.z-sz)<1.85&&p.y<2};
   }
   nextSnapshotTime(){

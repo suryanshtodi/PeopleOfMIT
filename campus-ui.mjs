@@ -58,19 +58,10 @@ export function createCampusUI({
       <strong id="ride-title">MIT Buggy Express</strong>
       <span id="ride-meta">0 km/h · Next: Student Plaza</span>
     </div>
-    <div class="ride-stops"></div>
+
     <button type="button" id="ride-alight" class="btn-primary">Hop off <kbd class="kbd-badge" aria-hidden="true">E</kbd></button>
   `;
   document.body.append(rideHud);
-  const rideStopsEl = rideHud.querySelector('.ride-stops');
-  for (const st of BUGGY_STOPS) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'ride-stop-btn';
-    b.textContent = st.name.replace(' / Om Xerox', '').replace(' / FC2', '/FC2');
-    b.onclick = () => onGoStop(st.id);
-    rideStopsEl.append(b);
-  }
   rideHud.querySelector('#ride-alight').onclick = () => onAlightBuggy();
 
   // --- 3. Interactive Full Campus Map Modal ([N]) ---
@@ -401,34 +392,32 @@ export function createCampusUI({
     miniCtx.beginPath(); miniCtx.arc(w / 2, h / 2, 5, 0, Math.PI * 2); miniCtx.fill(); miniCtx.stroke();
   }
 
+  const stopCards=new Map();
   function renderBuggyPanel() {
-    const sched = getBuggySchedule(getServerTimeSec());
-    buggyBody.innerHTML = '';
-    const intro = document.createElement('p');
-    intro.textContent = 'Electric shuttles run continuously around Block 17, Block 16 / FC2, Student Plaza, and AB3 / Om Xerox. Hop on directly or jump to any stop.';
-    buggyBody.append(intro);
-    const grid = document.createElement('div');
-    grid.className = 'card-grid two';
-    grid.style.marginTop = '12px';
-    for (const st of sched) {
-      const card = document.createElement('div');
-      card.className = 'ui-card';
-      card.innerHTML = `<h3>${st.name}</h3><p>${st.sub}</p><p><strong>${st.etaSec === 0 ? 'Buggy boarding now!' : 'Next buggy in ' + st.etaSec + ' s'}</strong></p>`;
-      const row = document.createElement('div');
-      row.className = 'row-actions';
-      const goBtn = document.createElement('button');
-      goBtn.type = 'button'; goBtn.className = 'btn-primary';
-      goBtn.textContent = 'Go to Stop';
-      goBtn.onclick = () => { onGoStop(st.id); buggyDlg.close(); };
-      const rideBtn = document.createElement('button');
-      rideBtn.type = 'button'; rideBtn.className = 'btn-secondary';
-      rideBtn.textContent = `Ride Buggy #${st.buggyIndex + 1}`;
-      rideBtn.onclick = () => { onBoardBuggy(st.buggyIndex); buggyDlg.close(); };
-      row.append(goBtn, rideBtn);
-      card.append(row);
-      grid.append(card);
+    if(!stopCards.size){
+      const intro=document.createElement('p');
+      intro.textContent='Travel instantly to a stop. Board a parked buggy nearby to ride the circuit with friends.';
+      const grid=document.createElement('div');
+      grid.className='card-grid two';
+      for(const st of BUGGY_STOPS){
+        const card=document.createElement('div');
+        card.className='ui-card';
+        card.innerHTML=`<h3>${st.name}</h3><p>${st.sub}</p><strong></strong><div class="row-actions"><button type="button" class="btn-secondary">Go to stop</button><button type="button" class="btn-primary" hidden>Board</button></div>`;
+        const [go,board]=card.querySelectorAll('button');
+        go.onclick=()=>{onGoStop(st.id);buggyDlg.close();};
+        board.onclick=()=>{onBoardBuggy(Number(board.dataset.index));buggyDlg.close();};
+        stopCards.set(st.id,{eta:card.querySelector('strong'),board});
+        grid.append(card);
+      }
+      buggyBody.append(intro,grid);
     }
-    buggyBody.append(grid);
+    const me=getPlayer();
+    for(const st of getBuggySchedule(getServerTimeSec())){
+      const {eta,board}=stopCards.get(st.id);
+      eta.textContent=st.etaSec?`Next in ${st.etaSec} s`:`Buggy #${st.buggyIndex+1} at stop`;
+      board.dataset.index=st.buggyIndex;
+      board.hidden=!!st.etaSec||!me||Math.hypot(me.x-st.wx,me.z-st.wz)>7.75||!rideHud.hidden;
+    }
   }
 
   function openMap() {
@@ -472,7 +461,7 @@ export function createCampusUI({
     }
   });
 
-  let lastDraw = 0, lastBuggyDraw = 0;
+  let lastRideDraw=0, lastDraw = 0, lastBuggyDraw = 0;
   function tick(now, ridingBuggyState) {
     if (now - lastDraw > 120) {
       lastDraw = now;
@@ -483,14 +472,15 @@ export function createCampusUI({
       lastBuggyDraw = now;
       renderBuggyPanel();
     }
-    if (ridingBuggyState) {
+    if (ridingBuggyState && (rideHud.hidden || now-lastRideDraw>200)) {
       rideHud.hidden = false;
       const kmh = Math.round(ridingBuggyState.speedMps * 3.6);
       rideHud.querySelector('#ride-title').textContent = `MIT Buggy #${ridingBuggyState.index + 1}`;
       rideHud.querySelector('#ride-meta').textContent = ridingBuggyState.stopped
         ? `At ${ridingBuggyState.atStop?.name || 'Stop'} · Departing in ${Math.ceil(ridingBuggyState.dwellLeft)}s`
         : `${kmh} km/h · Next: ${ridingBuggyState.nextStop?.name || 'SP'}`;
-    } else {
+      lastRideDraw=now;
+    } else if(!ridingBuggyState) {
       rideHud.hidden = true;
     }
   }

@@ -127,78 +127,42 @@ export const CAMPUS_LANDMARKS = [
   { id: 'b22', name: 'Block 22', short: 'B22', cat: 'hostel', x: -5.3, y: -106.8, desc: 'Modern block just south of Student Plaza.' }
 ];
 
-// Buggy stops matching real-life MIT Manipal shuttle stands: Block 17 -> Block 16/FC2 -> SP -> AB3.
-export const BUGGY_STOPS = [
-  { id: 'block17', name: 'Block 17', sub: 'B17 & B20 terminal', x: 366, y: -242, wpIndex: 0 },
-  { id: 'block16', name: 'Block 16 / FC2', sub: 'B16, B19 & Food Court 2', x: 366, y: -176, wpIndex: 2 },
-  { id: 'sp', name: 'Student Plaza', sub: 'SP · Gate 2 · FC1', x: 2, y: 36, wpIndex: 23 },
-  { id: 'ab3', name: 'AB3 / Om Xerox', sub: 'AB3, AB4, NLH & Xerox', x: -64, y: 400, wpIndex: 30 }
+// Centreline in metres. Offset both lanes from the same path, then join
+// them around a short turning circle at each terminus.
+const road = [
+  [366,-176],[372,-202],[365,-242],[348,-289],[334,-296],[319,-296],
+  [308,-286],[298,-230],[278,-177],[254,-166],[222,-171],[181,-172],
+  [141,-157],[132,-136],[120,-138],[105,-133],[100,-90],[91,-40],[81,-13],
+  [56,-13],[36,-8],[35,8],[25,26],[2,36],[-18,106],[-30,160],
+  [-45,224],[-62,286],[-73,326],[-75,380],[-64,404]
 ];
-
-// Continuous closed polyline following actual 6m paved roads in campus/site.json.
+function lane(i, side) {
+  const [x,y]=road[i], a=road[Math.max(i-1,0)], b=road[Math.min(i+1,road.length-1)];
+  const dx=b[0]-a[0], dy=b[1]-a[1];
+  const d=side*(i===0||i===road.length-1?4.6:1.65)/Math.hypot(dx,dy);
+  return [x+dy*d,y-dx*d];
+}
+const outbound=road.map((_,i)=>lane(i,1));
+const inbound=road.map((_,i)=>lane(i,-1)).reverse();
 export const BUGGY_WAYPOINTS_CAMPUS = [
-  [366, -242], // 0  STOP: Block 17
-  [372, -202], // 1
-  [366, -176], // 2  STOP: Block 16 / FC2
-  [372, -202], // 3  east road between FC2 & B17
-  [366, -248], // 4
-  [348, -289], // 5
-  [334, -296], // 6
-  [319, -296], // 7
-  [308, -286], // 8
-  [298, -230], // 9
-  [278, -177], // 10
-  [254, -166], // 11
-  [222, -171], // 12
-  [181, -174], // 13
-  [144, -157], // 14
-  [130, -137], // 15 exact R6[25] corner clearing Annex
-  [105, -132], // 16
-  [100, -90],  // 17 past Block 6 / Adithya Mess
-  [90, -40],   // 18 past Block 5
-  [80, -10],   // 19 past FC1
-  [35, -8],    // 20 SP east ring road
-  [34, 8],     // 21 SP outer ring road NE
-  [24, 26],    // 22 SP outer ring road N
-  [2, 36],     // 23 STOP: Student Plaza (north Gate 2)
-  [-18, 106],  // 22 past Block 3
-  [-30, 160],  // 23 past Block 2 & Sports Park
-  [-45, 224],  // 24 past Block 1
-  [-62, 286],  // 25
-  [-70, 326],  // 26 past Chemical Block
-  [-71, 386],  // 27
-  [-64, 400],  // 28 STOP: AB3 & Om Xerox
-  [-102, 380], // 29 loop return via main avenue
-  [-70, 303],  // 30
-  [-56, 270],  // 31
-  [-42, 211],  // 32
-  [-27, 149],  // 33
-  [-18, 106],  // 34
-  [2, 36],     // 37 back past Student Plaza
-  [24, 26],    // 38 SP outer ring road N
-  [34, 8],     // 39 SP outer ring road NE
-  [35, -4],    // 40
-  [80, -10],   // 38
-  [90, -40],   // 39
-  [100, -90],  // 40
-  [105, -132], // 41
-  [130, -137], // 42
-  [144, -157], // 43
-  [181, -174], // 44
-  [222, -171], // 45
-  [254, -166], // 46
-  [278, -177], // 47
-  [298, -230], // 48
-  [308, -286], // 49
-  [319, -296], // 50
-  [334, -296], // 51
-  [348, -289], // 52
-  [364, -260]  // 53 back into Block 17
+  [366,-171], ...outbound, [-62,408.5], ...inbound
 ];
-
-export const BUGGY_COUNT = 3;
-export const BUGGY_SPEED_MPS = 22; // ~79 km/h feel across campus so rides are super smooth & fast
-export const BUGGY_DWELL_SEC = 3.5;
+function stop(id,name,sub,wpIndex){
+  const [x,y]=BUGGY_WAYPOINTS_CAMPUS[wpIndex];
+  return {id,name,sub,x,y,wpIndex};
+}
+export const BUGGY_STOPS = [
+  stop('block16','Block 16 / FC2','B16, B19 & Food Court 2',0),
+  stop('block17','Block 17','B17 & B20',3),
+  stop('adithya','Adithya Mess','Blocks 5, 6, 7 & Apoorva',17),
+  stop('sp','Student Plaza','Gate 2 & Food Court 1',24),
+  stop('sports','Sports Park','Courts & Blocks 1-3',26),
+  stop('ab3','AB3 / Om Xerox','AB3, AB4 & NLH',road.length+1),
+  stop('return','SP southbound','To Adithya & Block 16',2*road.length+1-23)
+];
+export const BUGGY_COUNT = 4;
+export const BUGGY_SPEED_MPS = 13;
+export const BUGGY_DWELL_SEC = 7;
 
 /** Check if campus point (cx, cy) collides with any custom building pad. */
 export function hitCustomBuilding(cx, cy, pad = 0.45) {

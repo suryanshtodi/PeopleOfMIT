@@ -2,7 +2,7 @@ import {loadCampus} from './campus-view.mjs';
 import {buildCampusLandmarks} from './campus-landmarks.mjs';
 import {createBuggyFleet} from './buggy-view.mjs';
 import {createCampusUI} from './campus-ui.mjs';
-import {sampleBuggy,BUGGY_STOP_WORLD} from './buggy.mjs';
+import {sampleBuggy,BUGGY_STOP_WORLD,passenger} from './buggy.mjs';
 import {nearestLandmark,BUGGY_COUNT} from './campus-data.mjs';
 import {height} from './movement.mjs';
 import * as T from 'three';
@@ -785,8 +785,8 @@ async function enter(){
     getPeers:()=>[...realtimePlayers.values()].filter(p=>p.id!==self),
     getServerTimeSec:()=>(Number.isFinite(clockOffset)?performance.now()-clockOffset:Date.now())/1000,
     onSetWaypoint:lm=>{landmarks.setWaypoint(lm);if(lm)showPlazaToast(`GPS Beacon set: ${lm.name}`,2200);},
-    onBoardBuggy:idx=>{queued=`board:${idx}`;sendInput(true);showPlazaToast(`Boarding MIT Buggy #${idx+1}!`,2000);},
-    onAlightBuggy:()=>{queued='alight';sendInput(true);showPlazaToast('Stepped off the buggy',1600);},
+    onBoardBuggy:idx=>{queued=`board:${idx}`;sendInput(true);},
+    onAlightBuggy:()=>{queued='alight';sendInput(true);},
     onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);if(st)showPlazaToast(`Arrived at ${st.name}`,2000);},
     onPause:open=>{menuOpen=open;if(open)reset();}
   });
@@ -796,7 +796,12 @@ async function enter(){
 
 function applyState(state,received=performance.now(),sent=received){
   if(state.positionProof)positionProof=state.positionProof;
-  if(pendingAction&&state.actionAck>=pendingAction.id)pendingAction=null;
+  if(pendingAction&&state.actionAck>=pendingAction.id){
+    const cmd=pendingAction.command,me=state.players.find(p=>p.id===self);
+    if(cmd.startsWith('board:')&&me?.buggyId!==Number(cmd.slice(6)))showPlazaToast('Board at the stop while the buggy is parked.',2300);
+    if(cmd==='alight'&&me?.buggyId>=0)showPlazaToast('No room here. Try the next stop.',2000);
+    pendingAction=null;
+  }
   if(state.time<lastSnapshot)return;
   if(roomEpoch&&roomEpoch!==state.epoch){
     for(const a of avatars.values())disposeAvatar(a);
@@ -816,9 +821,16 @@ function applyState(state,received=performance.now(),sent=received){
       let a=avatars.get(p.id);
       if(a&&a.shirt!==p.shirt){disposeAvatar(a);avatars.delete(p.id);a=null;}
       if(!a){a=avatar(p.shirt);a.shirt=p.shirt;avatars.set(p.id,a);a.root.position.set(p.x,p.y,p.z);}
+      // Do not blend through walls on station transfers or on exit.
+      if((a.buggyId>=0&&!(p.buggyId>=0))||(!(p.buggyId>=0)&&a.root.position.distanceToSquared(p)>100)){
+        a.samples=[];a.jumpArc=null;a.predicted=null;a.integratedAt=null;
+        a.root.position.set(p.x,p.y,p.z);a.errorX=a.errorZ=a.pendingX=a.pendingZ=0;
+        if(p.id===self)sentInputs.clear();
+      }
+      a.buggyId=p.buggyId??-1;a.buggySeat=p.buggySeat??-1;
       a.effect=p.effect;
       a.equipped=p.equipped||'none';
-      a.umbrella.visible=p.umbrella;
+      a.umbrella.visible=p.umbrella&&a.buggyId<0;
       a.samples??=[];
       if(a.jumpArc&&(p.seat>=0||(state.actionAck>=a.jumpArc.id&&!p.airborne)))a.jumpArc=null;
       const prev=a.samples.at(-1);
@@ -868,20 +880,8 @@ function applyState(state,received=performance.now(),sent=received){
     const lm=nearestLandmark(me.x,me.z,75);
     const label=ridingBuggyId>=0?`MIT Buggy #${ridingBuggyId+1}`:outside?(lm?.name||'MIT Manipal'):'Student Plaza';
     if(place&&place.textContent!==label)place.textContent=label;
-    let bestBuggyDist=13;
-    const nowSec=(Number.isFinite(clockOffset)?performance.now()-clockOffset:Date.now())/1000;
-    for(let i=0;i<BUGGY_COUNT;i++){
-      const b=sampleBuggy(i,nowSec);
-      const d=Math.hypot(b.x-me.x,b.z-me.z);
-      if(d<bestBuggyDist){bestBuggyDist=d;nearbyBuggy=i;}
-    }
-    if(nearbyBuggy===null&&BUGGY_STOP_WORLD.some(s=>Math.hypot(s.wx-me.x,s.wz-me.z)<11)){
-      let bestEta=Infinity;
-      for(let i=0;i<BUGGY_COUNT;i++){
-        const b=sampleBuggy(i,nowSec);
-        const d=Math.hypot(b.x-me.x,b.z-me.z);
-        if(d<bestEta){bestEta=d;nearbyBuggy=i;}
-      }
+    for(const {state:b} of buggies.fleet){
+      if(b.stopped&&Math.hypot(b.x-me.x,b.z-me.z)<7.75){nearbyBuggy=b.index;break;}
     }
     let bestDist=3.6;
     for(const other of realtimePlayers.values()){
@@ -936,7 +936,7 @@ function sendInput(force=false){
   }
   const frame={...inputFrame(),stamp:now,emote:pendingEmote},a=avatars.get(self);
   // Start on the input edge, never on a retransmission of the same action.
-  if(a&&frame.action==='jump'&&frame.actionId!==a.lastJumpId){
+  if(a&&ridingBuggyId<0&&frame.action==='jump'&&frame.actionId!==a.lastJumpId){
     a.lastJumpId=frame.actionId;
     if(!seated&&!a.airborne&&!a.jumpArc){
       const pos=a.predicted??a.root.position;
@@ -1087,11 +1087,12 @@ renderer.setAnimationLoop(time=>{
       }
     }
 
-    if(local&&ridingBuggyId>=0&&activeRide){
+    if(a.buggyId>=0){
+      const ride=passenger(buggies.fleet[a.buggyId].state,a.buggySeat);
       a.sitting=true;
       a.predicted=null;a.pendingX=a.pendingZ=0;a.errorX=a.errorZ=0;
-      pos.set(activeRide.x,activeRide.y+0.68,activeRide.z);
-      a.root.rotation.y=activeRide.yaw;
+      pos.set(ride.x,ride.y,ride.z);a.airborne=false;a.jumpArc=null;
+      a.root.rotation.y=ride.yaw;
       distance=0;
     }else if(local&&!a.sitting&&!isAnyDialogOpen()){
       // Simulate independently from the displayed body and camera.

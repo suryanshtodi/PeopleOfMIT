@@ -1,6 +1,5 @@
 import {height,inputTime} from '../movement.mjs';
-import {sampleBuggy,BUGGY_STOP_WORLD} from '../buggy.mjs';
-import {BUGGY_COUNT} from '../campus-data.mjs';
+import {transit,updateRider} from '../buggy.mjs';
 import http from 'node:http';
 import { randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -77,10 +76,8 @@ setInterval(()=>{
     if(settle(account).napEnd>Date.now()){p.dx=p.dz=0;continue;}
     if(now-p.seen>180000){removePlayer(key);continue;}
     if(p.buggyId>=0){
-      const b=sampleBuggy(p.buggyId,now/1000);
-      Object.assign(p,{x:b.x,y:b.y+.62,z:b.z,yaw:b.yaw,dx:0,dz:0,vy:0,seat:-1,seen:now});
+      updateRider(p,now);
       p.simTime=now;
-      if(now-(p.buggyBroadcast||0)>120){p.buggyBroadcast=now;broadcastMotion(p);}
       continue;
     }
     if(p.seat>=0)continue;
@@ -89,11 +86,12 @@ setInterval(()=>{
     advance(p,account,p.inputOrigin==null?now:now-110);
   }
 },25).unref();
+function roomPeers(p){return [...players.values()].filter(q=>q.room===p.room);}
 function advance(p,account,now){
   if(now<=p.simTime)return;
   const elapsed=Math.min(650,now-(p.simTime??now))/1000;
   p.simTime=now;
-  if(p.seat>=0||account.napEnd>now)return;
+  if(p.buggyId>=0||p.seat>=0||account.napEnd>now)return;
   const ticks=Math.ceil(elapsed/.025);
   for(let tick=0;tick<ticks;tick++){
     const dt=elapsed/ticks;
@@ -222,35 +220,11 @@ const server=http.createServer(async(req,res)=>{
     if(act==='jump'&&p.seat<0&&!(p.buggyId>=0)&&!p.vy&&Math.abs(p.y-(height(p.x,p.z,p.y)??.6))<.03)p.vy=5.4;
     if(act==='stand')p.seat=-1;
     if(act==='sit'&&p.seat<0&&!(p.buggyId>=0)&&!p.vy){const i=nearest(p);if(i>=0){const s=seats[i];Object.assign(p,{seat:i,x:s.x,z:s.z,y:height(s.x,s.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-s.x,-s.z)});}}
-    if(act&&act.startsWith('board:')){
-      const idx=Number(act.slice(6));
-      if(Number.isInteger(idx)&&idx>=0&&idx<BUGGY_COUNT){
-        const b=sampleBuggy(idx,Date.now()/1000);
-        if(Math.hypot(p.x-b.x,p.z-b.z)<14||BUGGY_STOP_WORLD.some(s=>Math.hypot(p.x-s.wx,p.z-s.wz)<12)){
-          Object.assign(p,{buggyId:idx,seat:-1,x:b.x,y:b.y+.62,z:b.z,yaw:b.yaw,dx:0,dz:0,vy:0});
-        }
-      }
-    }
-    if(act==='alight'&&p.buggyId>=0){
-      const b=sampleBuggy(p.buggyId,Date.now()/1000);
-      const sx=b.x+Math.cos(b.yaw)*2.4,sz=b.z-Math.sin(b.yaw)*2.4;
-      const gx=height(sx,sz,b.y)!==null?sx:b.x,gz=height(sx,sz,b.y)!==null?sz:b.z;
-      Object.assign(p,{buggyId:-1,x:gx,z:gz,y:height(gx,gz,b.y)??b.y,dx:0,dz:0,vy:0});
-    }
-    if(act&&act.startsWith('stop:')){
-      const stopId=act.slice(5);
-      const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);
-      if(st){
-        const tx=st.wx+Math.sin(Date.now()*0.001)*0.4,tz=st.wz;
-        const gy=height(st.wx,st.wz,st.wy)??st.wy;
-        Object.assign(p,{buggyId:-1,seat:-1,x:st.wx,z:st.wz,y:gy,dx:0,dz:0,vy:0,seen:Date.now()});
-        void tx;void tz;
-      }
-    }
+    if(act)transit(p,act,Date.now(),roomPeers(p));
     }
     const viewer=getAccount(p.id),visible=[...players.values()].filter(q=>q.room===p.room&&!blocked(viewer,getAccount(q.id)));
     const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
-    reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
+    reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,buggySeat:q.buggySeat??-1,vy:q.vy||0,airborne:!!q.vy||!(q.buggyId>=0)&&q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
 });
 // Tiny local WebSocket endpoint for the offline pilot. The production realtime
@@ -306,7 +280,7 @@ function snapshotFor(p,changed=null,account=getAccount){
   const viewer=account(p.id),visible=(changed?[changed]:[...players.values()]).filter(q=>q.room===p.room&&!blocked(viewer,account(q.id)));
   const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];
   if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
-  const profile=q=>{const a=settle(account(q.id));return {id:q.id,emote:q.emote,emoteEnd:q.emoteEnd,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};};
+  const profile=q=>{const a=settle(account(q.id));return {id:q.id,emote:q.emote,emoteEnd:q.emoteEnd,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,buggySeat:q.buggySeat??-1,vy:q.vy||0,airborne:!!q.vy||!(q.buggyId>=0)&&q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};};
   return {type:'state',time:nextStateTime(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),partial:!!changed,players:changed?(visible.some(q=>q===changed)?[profile(changed)]:[]):visible.map(profile)};
 }
 const sockets=new Map();
@@ -349,24 +323,7 @@ server.on('upgrade',(req,socket)=>{
     if(msg.actionId>(player.actionAck||0)&&msg.action==='stand')player.seat=-1;
     if(msg.actionId>(player.actionAck||0)&&msg.action==='sit'&&player.seat<0&&!(player.buggyId>=0)&&!player.vy){const i=nearest(player);if(i>=0){const seat=seats[i];Object.assign(player,{seat:i,x:seat.x,z:seat.z,y:height(seat.x,seat.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-seat.x,-seat.z)});}}
     if(msg.actionId>(player.actionAck||0)&&typeof msg.action==='string'){
-      if(msg.action.startsWith('board:')){
-        const idx=Number(msg.action.slice(6));
-        if(Number.isInteger(idx)&&idx>=0&&idx<BUGGY_COUNT){
-          const b=sampleBuggy(idx,Date.now()/1000);
-          Object.assign(player,{buggyId:idx,seat:-1,x:b.x,y:b.y+.62,z:b.z,yaw:b.yaw,dx:0,dz:0,vy:0});
-        }
-      }else if(msg.action==='alight'&&player.buggyId>=0){
-        const b=sampleBuggy(player.buggyId,Date.now()/1000);
-        const sx=b.x+Math.cos(b.yaw)*2.4,sz=b.z-Math.sin(b.yaw)*2.4;
-        const gx=height(sx,sz,b.y)!==null?sx:b.x,gz=height(sx,sz,b.y)!==null?sz:b.z;
-        Object.assign(player,{buggyId:-1,x:gx,z:gz,y:height(gx,gz,b.y)??b.y,dx:0,dz:0,vy:0});
-      }else if(msg.action.startsWith('stop:')){
-        const st=BUGGY_STOP_WORLD.find(s=>s.id===msg.action.slice(5));
-        if(st){
-          const gy=height(st.wx,st.wz,st.wy)??st.wy;
-          Object.assign(player,{buggyId:-1,seat:-1,x:st.wx,z:st.wz,y:gy,dx:0,dz:0,vy:0,seen:Date.now()});
-        }
-      }
+      if(msg.action)transit(player,msg.action,received,roomPeers(player));
     }
     if(Number.isSafeInteger(msg.actionId))player.actionAck=Math.max(player.actionAck||0,msg.actionId);
     broadcastMotion(player);

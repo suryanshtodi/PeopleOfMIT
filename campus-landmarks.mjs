@@ -380,7 +380,9 @@ export function buildCampusLandmarks(scene) {
     const g = new T.Group();
     g.position.set(st.wx, st.wy, st.wz);
     // Offset shelter slightly off road center so buggy glides cleanly past
-    g.position.x += 4.2;
+    g.rotation.y=st.yaw;
+    g.position.x += Math.cos(st.yaw)*5.5;
+    g.position.z -= Math.sin(st.yaw)*5.5;
     const baseY = campusHeight(g.position.x, g.position.z);
     if (baseY !== null) g.position.y = baseY;
     root.add(g);
@@ -406,9 +408,10 @@ export function buildCampusLandmarks(scene) {
   const dotGeo = new T.CircleGeometry(0.42, 8);
   dotGeo.rotateX(-Math.PI / 2);
   const dotMat = new T.MeshBasicMaterial({ color: 0x38d1c2, transparent: true, opacity: 0.48, depthWrite: false });
-  const dots = new T.InstancedMesh(dotGeo, dotMat, BUGGY_WORLD_POINTS.length);
+  const markers=BUGGY_WORLD_POINTS.filter((_,i)=>i%13===6);
+  const dots = new T.InstancedMesh(dotGeo, dotMat, markers.length);
   const dm = new T.Matrix4();
-  BUGGY_WORLD_POINTS.forEach((p, i) => {
+  markers.forEach((p, i) => {
     dm.makeTranslation(p.x, p.y + 0.14, p.z);
     dots.setMatrixAt(i, dm);
   });
