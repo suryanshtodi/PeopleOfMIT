@@ -131,6 +131,7 @@ export async function chooseAccount(tryJoin){
   dialog.addEventListener('cancel',e=>e.preventDefault());
   dialog.showModal();
 
+  if(document.body.hasAttribute('data-hosted'))quickTestBtn.hidden=true;
   quickTestBtn.onclick=async()=>{
     if(!tryJoin){msg.textContent='Quick test is available from the local game server.';return;}
     quickTestBtn.disabled=true;quickTestBtn.textContent='Joining demo…';

@@ -18,3 +18,6 @@ scripts/test-*.mjs
 !scripts/test-stalls.mjs
 !scripts/test-playability.mjs
 .wrangler/
+.web-assets/
+!scripts/test-pilot.mjs
+!scripts/test-canteen.mjs

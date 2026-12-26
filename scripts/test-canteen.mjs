@@ -1,0 +1,13 @@
+import {spawn} from 'node:child_process';import {once} from 'node:events';import assert from 'node:assert/strict';
+const server=spawn(process.execPath,['scripts/play.mjs'],{env:{...process.env,PEOPLEOFMIT_PLAY_PORT:'4198',PLAZA_DB:':memory:'},stdio:['ignore','pipe','pipe']});
+try{await once(server.stdout,'data');let token='',seq=0;const api=async(path,body)=>{const r=await fetch('http://127.0.0.1:4198'+path,{method:'POST',headers:{'x-plaza':'1',authorization:token},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};token=(await api('/join?account=1')).data.token;
+ const tick=async(x=0,z=0,extra={})=>(await api('/tick?'+new URLSearchParams({seq:++seq,x,z,sprint:1,...extra}))).data;
+ assert.equal((await api('/intent',{type:'purchase',item:'chai'})).status,400);
+ let state=await tick();const initial=state.players[0].y;await tick(0,0,{action:'jump',actionId:1});let high=initial,air=false;for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,50));state=await tick();high=Math.max(high,state.players[0].y);air ||= state.players[0].airborne;}assert.ok(air&&high>initial+.3);assert.ok(Math.abs(state.players[0].y-initial)<.05);
+ for(const target of [[0,0],[-17.589,-16.402]]){let reached=false;for(let i=0;i<180;i++){const p=state.players[0],dx=target[0]-p.x,dz=target[1]-p.z;if(Math.hypot(dx,dz)<.3){reached=true;break;}state=await tick(dx,dz);await new Promise(r=>setTimeout(r,50));}assert.ok(reached,'Canteen walking route must be reachable');}state=await tick();assert.ok(state.nearShop);
+ const intent=(await api('/intent',{type:'purchase',item:'chai'})).data;assert.equal(intent.price,10);const purchase=await api('/confirm',{intent:intent.id});assert.equal(purchase.data.balance,110);assert.equal((await api('/confirm',{intent:intent.id})).data.balance,110);
+ const use=(await api('/intent',{type:'use',item:'chai'})).data;await api('/confirm',{intent:use.id});state=await tick();assert.equal(state.players[0].effect.lastUsed,'chai');assert.ok(state.players[0].effect.useEnd>state.time);
+ const umbrellaIntent=(await api('/intent',{type:'purchase',item:'umbrella'})).data;const umbrellaPurchase=await api('/confirm',{intent:umbrellaIntent.id});assert.equal(umbrellaPurchase.data.equipped,'umbrella');state=await tick();assert.equal(state.players[0].umbrella,true);
+ await api('/account',{type:'equip',item:'none'});state=await tick();assert.equal(state.players[0].umbrella,false);
+ console.log(JSON.stringify({passed:true,jumpHeight:high-initial,canteenReachable:true,balance:purchase.data.balance,duplicateDebit:false,useAnimationPublished:true,umbrellaEquipped:true,umbrellaUnequipped:true}));
+}finally{server.kill();}

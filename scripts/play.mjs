@@ -1,3 +1,4 @@
+import {assets} from './web-assets.mjs';
 import {height,inputTime} from '../movement.mjs';
 import {transit,updateRider} from '../buggy.mjs';
 import http from 'node:http';
@@ -118,16 +119,13 @@ function advance(p,account,now){
     if(p.dx||p.dz)p.yaw=Math.atan2(p.dx,p.dz);
   }
 }
-const assets=new Map([['/movement.mjs',['movement.mjs','text/javascript']],['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/weather.js',['weather.js','text/javascript']],['/profanity-filter.js',['scripts/profanity-filter.mjs','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
-for(const file of ['campus-view.mjs','campus-surface.mjs','campus-data.mjs','campus-landmarks.mjs','campus-ui.mjs','buggy.mjs','buggy-view.mjs','public/models/campus/ground.mjs','public/models/campus/streets.mjs'])
-  assets.set('/'+file,[file,'text/javascript']);
-for(const font of ['bricolage-grotesque','plus-jakarta-sans'])
-  assets.set('/fonts/'+font+'.woff2',[`node_modules/@fontsource-variable/${font}/files/${font}-latin-wght-normal.woff2`,'font/woff2']);
 const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
     const url=new URL(req.url,'http://localhost');
+    if(process.env.PLAZA_ORIGIN_KEY&&req.headers['x-plaza-origin-key']!==process.env.PLAZA_ORIGIN_KEY)return reply(403,{});
     if(req.method==='GET'){
+      if(url.pathname==='/status')return reply(200,{open:pilotOpen,online:players.size});
       if(url.pathname==='/accounts')return reply(200,{accounts:roster(),open:pilotOpen,online:players.size});
       let asset=assets.get(url.pathname);
       if(/^\/public\/models\/campus\/(?:zone-\d+-\d+(?:-far)?\.glb|facades\.png|manifest\.json)$/.test(url.pathname)){
@@ -154,6 +152,7 @@ const server=http.createServer(async(req,res)=>{
       if(!pilotOpen)return reply(403,{error:'Pilot paused by moderator'});
       let account=null;
       if(url.searchParams.has('account')){
+        if(process.env.PLAZA_ORIGIN_KEY)return reply(403,{error:'Demo accounts are local only'});
         const requested=url.searchParams.get('account');
         const id=requested==='demo'?[...Array(16)].map((_,i)=>i+1).find(candidate=>getAccount(candidate)?.status==='active'&&![...players.values()].some(q=>q.id===candidate)):Number(requested);
         account=getAccount(id);
@@ -302,7 +301,7 @@ function moveSockets(player,oldRoom){
 }
 server.on('upgrade',(req,socket)=>{
   const url=new URL(req.url,'http://localhost');
-  if(url.pathname!=='/realtime'||req.headers.upgrade?.toLowerCase()!=='websocket'||!req.headers['sec-websocket-key']){socket.destroy();return;}
+  if(process.env.PLAZA_ORIGIN_KEY||url.pathname!=='/realtime'||req.headers.upgrade?.toLowerCase()!=='websocket'||!req.headers['sec-websocket-key']){socket.destroy();return;}
   if(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host){socket.destroy();return;}
   const accept=createHash('sha1').update(req.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');

@@ -1,3 +1,4 @@
+import {forward} from './gateway.mjs';
 import {transit,updateRider} from '../buggy.mjs';
 import {height,inputTime} from '../movement.mjs';
 import { DurableObject } from 'cloudflare:workers';
@@ -41,6 +42,7 @@ export default {
       return Response.json({
         ok:true,
         service:'peopleofmit-realtime',
+        originConfigured:Boolean(env.API_ORIGIN&&env.PLAZA_ORIGIN_KEY?.length>=32),
         configured:Boolean(env.PLAZA_REALTIME_SECRET&&env.PLAZA_REALTIME_SECRET.length>=32),
         origins:Boolean(env.ALLOWED_ORIGIN&&env.ALLOWED_ORIGIN.trim())
       });
@@ -68,7 +70,7 @@ export default {
       }
       return Response.json({ok:true});
     }
-    if(url.pathname!=='/realtime')return new Response('Realtime endpoint',{status:404});
+    if(url.pathname!=='/realtime')return forward(request,env,url,isAllowedOrigin(request.headers.get('Origin'),env.ALLOWED_ORIGIN));
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket upgrade required',{status:426});
     const origin=request.headers.get('Origin');
     if(!isAllowedOrigin(origin,env.ALLOWED_ORIGIN))return new Response('Origin not allowed',{status:403});

@@ -5,11 +5,14 @@
     "build": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check campus-data.mjs && node --check campus-landmarks.mjs && node --check campus-ui.mjs && node --check buggy.mjs && node --check buggy-view.mjs && node --check movement.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js && node --check cloudflare/worker.mjs",
     "lint": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check campus-data.mjs && node --check campus-landmarks.mjs && node --check campus-ui.mjs && node --check buggy.mjs && node --check buggy-view.mjs && node --check movement.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js && node --check cloudflare/worker.mjs",
     "test": "node scripts/test-playability.mjs",
-    "cf:dev": "wrangler dev",
-    "cf:check": "wrangler deploy --dry-run",
-    "cf:deploy": "wrangler deploy",
-    "cf:deploy:prod": "wrangler deploy --env production",
-    "test:campus": "node campus/transit.test.mjs && node campus/check.mjs && node campus/explore.mjs && node campus/ride.mjs"
+    "test:pilot": "node scripts/test-pilot.mjs && node scripts/test-canteen.mjs && node scripts/test-stalls.mjs && node scripts/test-realtime.mjs",
+    "cf:dev": "npm run cf:assets && wrangler dev --local",
+    "cf:check": "npm run cf:assets && wrangler deploy --env production --dry-run",
+    "cf:deploy": "npm run cf:assets && wrangler deploy --env staging",
+    "cf:deploy:prod": "npm run cf:assets && wrangler deploy --env production",
+    "test:campus": "node campus/transit.test.mjs && node campus/check.mjs && node campus/explore.mjs && node campus/ride.mjs",
+    "cf:assets": "node scripts/prepare-web.mjs",
+    "test:edge": "npm run cf:assets && node cloudflare/check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "6.0.0",

@@ -657,9 +657,14 @@
     if(nextLineBtn)nextLineBtn.addEventListener('click',showNextLine);
     setInterval(()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)showNextLine();},9000);
 
-    fetch('/accounts').then(r=>r.json()).then(d=>{
+    fetch('/status').then(r=>r.json()).then(d=>{
       const el=document.querySelector('#live-status');
-      if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;
+      if(d.open===false){
+        el.textContent='Student Plaza · Preview';
+        for(const btn of document.querySelectorAll('.nav-cta,.play-btn')){
+          btn.href='#play-guide';btn.textContent='Explore the guide';
+        }
+      }else if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;
     }).catch(()=>{document.querySelector('#live-status').textContent='Student Plaza, Manipal';});
 
     // Mood & Viewpoint controls wired to the 3D scene.

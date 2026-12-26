@@ -5,12 +5,14 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {getBuggySchedule} from '../buggy.mjs';
 import {mkdir} from 'node:fs/promises';
+const edge=process.env.TEST_LOCAL_EDGE==='1';
+const base=edge?'http://127.0.0.1:8787':'http://127.0.0.1:4196';
 const out='test-results/campus';
 await mkdir(out,{recursive:true});
-const server=spawn(process.execPath,['scripts/play.mjs','--local'],{env:{...process.env,PEOPLEOFMIT_PLAY_PORT:'4196',PLAZA_DB:':memory:'},stdio:['ignore','pipe','inherit']});
+const server=edge?null:spawn(process.execPath,['scripts/play.mjs','--local'],{env:{...process.env,PEOPLEOFMIT_PLAY_PORT:'4196',PLAZA_DB:':memory:'},stdio:['ignore','pipe','inherit']});
 let browser;
 try{
-  await once(server.stdout,'data');
+  if(server)await once(server.stdout,'data');
   browser=await chromium.launch({channel:'msedge'});
   const pages=[],issues=[];
   for(let i=0;i<2;i++){
@@ -18,7 +20,12 @@ try{
     pages.push(page);
     page.on('pageerror',e=>issues.push(e.message));
     page.on('console',m=>{if(m.type()==='error')issues.push(m.text()+" "+m.location().url)});
-    page.setDefaultTimeout(12000);
+    if(edge){
+      page.on('pageerror',e=>console.error(e.message));
+      page.on('console',m=>{if(m.type()==='error')console.error(m.text(),m.location().url)});
+      page.on('response',res=>{if(res.status()>=400)console.error(res.url(),res.status())});
+    }
+    page.setDefaultTimeout(14000);
     await page.route('**/play.js',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text())+`
@@ -28,11 +35,11 @@ try{
          tiles:scene.children.filter(o=>o.name?.endsWith('.glb')&&o.visible).map(o=>o.name),calls:renderer.info.render.calls});
       `});
     });
-    await page.goto('http://127.0.0.1:4196/home');
+    await page.goto(base+(edge?'/':'/home'));
     await page.waitForTimeout(1250);
     await page.screenshot({path:out+'/landing-'+i+'.png',scale:'css'});
     await page.locator('a.play-btn').first().click();
-    await page.waitForURL('http://127.0.0.1:4196/');
+    await page.waitForURL(base+(edge?'/play':'/'));
     await page.locator('input[name=collegeId]').fill('23090510'+(1+i));
     await page.locator('input[name=fullName]').fill(i?'Diya Patel':'Aarav Sharma');
     await page.locator('dialog input[type=checkbox]').check();
@@ -84,4 +91,4 @@ try{
   await mobile.waitForTimeout(400);
   await mobile.screenshot({path:out+'/landscape.png',scale:'css'});
   assert.deepEqual(issues,[]);
-}finally{await browser?.close();server.kill()}
+}finally{await browser?.close();server?.kill()}
