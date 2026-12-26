@@ -22,6 +22,13 @@ function isAllowedOrigin(origin, allowed) {
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+    if(['/play','/play/','/play.html'].includes(url.pathname)){
+      if(!env.PLAYTEST_ORIGIN)return env.ASSETS.fetch(request);
+      return new Response(null,{status:302,headers:{location:env.PLAYTEST_ORIGIN+'/play','cache-control':'no-store'}});
+    }
+    if(url.pathname==='/status'&&env.PLAYTEST_ORIGIN&&request.method==='GET'){
+      return fetch(env.PLAYTEST_ORIGIN+'/status');
+    }
     if(url.pathname==='/health'){
       return Response.json({
         ok:true,

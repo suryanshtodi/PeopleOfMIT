@@ -15,7 +15,7 @@ let worker;
 try{
   await once(server.stdout,'data');
   worker=await unstable_dev('cloudflare/worker.mjs',{
-    config:'wrangler.jsonc',ip:'127.0.0.1',port:8787,persist:false,local:true,logLevel:'error',
+    config:'wrangler.jsonc',env:'local',ip:'127.0.0.1',port:8787,persist:false,local:true,logLevel:'error',
     vars:{...secrets,ALLOWED_ORIGIN:origin,API_ORIGIN:'http://127.0.0.1:4198'}
   });
   assert.equal((await fetch('http://127.0.0.1:4198/accounts')).status,403);

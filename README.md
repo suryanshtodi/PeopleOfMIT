@@ -35,7 +35,7 @@ Capacity depends on combined traffic across rooms, control messages, active dura
 
 ## Private friends build
 
-Staging uses Worker assets, one SQLite-backed account object and the existing room objects. The game runs without a home server. Keep the Workers Free plan and expect daily limits. Production is a separate environment. Never put the local demo login or unverified college-ID flow online.
+Staging uses Worker assets, one SQLite-backed account object and the existing room objects. The game runs without a home server. Keep the Workers Free plan and expect daily limits. The main site displays the landing page and sends /play to the private staging rooms. Cloudflare Builds can run npm run build and npx wrangler deploy --env production. A bare wrangler deploy uses the same main Worker. Never put the local demo login or unverified college-ID flow online.
 
 Use Node 24 and npm ci. Run npm run test:friends for the local invite, account and two-browser ride checks. On a **new installation only**, run node cloudflare/passes.mjs init once. Back up data/staging privately. The roster contains account credentials and a signing key. Never publish this directory or send the entire invite list.
 
