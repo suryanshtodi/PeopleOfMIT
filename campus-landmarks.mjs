@@ -188,26 +188,33 @@ export function buildCampusLandmarks(scene) {
 
   // Boards sit on the real fascia line of each streamed shell. Positions are
   // east/north, absolute height relative to SP, and angle of the outward normal.
-  for(const [title,x,y,z,width,deg,col] of [
-    ['OM XEROX',-44.45,485.96,10.46,6,18.8,'#235779'],
-    ['MAGGI STALL',-50.18,482.25,10.46,5.9,18.8,'#a75034'],
-    ['CLASSIC XEROX',-56.5,480.1,10.46,6,18.8,'#25675c'],
-    ['CAMPUS CAFE',-10.1,488.3,9.75,6.5,18,'#6c3024'],
-    ['APOORVA MESS',130,-131.88,-2.35,6,12.1,'#7a3327'],
-    ['ADITHYA MESS',69.35,-78.65,2.55,6,101.8,'#224f43'],
-    ['ANANYA MESS',14.5,215.7,9.47,5.4,13,'#8f4435'],
-    ['ASHRAYA MESS',48.36,97.62,3.3,5.4,12,'#8f4435'],
-    ['SINDHI MESS',141.3,-26.74,-5.68,5.1,9.4,'#7a3327'],
-    ['ANNAPOORNA',202.3,-427,-.6,6,-77.9,'#6c3024'],
-    ['FOOD COURT 1',50.9,18.95,5.8,8,-77.3,'#20394a'],
-    ['FOOD COURT 2',361.7,-188.3,-15.65,10,101,'#1c3f56']
-  ]){
-    const group=placeGroup(x,y,z);
-    const board=new T.Mesh(new T.PlaneGeometry(width,Math.min(width*.16,1.6)),
+  function frontage(title,x,y,z,width,deg,col,projection=.8){
+    const r=deg*Math.PI/180;
+    const g=placeGroup(x,y,z);
+    g.rotation.y+=r;
+    const board=new T.Mesh(new T.PlaneGeometry(width,Math.min(width*.132,1.42)),
       new T.MeshBasicMaterial({map:makeBoardTex(title,'',col)}));
-    board.rotation.y=deg*Math.PI/180;
-    group.add(board);
+    board.position.z=projection;
+    g.add(board);
+    return g;
   }
+  // Use the same local axes as the modelled shop row. This keeps all
+  // three boards clear of their individual angled fascia panels.
+  const kioskAngle=18.8*Math.PI/180;
+  for(const [i,title] of ['CLASSIC XEROX','MAGGI STALL','OM XEROX'].entries()){
+    const u=(i-1)*20/3;
+    frontage(title,-51+u*Math.cos(kioskAngle),484.6+u*Math.sin(kioskAngle),
+      10.46,5.94,18.8,['#235779','#a75034','#25675c'][i],2.47);
+  }
+  frontage('CAMPUS CAFE',-11,491,9.75,6.5,18,'#6c3024',2.77);
+  frontage('APOORVA MESS',129.805,-131.07,-2.35,6,12.1,'#7a3327');
+  frontage('ADITHYA MESS',68.59,-78.815,2.55,6,101.8,'#224f43');
+  frontage('ANANYA MESS',13,222,9.47,5.4,13,'#8f4435',6.3);
+  frontage('ASHRAYA MESS',47,104,3.3,5.4,12,'#8f4435',6.3);
+  frontage('SINDHI MESS',141.17,-25.97,-5.68,5.1,9.4,'#7a3327');
+  frontage('ANNAPOORNA',203.15,-426.85,-.6,6,-77.9,'#6c3024');
+  frontage('FOOD COURT 1',50.9,18.95,5.8,8,-77.3,'#20394a',0);
+  frontage('FOOD COURT 2',361.7,-188.3,-15.65,10,101,'#1c3f56',0);
 
   // === 3. STUDENT'S SPORTS PARK (West of Block 2 & 3: x=-103, y=165) ===
   {

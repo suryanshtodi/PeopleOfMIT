@@ -73,12 +73,36 @@ def exterior(m,b,p,near):
         n=3 if name=='Om Xerox row' else max(1,round(L/5))
         for i in range(n):
             left,right=(i+.04)/n,(i+.96)/n
+            # Reflected sky, transom, and sliding windows. The serving bays
+            # stay closed shells, with a tiled apron below the counter.
             m.wall(at(left,.06),at(right,.06),z+.25,z+2.9,'233843')
+            mid=(left+right)/2
+            for lo,hi in [(left,mid),(mid,right)]:
+                m.wall(at(lo,.071),at(hi,.071),z+1.17,z+2.15,'456673' if lo==left else '3a5662')
+                m.face([(*at(lo,.074),z+1.55),(*at(hi,.074),z+1.93),
+                        (*at(hi,.074),z+2.14),(*at(lo,.074),z+2.14)],'61808b')
+            for level in (1.1,2.14,2.48):
+                m.wall(at(left,.09),at(right,.09),z+level,z+level+.055,'acb9b4')
+            for k in (1,2,3):
+                t=left+(right-left)*k/4
+                m.wall(at(t-.03/L,.1),at(t+.03/L,.1),z+1.05,z+2.5,'c4c5ba')
+            # Roll-up shutter, serving ledge and a small posted notice.
+            if i==0 or name=='Om Xerox row':
+                for j in range(5):
+                    m.wall(at(left,.135),at(mid,.135),z+2.15-j*.09,z+2.23-j*.09,'968675')
+            if name=='Om Xerox row' or i==1:
+                for k,color in enumerate(['e3ddd2','ddae60','edd9ba']):
+                    u=mid+.18/L+k*.39/L
+                    m.wall(at(u,.155),at(u+.31/L,.155),z+1.43,z+1.88,color)
+            m.wall(at(left,.61),at(right,.61),z+.12,z+.25,'a26953')
+            m.wall(at(left,.61),at(right,.61),z+.85,z+.99,'89513b')
+
             m.bar(at(left,.28),at(right,.28),z+.05,z+1,.62,'d1ae86')
             m.bar(at(left,.31),at(right,.31),z+1,z+1.08,.74,'fff1dc')
             c=['235779','a75034','25675c'][i%3] if name=='Om Xerox row' else '97452e'
             m.bar(at(left,.36),at(right,.36),z+2.6,z+3.54,.68,c)
             m.face([(*at(left,.1),z+2.77),(*at(right,.1),z+2.77),(*at(right,1.7),z+2.48),(*at(left,1.7),z+2.48)],c)
+            m.wall(at(left,1.7),at(right,1.7),z+2.37,z+2.49,c)
             for t in (left,right):m.bar(at(t,.08),at(t,.2),z,z+3.6,.14,'f7ebd8')
         m.bar(at(0,.12),at(1,.12),h,h+.23,.62,'eee2c9')
 

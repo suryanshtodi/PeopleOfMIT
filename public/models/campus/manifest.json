@@ -9,8 +9,8 @@
   "units": "metres, X east, Y up, -Z north",
   "ground": {
     "file": "terrain.glb",
-    "bytes": 446892,
-    "triangles": 19789,
+    "bytes": 448760,
+    "triangles": 19857,
     "draws": 1
   },
   "zones": [
@@ -113,8 +113,8 @@
       ],
       "near": {
         "file": "zone-1-3.glb",
-        "bytes": 48244,
-        "triangles": 1974,
+        "bytes": 53684,
+        "triangles": 2094,
         "draws": 1
       },
       "far": {
@@ -157,8 +157,8 @@
       ],
       "near": {
         "file": "zone-2-4.glb",
-        "bytes": 123612,
-        "triangles": 4578,
+        "bytes": 134952,
+        "triangles": 4828,
         "draws": 1
       },
       "far": {
@@ -253,8 +253,8 @@
       ],
       "near": {
         "file": "zone-1-1.glb",
-        "bytes": 267036,
-        "triangles": 11734,
+        "bytes": 275860,
+        "triangles": 11928,
         "draws": 1
       },
       "far": {
@@ -281,8 +281,8 @@
       ],
       "near": {
         "file": "zone-2-3.glb",
-        "bytes": 23488,
-        "triangles": 876,
+        "bytes": 28928,
+        "triangles": 996,
         "draws": 1
       },
       "far": {
@@ -684,8 +684,8 @@
       ],
       "near": {
         "file": "zone-2-6.glb",
-        "bytes": 14448,
-        "triangles": 556,
+        "bytes": 24592,
+        "triangles": 780,
         "draws": 1
       },
       "far": {

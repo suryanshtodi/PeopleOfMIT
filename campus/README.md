@@ -33,3 +33,4 @@ Use Python 3.12 with Shapely 2.2, NumPy and Pillow. Run from the repository root
 2. Run python campus/build.py and python campus/index_map.py (Windows Arial fonts).
 3. Run blender -b --factory-startup --python-exit-code 1 --python campus/studio.py with CAMPUS_RENDER=1 for previews. This reads public/models/mit-student-plaza.glb.
 4. Run node campus/check.mjs with the project's dev dependencies and Edge. The test renders all sections at each detail level and checks mesh and draw totals. It does not measure mobile frame rate.
+5. Run `node campus/views.mjs` for nine street and aerial views in the game renderer, or pass a camera name such as `om` for a single shot. The temporary camera override runs only in the test browser.
