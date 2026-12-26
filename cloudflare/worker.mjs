@@ -1,3 +1,4 @@
+import {height,inputTime} from '../movement.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
 const encoder=new TextEncoder();
@@ -153,23 +154,37 @@ export class PlazaRoom extends DurableObject {
     if(msg.type!=='input'||!Number.isSafeInteger(msg.seq)||msg.seq<=attachment.seq)return;
     const x=Number(msg.x),z=Number(msg.z);
     if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>2||Math.abs(z)>2)return;
-    const now=Date.now(),player=attachment.player;if(!player||attachment.lastFrameAt&&now-attachment.lastFrameAt<250)return;
-    const elapsed=Math.min(.4,Math.max(0,(now-player.updated_ms)/1000));
+    const now=Date.now(),player=attachment.player;if(!player)return;
+    // Preserve the regular input budget while allowing short bursts for key transitions.
+    const credit=Math.min(4,(attachment.credit??4)+(now-attachment.lastFrameAt)/250);
+    if(credit<1)return;
+    attachment.credit=credit-1;
+    const simTime=Math.max(player.updated_ms,inputTime(player,msg.stamp,now));
+    const elapsed=Math.min(.65,(simTime-player.updated_ms)/1000);
     let {x:px,y:py,z:pz,vy}=player;
-    if(player.seat<0&&now-attachment.lastInput<12000){
-      const mag=Math.max(1,Math.hypot(x,z)),speed=msg.sprint===true?7.6:3.8;
-      const nx=px+(x/mag)*speed*elapsed,nz=pz+(z/mag)*speed*elapsed;
-      const safe=this.clampMove(nx,nz,px,pz,py,claims.uid);px=safe.x;pz=safe.z;py=safe.y;
-      if(msg.action==='jump'&&Math.abs(py-(this.height(px,pz,py)??.6))<.03&&!vy)vy=5.4;
+    const fresh=Number.isSafeInteger(msg.actionId)&&msg.actionId>player.action_ack;
+    if(player.seat<0){
+      const mag=Math.max(1,Math.hypot(player.dx,player.dz)),speed=player.sprint?7.6:3.8;
+      const count=Math.ceil(elapsed/.02), peers=this.activePlayers();
+      for(let i=0;i<count;i++){
+        const dt=elapsed/count;
+        const safe=this.clampMove(px+player.dx/mag*speed*dt,pz+player.dz/mag*speed*dt,px,pz,py,claims.uid,peers);
+        px=safe.x;pz=safe.z;
+        const floor=this.height(px,pz,py)??py;
+        if(vy||py>floor+.36){py+=(vy-9*dt)*dt;vy-=18*dt;if(py<=floor){py=floor;vy=0;}}
+        else py=floor;
+      }
+      if(fresh&&msg.action==='jump'&&!vy)vy=5.4;
+    }
+    if(Number.isInteger(msg.emote)&&msg.emote>=0&&msg.emote<8&&!(player.emoteEnd>now)){
+      player.emote=msg.emote;player.emoteEnd=now+2800;
     }
     attachment.seq=msg.seq;attachment.lastInput=now;attachment.lastFrameAt=now;
     let seat=player.seat,yaw=x||z?Math.atan2(x,z):player.yaw;
-    if(msg.action==='stand')seat=-1;
-    if(msg.action==='sit'&&seat<0&&!vy){const nearest=this.nearestSeat(px,pz);if(nearest&&nearest.distance<2.4){seat=nearest.index;px=nearest.x;pz=nearest.z;py=nearest.y;vy=0;yaw=Math.atan2(-px,-pz);}}
-    const floor=this.height(px,pz,py)??.6;
-    if(vy||py>floor){vy-=9.8*elapsed;py+=vy*elapsed;if(py<=floor){py=floor;vy=0;}}
+    if(fresh&&msg.action==='stand')seat=-1;
+    if(fresh&&msg.action==='sit'&&seat<0&&!vy){const nearest=this.nearestSeat(px,pz);if(nearest&&nearest.distance<2.4){seat=nearest.index;px=nearest.x;pz=nearest.z;py=nearest.y;vy=0;yaw=Math.atan2(-px,-pz);}}
     const ack=Number.isSafeInteger(msg.actionId)?Math.max(player.action_ack,msg.actionId):player.action_ack;
-    attachment.player={...player,x:px,y:py,z:pz,yaw,dx:x,dz:z,sprint:msg.sprint===true,seat,vy,seq:msg.seq,action_ack:ack,updated_ms:now};
+    attachment.player={...player,x:px,y:py,z:pz,yaw,dx:x,dz:z,sprint:msg.sprint===true,seat,vy,seq:msg.seq,action_ack:ack,updated_ms:simTime};
     ws.serializeAttachment(attachment);
     await this.broadcast(claims.uid);
   }
@@ -181,45 +196,13 @@ export class PlazaRoom extends DurableObject {
   async webSocketError(){await this.broadcast();}
   activePlayers(){return this.ctx.getWebSockets().filter(ws=>ws.readyState===WebSocket.OPEN).map(ws=>ws.deserializeAttachment()).filter(data=>data?.claims&&data?.player);}
   spawnPoint(count){const angle=count*2.399;const radius=Math.min(4.2,1.1+count*.24);return count?{x:Math.cos(angle)*radius,z:Math.sin(angle)*radius}:{x:0,z:0};}
-  clampMove(x,z,oldX,oldZ,y,uid){
-    const radius=Math.hypot(x,z),a=(Math.atan2(z,x)*180/Math.PI+360)%360;
-    if(radius>27.1){const s=27.1/radius;x*=s;z*=s;}
-    const posts=[8,258].flatMap(start=>[0,10,20,30,40].map(d=>{const t=(start+d)*Math.PI/180;return[20.75*Math.cos(t),20.75*Math.sin(t)];}));
-    if(posts.some(([px,pz])=>Math.hypot(x-px,z-pz)<.39)){x=oldX;z=oldZ;}
-    if(a>=219&&a<=227&&radius>24.72&&radius<27.55){x=oldX;z=oldZ;}
+  clampMove(x,z,oldX,oldZ,y,uid,peers){
     const floor=this.height(x,z,y);if(floor===null||floor-y>.36)return{x:oldX,z:oldZ,y};
-    const crowded=this.activePlayers().some(data=>data.claims.uid!==uid&&Math.abs(data.player.y-y)<1.5&&Math.hypot(x-data.player.x,z-data.player.z)<.88);
+    const crowded=peers.some(data=>data.claims.uid!==uid&&Math.abs(data.player.y-y)<1.5&&Math.hypot(x-data.player.x,z-data.player.z)<.88);
     if(crowded)return{x:oldX,z:oldZ,y};
     return{x,z,y:floor};
   }
-  height(x,z,last=.6){
-    const r=Math.hypot(x,z),a=(Math.atan2(z,x)*180/Math.PI+360)%360;
-    if(r>=24.72&&r<=27.55&&a>=219&&a<=227)return null;
-    const seating=a>=8&&a<=48||a>=258&&a<=298,shops=a>=48&&a<=118||a>=188&&a<=258;
-    const posts=[8,258].flatMap(start=>[0,10,20,30,40].map(d=>{const t=(start+d)*Math.PI/180;return[20.75*Math.cos(t),20.75*Math.sin(t)];}));
-    if(posts.some(([px,pz])=>Math.hypot(x-px,z-pz)<.39))return null;
-    if(r>(seating?24.47:shops?27.32:24.8))return null;
-    if(shops){
-      const t=a-(a>=188?188:48),bay=a>=188?t:t-60;
-      if(r>=24&&bay>=1&&bay<=9){
-        if(r>=26.8)return 3.045;
-        if(bay>=5.3)return 1.24+(Math.floor((r-24)/.28)+1)*.1805;
-        if(bay<=4.7)return 4.85-Math.floor((r-24)/.28)*.1805;
-        return null;
-      }
-      if(r>=22){
-        if(last>=4.35&&last<5.8&&r<22.58)return null;
-        if(t<1.25||t>68.75)return null;
-        const passage=last<3.69&&t>=22.8&&t<=27.2;
-        if(r>24.72&&(t<32.8||t>37.2)&&!(bay>=1&&bay<=9)&&!passage)return null;
-        if(r<22.7&&Math.abs(t-Math.round(t/10)*10)<1.25)return null;
-        return last>4.35?4.85:1.24;
-      }
-    }
-    if(seating&&r>=22.05)return .6+.34*(1+Math.floor((r-22.05)/.65));
-    if(shops&&r>=20.4)return .6+.16*Math.min(4,1+Math.floor((r-20.4)/.38));
-    return .6;
-  }
+  height(x,z,last){return height(x,z,last);}
   nearestSeat(x,z){
     let best=null;let index=0;const occupied=new Set(this.activePlayers().map(row=>row.player.seat).filter(seat=>seat>=0));
     for(const start of [8,258])for(let row=0;row<4;row++)for(let i=0;i<15;i++){
@@ -254,7 +237,7 @@ export class PlazaRoom extends DurableObject {
   tierFor(player){const r=Math.hypot(player.x,player.z);return r>=22.05&&r<24.6?1+Math.min(3,Math.floor((r-22.05)/.65)):null;}
   profile(data){
     const c=data.claims,p=data.player,sx=24.05*Math.cos(223*Math.PI/180),sz=24.05*Math.sin(223*Math.PI/180);
-    return{...c.profile,id:Number(c.uid),x:p.x,y:p.y,z:p.z,yaw:p.yaw,seat:p.seat,vy:p.vy,airborne:!!p.vy,
+    return{...c.profile,id:Number(c.uid),emote:p.emote,emoteEnd:p.emoteEnd,seq:p.seq,dx:p.dx,dz:p.dz,sprint:p.sprint,x:p.x,y:p.y,z:p.z,yaw:p.yaw,seat:p.seat,vy:p.vy,airborne:!!p.vy,
       collegeVerified:!!c.profile?.collegeVerified,shirt:c.profile?.shirt||'teal',equipped:c.equipped||'none',umbrella:c.equipped==='umbrella',effect:c.effect||{chai:0,noodles:0},nearShop:Math.hypot(p.x-sx,p.z-sz)<1.85&&p.y<2};
   }
   nextSnapshotTime(){

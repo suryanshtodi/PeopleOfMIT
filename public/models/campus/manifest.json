@@ -1,0 +1,844 @@
+{
+  "texture": "facades.png",
+  "origin": [
+    74.793324,
+    13.347325,
+    93.36
+  ],
+  "credit": "\u00a9 OpenStreetMap contributors, ODbL 1.0 | https://www.openstreetmap.org/copyright",
+  "units": "metres, X east, Y up, -Z north",
+  "ground": {
+    "file": "terrain.glb",
+    "bytes": 443336,
+    "triangles": 19653,
+    "draws": 1
+  },
+  "zones": [
+    {
+      "names": [
+        "10th Block",
+        "Department of Design"
+      ],
+      "min": [
+        58.341830306925615,
+        -6.359999999999999,
+        533.5574378656266
+      ],
+      "max": [
+        217.23305989475418,
+        19.48,
+        813.97
+      ],
+      "near": {
+        "file": "zone-2-7.glb",
+        "bytes": 34732,
+        "triangles": 1356,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-7-far.glb",
+        "bytes": 3744,
+        "triangles": 102,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "9th Block",
+        "Block 7",
+        "14th Block",
+        "Annex 408597490",
+        "Annex 408597492",
+        "Annex 408597495",
+        "Annex 408597498",
+        "Annex 408597500",
+        "Annex 408597505",
+        "Annex 408597508",
+        "Annex 408597510",
+        "Annex 408597513",
+        "Annex 408597515",
+        "Annex 408597532",
+        "Annex 408597554",
+        "Annex 408597595",
+        "Annex 408597606",
+        "Annex 408597621",
+        "Annex 408597627",
+        "Annex 408597635",
+        "Annex 408597642",
+        "Annex 408597644",
+        "Annex 408597646"
+      ],
+      "min": [
+        50.05,
+        -12.3,
+        148.55
+      ],
+      "max": [
+        250.91904938898932,
+        33.3,
+        398.02534358842485
+      ],
+      "near": {
+        "file": "zone-2-5.glb",
+        "bytes": 69820,
+        "triangles": 2370,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-5-far.glb",
+        "bytes": 19040,
+        "triangles": 608,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "3rd Block",
+        "2nd Block",
+        "4th Block",
+        "Annex 408501650",
+        "SP Workshop",
+        "Gate 2"
+      ],
+      "min": [
+        -160.13,
+        -6.12,
+        -210.05887909131067
+      ],
+      "max": [
+        42.51157917524466,
+        20.26,
+        -10.95
+      ],
+      "near": {
+        "file": "zone-1-3.glb",
+        "bytes": 42220,
+        "triangles": 1730,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-3-far.glb",
+        "bytes": 3884,
+        "triangles": 102,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "5th Block",
+        "6th Block",
+        "Annex 6115982",
+        "Food Court 1",
+        "Annex 408597523",
+        "Annex 408597525",
+        "Block 8",
+        "Utility",
+        "Annex 408597543",
+        "Annex 408597548",
+        "Annex 408597585",
+        "Annex 408597587",
+        "Sindhi Mess",
+        "Annex 408597633",
+        "Adithya Mess",
+        "Annex 1525428312",
+        "Annex 1525428313",
+        "Annex 1525428314"
+      ],
+      "min": [
+        23.549412932810135,
+        -22.04,
+        -58.887077524265806
+      ],
+      "max": [
+        249.92,
+        13.879999999999999,
+        158.1
+      ],
+      "near": {
+        "file": "zone-2-4.glb",
+        "bytes": 112680,
+        "triangles": 4116,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-4-far.glb",
+        "bytes": 14320,
+        "triangles": 457,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "1st Block",
+        "Workshop 3",
+        "Chemical Block",
+        "Workshop 1",
+        "Workshop 4",
+        "Annex 408570434",
+        "Workshop 2",
+        "Annex 408570444",
+        "Library south wing",
+        "Mechanical workshops"
+      ],
+      "min": [
+        -64.88794818558488,
+        -3.86,
+        -459.9083704441231
+      ],
+      "max": [
+        52.22499525201883,
+        22.73,
+        -222.21725929932222
+      ],
+      "near": {
+        "file": "zone-1-2.glb",
+        "bytes": 57884,
+        "triangles": 2297,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-2-far.glb",
+        "bytes": 5280,
+        "triangles": 147,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "AB5"
+      ],
+      "min": [
+        -35.81281369935367,
+        -9.0,
+        -765.2032259620307
+      ],
+      "max": [
+        100.37601687956261,
+        20.45,
+        -632.6055525338625
+      ],
+      "near": {
+        "file": "zone-1-0.glb",
+        "bytes": 49364,
+        "triangles": 1756,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-0-far.glb",
+        "bytes": 6336,
+        "triangles": 200,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "AB1",
+        "AB4 Innovation Centre",
+        "NLH",
+        "Central Library",
+        "AB3"
+      ],
+      "min": [
+        -103.49402893736986,
+        2.4000000000000004,
+        -660.3525862170815
+      ],
+      "max": [
+        20.132573994703566,
+        33.34,
+        -417.5
+      ],
+      "near": {
+        "file": "zone-1-1.glb",
+        "bytes": 258840,
+        "triangles": 11408,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-1-far.glb",
+        "bytes": 14204,
+        "triangles": 488,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Block 13"
+      ],
+      "min": [
+        41.55475762598575,
+        -0.8700000000000001,
+        -274.53578751844367
+      ],
+      "max": [
+        92.47228680192661,
+        22.18,
+        -110.86407044076937
+      ],
+      "near": {
+        "file": "zone-2-3.glb",
+        "bytes": 12504,
+        "triangles": 472,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-3-far.glb",
+        "bytes": 1388,
+        "triangles": 10,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "11th Block",
+        "Annex 408217080",
+        "Annex 408217108",
+        "Annex 408217189",
+        "Annex 408217242",
+        "Annex 408217275",
+        "Annex 408217277",
+        "Annex 408217305",
+        "Annex 408217307",
+        "Annex 408217363",
+        "Annex 408217377",
+        "Annex 408217444"
+      ],
+      "min": [
+        -167.55,
+        3.6399999999999997,
+        358.19
+      ],
+      "max": [
+        -75.11085821083266,
+        21.95,
+        502.0205480408716
+      ],
+      "near": {
+        "file": "zone-1-6.glb",
+        "bytes": 14660,
+        "triangles": 461,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-6-far.glb",
+        "bytes": 4788,
+        "triangles": 123,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "12th Block",
+        "Annex 408217061",
+        "Annex 408217191",
+        "Annex 408217225",
+        "Annex 408217270",
+        "Annex 408217292",
+        "Annex 408217350",
+        "Annex 408217356",
+        "Annex 408217370",
+        "Annex 408217388",
+        "Annex 408217439",
+        "Annex 408217446",
+        "Gate 5"
+      ],
+      "min": [
+        -286.6,
+        0.2400000000000002,
+        373.09
+      ],
+      "max": [
+        -150.9254910766367,
+        24.540000000000003,
+        540.84
+      ],
+      "near": {
+        "file": "zone-0-6.glb",
+        "bytes": 21320,
+        "triangles": 711,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-0-6-far.glb",
+        "bytes": 5544,
+        "triangles": 151,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "AB2",
+        "KEF",
+        "Block 23",
+        "CNC workshops"
+      ],
+      "min": [
+        3.2,
+        -15.2,
+        -648.3136225567966
+      ],
+      "max": [
+        201.0,
+        30.400000000000002,
+        -464.0
+      ],
+      "near": {
+        "file": "zone-2-1.glb",
+        "bytes": 37316,
+        "triangles": 1470,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-1-far.glb",
+        "bytes": 4000,
+        "triangles": 106,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408217055",
+        "Annex 408217074",
+        "Annex 408217274",
+        "Annex 408217287",
+        "Annex 408217383",
+        "Annex 408217413",
+        "Annex 408597537",
+        "Annex 408597564",
+        "Annex 408597640",
+        "Block 21 N",
+        "Block 21 S",
+        "Annex 1525428315",
+        "Annex 1525428319",
+        "Annex 1525428320",
+        "Annex 1525428321",
+        "Annex 1525428329",
+        "Annex 1525428330",
+        "Annex 1525428331",
+        "Annex 1525428332",
+        "Annex 1525428335",
+        "Annex 1525428336",
+        "Annex 1525428337",
+        "Annex 1525428338",
+        "Annex 1525428339",
+        "Annex 1525428340"
+      ],
+      "min": [
+        -164.95,
+        -1.94,
+        151.01
+      ],
+      "max": [
+        34.44,
+        18.84,
+        362.69
+      ],
+      "near": {
+        "file": "zone-1-5.glb",
+        "bytes": 32480,
+        "triangles": 1094,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-5-far.glb",
+        "bytes": 8924,
+        "triangles": 262,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408217068",
+        "Annex 408217254"
+      ],
+      "min": [
+        -203.83,
+        1.8899999999999997,
+        597.14
+      ],
+      "max": [
+        -186.76,
+        9.78,
+        618.23
+      ],
+      "near": {
+        "file": "zone-0-7.glb",
+        "bytes": 2436,
+        "triangles": 36,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-0-7-far.glb",
+        "bytes": 1696,
+        "triangles": 20,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408217082",
+        "Annex 408217430",
+        "Annex 408217460"
+      ],
+      "min": [
+        -155.99,
+        -1.6800000000000002,
+        642.73
+      ],
+      "max": [
+        -110.86,
+        7.12,
+        680.34
+      ],
+      "near": {
+        "file": "zone-1-7.glb",
+        "bytes": 3792,
+        "triangles": 74,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-7-far.glb",
+        "bytes": 2316,
+        "triangles": 42,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408217329",
+        "Annex 1525428333",
+        "Annex 1525428334",
+        "Annex 1525429601",
+        "Annex 1525429602",
+        "Annex 1525429603",
+        "Gate 4"
+      ],
+      "min": [
+        -278.6,
+        0.04999999999999982,
+        155.48
+      ],
+      "max": [
+        -153.68,
+        10.85,
+        362.77
+      ],
+      "near": {
+        "file": "zone-0-5.glb",
+        "bytes": 6008,
+        "triangles": 136,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-0-5-far.glb",
+        "bytes": 3196,
+        "triangles": 70,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408501669",
+        "Faculty quarters",
+        "Annex 1525429600",
+        "Gate 3"
+      ],
+      "min": [
+        -220.6,
+        -1.2799999999999998,
+        -66.39
+      ],
+      "max": [
+        -145.48,
+        21.42,
+        155.88
+      ],
+      "near": {
+        "file": "zone-0-4.glb",
+        "bytes": 14484,
+        "triangles": 488,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-0-4-far.glb",
+        "bytes": 2772,
+        "triangles": 58,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408597560",
+        "Annex 408597631",
+        "Annex 408612816",
+        "Annex 408612837",
+        "Annex 408612928",
+        "Annex 408612936",
+        "Annex 408612940",
+        "Annex 408612951",
+        "Annex 410184449",
+        "16th Block",
+        "Block 19",
+        "Block 18"
+      ],
+      "min": [
+        256.59,
+        -39.04,
+        -25.325755054460434
+      ],
+      "max": [
+        437.56,
+        18.999999999999993,
+        176.3335446294572
+      ],
+      "near": {
+        "file": "zone-3-4.glb",
+        "bytes": 51428,
+        "triangles": 1863,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-3-4-far.glb",
+        "bytes": 9476,
+        "triangles": 251,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 408612981"
+      ],
+      "min": [
+        337.35,
+        -34.269999999999996,
+        -64.11
+      ],
+      "max": [
+        362.15,
+        -22.02,
+        -32.28
+      ],
+      "near": {
+        "file": "zone-3-3.glb",
+        "bytes": 3952,
+        "triangles": 114,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-3-3-far.glb",
+        "bytes": 1400,
+        "triangles": 10,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annex 410155422",
+        "Annex 410155423",
+        "Annex 410155434",
+        "Annex 410155462",
+        "Annex 410155478",
+        "Annex 410155484",
+        "Annex 410155503"
+      ],
+      "min": [
+        233.08,
+        -14.54,
+        421.28
+      ],
+      "max": [
+        271.93,
+        -0.9199999999999995,
+        524.67
+      ],
+      "near": {
+        "file": "zone-3-6.glb",
+        "bytes": 5784,
+        "triangles": 126,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-3-6-far.glb",
+        "bytes": 3208,
+        "triangles": 70,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Annapoorna"
+      ],
+      "min": [
+        199.01,
+        -7.6899999999999995,
+        404.85
+      ],
+      "max": [
+        220.13,
+        4.56,
+        446.12
+      ],
+      "near": {
+        "file": "zone-2-6.glb",
+        "bytes": 3948,
+        "triangles": 114,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-6-far.glb",
+        "bytes": 1396,
+        "triangles": 10,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "17th Block",
+        "15th Block",
+        "Block 20",
+        "Food Court 2"
+      ],
+      "min": [
+        253.97075281739697,
+        -33.370000000000005,
+        157.58366049554223
+      ],
+      "max": [
+        433.78477597053256,
+        28.449999999999996,
+        295.65614203296957
+      ],
+      "near": {
+        "file": "zone-3-5.glb",
+        "bytes": 52880,
+        "triangles": 1894,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-3-5-far.glb",
+        "bytes": 10668,
+        "triangles": 260,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Block 22",
+        "Annex 1525428316",
+        "Annex 1525428317",
+        "Annex 1525428318",
+        "Annex 1525428322",
+        "Annex 1525428323",
+        "Annex 1525428324",
+        "Annex 1525428325",
+        "Annex 1525428326",
+        "Annex 1525428327",
+        "Annex 1525428328"
+      ],
+      "min": [
+        -142.89,
+        -1.69,
+        57.505005700618995
+      ],
+      "max": [
+        23.405495478258935,
+        21.69,
+        172.11
+      ],
+      "near": {
+        "file": "zone-1-4.glb",
+        "bytes": 28996,
+        "triangles": 1060,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-1-4-far.glb",
+        "bytes": 5348,
+        "triangles": 146,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Gate 1"
+      ],
+      "min": [
+        -175.6,
+        -3.14,
+        -626.6
+      ],
+      "max": [
+        -166.4,
+        5.01,
+        -617.4
+      ],
+      "near": {
+        "file": "zone-0-1.glb",
+        "bytes": 1992,
+        "triangles": 28,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-0-1-far.glb",
+        "bytes": 1356,
+        "triangles": 10,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Gate 8"
+      ],
+      "min": [
+        87.4,
+        -19.96,
+        -784.6
+      ],
+      "max": [
+        96.6,
+        -11.81,
+        -775.4
+      ],
+      "near": {
+        "file": "zone-2-0.glb",
+        "bytes": 1988,
+        "triangles": 28,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-0-far.glb",
+        "bytes": 1348,
+        "triangles": 10,
+        "draws": 1
+      }
+    },
+    {
+      "names": [
+        "Automotive workshop",
+        "Robotics workshops"
+      ],
+      "min": [
+        52.88,
+        -14.98,
+        -439.125
+      ],
+      "max": [
+        165.0,
+        5.39,
+        -357.75
+      ],
+      "near": {
+        "file": "zone-2-2.glb",
+        "bytes": 6764,
+        "triangles": 228,
+        "draws": 1
+      },
+      "far": {
+        "file": "zone-2-2-far.glb",
+        "bytes": 1668,
+        "triangles": 20,
+        "draws": 1
+      }
+    }
+  ]
+}

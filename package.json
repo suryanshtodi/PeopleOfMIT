@@ -2,8 +2,8 @@
   "scripts": {
     "dev": "node scripts/play.mjs --lan",
     "start": "node scripts/play.mjs --lan",
-    "build": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js && node --check cloudflare/worker.mjs",
-    "lint": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js && node --check cloudflare/worker.mjs",
+    "build": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check campus-data.mjs && node --check campus-landmarks.mjs && node --check campus-ui.mjs && node --check buggy.mjs && node --check buggy-view.mjs && node --check movement.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js && node --check cloudflare/worker.mjs",
+    "lint": "node --check scripts/play.mjs && node --check scripts/pilot-store.mjs && node --check scripts/parties.mjs && node --check scripts/profanity-filter.mjs && node --check campus-data.mjs && node --check campus-landmarks.mjs && node --check campus-ui.mjs && node --check buggy.mjs && node --check buggy-view.mjs && node --check movement.mjs && node --check landing-scene.js && node --check pilot-ui.js && node --check play.js && node --check weather.js && node --check cloudflare/worker.mjs",
     "test": "node scripts/test-playability.mjs",
     "cf:dev": "wrangler dev",
     "cf:check": "wrangler deploy --dry-run",

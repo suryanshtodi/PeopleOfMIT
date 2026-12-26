@@ -1,4 +1,12 @@
+import {loadCampus} from './campus-view.mjs';
+import {buildCampusLandmarks} from './campus-landmarks.mjs';
+import {createBuggyFleet} from './buggy-view.mjs';
+import {createCampusUI} from './campus-ui.mjs';
+import {sampleBuggy,BUGGY_STOP_WORLD} from './buggy.mjs';
+import {nearestLandmark,BUGGY_COUNT} from './campus-data.mjs';
+import {height} from './movement.mjs';
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {chooseAccount,createPilotMenu,loadSettings,saveSettings} from './pilot-ui.js';
 import {createMonsoonWeather,createSkyDome} from './weather.js';
@@ -30,19 +38,19 @@ scene.add(sun);
 const camera=new T.PerspectiveCamera(settings.fov||55,1,.1,135);
 
 // Dynamic sky dome blending smoothly between golden dry spells and monsoon overcast.
-const skyDome=createSkyDome({radius:82});
+const skyDome=createSkyDome({radius:340});
 scene.add(skyDome);
 
 function activeQuality(){return settings.quality==='auto'?autoQuality:settings.quality;}
 function applyRendererSettings(){
   const q=activeQuality();
   const baseDpr=q==='low'?1:q==='balanced'?1.25:Math.min(devicePixelRatio,1.75);
-  const dpr=settings.resScale==='auto'?baseDpr:Math.min(devicePixelRatio,Math.max(.65,Number(settings.resScale)||1));
+  const dpr=settings.resScale==='auto'?(q==='low'&&settings.quality==='auto'?baseDpr*.8:baseDpr):Math.min(devicePixelRatio,Math.max(.65,Number(settings.resScale)||1));
   renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;
   camera.fov=T.MathUtils.clamp(Number(settings.fov)||55,48,78);
-  camera.far=q==='low'?105:q==='balanced'?130:155;
+  camera.far=420;
   camera.updateProjectionMatrix();
   const shadowsOn=settings.shadows&&q==='high';
   renderer.shadowMap.enabled=shadowsOn;
@@ -85,8 +93,16 @@ const ATM={
 applyRendererSettings();
 addEventListener('resize',applyRendererSettings);
 
+const cameraSolids=[];
 const plaza=(await new GLTFLoader().loadAsync('/plaza.glb')).scene;
 scene.add(plaza);
+const campus=await loadCampus(scene);
+const landmarks=buildCampusLandmarks(scene);
+cameraSolids.push(...landmarks.cameraSolids);
+const buggies=createBuggyFleet(scene);
+let ridingBuggyId=-1,nearbyBuggy=null;
+let campusUI=null;
+const isAnyDialogOpen=()=>Boolean(document.querySelector('dialog[open]'));
 
 // Styled Canteen Approach Ring + Mounted Fascia Signboard + Menu Chalkboard (shop itself is modeled in GLB).
 const canteenRing=new T.Mesh(
@@ -129,23 +145,20 @@ const interactiveKiosks=[];
 {
   // 1. Warm overhead fairy string lights arcing above the courtyard & seating steps.
   const bulbGeo=new T.SphereGeometry(.09,6,5);
-  const bulbMats=[
-    new T.MeshBasicMaterial({color:0xffdf8c}),
-    new T.MeshBasicMaterial({color:0xffae52}),
-    new T.MeshBasicMaterial({color:0xfff4cf})
-  ];
+  const bulbColors=[0xffdf8c,0xffae52,0xfff4cf].map(c=>new T.Color(c));
   const arcs=[[20,58,6.6],[60,115,6.8],[192,252,6.8],[260,300,6.6]];
   for(const [aStart,aEnd,topY] of arcs){
     const count=12;
+    const lights=new T.InstancedMesh(bulbGeo,new T.MeshBasicMaterial(),count+1);
+    scene.add(lights);
     for(let i=0;i<=count;i++){
       const t=i/count;
       const deg=aStart+(aEnd-aStart)*t;
       const rad=deg*Math.PI/180;
       const r=19.8;
       const sag=Math.sin(t*Math.PI)*1.15;
-      const bulb=new T.Mesh(bulbGeo,bulbMats[i%bulbMats.length]);
-      bulb.position.set(Math.cos(rad)*r,topY-sag,Math.sin(rad)*r);
-      scene.add(bulb);
+      lights.setMatrixAt(i,new T.Matrix4().makeTranslation(Math.cos(rad)*r,topY-sag,Math.sin(rad)*r));
+      lights.setColorAt(i,bulbColors[i%bulbColors.length]);
     }
   }
 
@@ -205,7 +218,7 @@ const interactiveKiosks=[];
     const board=new T.Mesh(new T.PlaneGeometry(2.2,.56),makeSign([title,sub],bg,'#fff9eb',accent,512,128));
     board.position.set(0,2.52,.18);g.add(board);
     g.lookAt(0,.6,0);
-    scene.add(g);
+    scene.add(g);g.updateMatrixWorld(true);cameraSolids.push(base,top,awning,...g.children.filter(m=>m.geometry.type==="CylinderGeometry"));
 
     const ring=new T.Mesh(stallRingGeo,new T.MeshBasicMaterial({color:new T.Color(accent),side:T.DoubleSide,transparent:true,opacity:.72}));
     ring.rotation.x=-Math.PI/2;
@@ -307,6 +320,7 @@ function playerIntentText(p){
 
 // Spatial grid cells (5x5m) so camera probes only intersect 1–4 nearby cells instead of the entire plaza.
 plaza.updateMatrixWorld(true);
+plaza.traverse(node=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false;});
 const CELL_SIZE=5;
 const cells=new Map(),vertex=new T.Vector3();
 plaza.traverse(mesh=>{
@@ -330,12 +344,25 @@ plaza.traverse(mesh=>{
   }
 });
 
+// The map is static. Reuse the broad-phase candidates while probes stay in the same cells.
+const rayKeys=new Int32Array(8).fill(-2147483648),seenCells=new Set();
+let lastCampusVersion=-1;
 function collectRayCells(origin,dir,dist,out){
-  out.length=0;
-  const seen=new Set();
-  for(const t of [0,.35,.7,1]){
-    const x=origin.x+dir.x*dist*t,z=origin.z+dir.z*dist*t;
-    const cx=Math.floor(x/CELL_SIZE),cz=Math.floor(z/CELL_SIZE);
+  let changed=lastCampusVersion!==campus.version;
+  lastCampusVersion=campus.version;
+  for(let i=0;i<4;i++){
+    const t=i===3?1:i*.35;
+    const x=Math.floor((origin.x+dir.x*dist*t)/CELL_SIZE);
+    const z=Math.floor((origin.z+dir.z*dist*t)/CELL_SIZE);
+    if(rayKeys[i*2]!==x||rayKeys[i*2+1]!==z)changed=true;
+    rayKeys[i*2]=x;rayKeys[i*2+1]=z;
+  }
+  if(!changed)return;
+  out.length=0;out.push(...cameraSolids);
+  campus.collect(origin.x,origin.z,out);
+  const seen=seenCells;seen.clear();
+  for(let i=0;i<4;i++){
+    const cx=rayKeys[i*2],cz=rayKeys[i*2+1];
     for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
       const k=(cx+dx)+','+(cz+dz);
       if(!seen.has(k)){seen.add(k);const list=cells.get(k);if(list)for(const m of list)out.push(m);}
@@ -377,6 +404,29 @@ function part(parent,color,size,pos){
 function oval(parent,color,size,pos){
   const mesh=new T.Mesh(unitSphere,getMat(color));
   mesh.scale.set(...size);mesh.position.set(...pos);parent.add(mesh);return mesh;
+}
+// Bake rigid pieces once per outfit. Keep each animated joint and prop independent.
+const rigidCache=new Map(),rigidMaterial=new T.MeshLambertMaterial({vertexColors:true});
+function bakeRigid(group,key){
+  const parts=group.children.filter(m=>m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial);
+  if(parts.length<2)return;
+  if(!rigidCache.has(key)){
+    const pieces=parts.map(m=>{
+      m.updateMatrix();
+      const g=m.geometry.clone().applyMatrix4(m.matrix);
+      g.deleteAttribute('uv');
+      const colors=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+      const {r,g:green,b}=m.material.color;
+      for(let i=0;i<colors.count;i++)colors.setXYZ(i,r,green,b);
+      g.setAttribute('color',colors);
+      return g;
+    });
+    const geometry=mergeGeometries(pieces);
+    if(!geometry)return;
+    rigidCache.set(key,geometry);
+  }
+  group.remove(...parts);
+  group.add(new T.Mesh(rigidCache.get(key),rigidMaterial));
 }
 function avatar(shirtKey){
   const theme=SHIRT_THEMES[shirtKey]||SHIRT_THEMES.charcoal;
@@ -441,6 +491,10 @@ function avatar(shirtKey){
   part(umbrella,0x503d2e,[.014,.82,.014],[0,.30,0]);
   const canopy=new T.Mesh(new T.ConeGeometry(.56,.24,12),getMat(0xe89b39));canopy.position.y=.90;umbrella.add(canopy);
   const canopyUnder=new T.Mesh(new T.ConeGeometry(.54,.20,12),getMat(0xc77b2e));canopyUnder.position.y=.89;canopyUnder.rotation.y=Math.PI/12;umbrella.add(canopyUnder);
+  bakeRigid(body,shirtKey+'-body');
+  legs.forEach((leg,side)=>{
+    for(const [name,joint] of Object.entries(leg))bakeRigid(joint,shirtKey+'-'+side+name);
+  });
   const napLabel=label('z z z');napLabel.scale.set(.5,.12,1);napLabel.position.set(.25,2.02,0);root.add(napLabel);
   for(const prop of [cup,bowl,spoon,umbrella,napLabel])prop.visible=false;
   return {root,body,legs,cup,bowl,spoon,umbrella,napLabel,target:new T.Vector3(),phase:0,speed:0,yaw:0,sitting:false,equipped:'none'};
@@ -448,20 +502,22 @@ function avatar(shirtKey){
 
 function disposeAvatar(a){
   scene.remove(a.root);
+  a.body.traverse(m=>{if(m.isInstancedMesh)m.dispose();});
   if(a.nameLabel){a.nameLabel.material.map?.dispose();a.nameLabel.material.dispose();}
   if(a.statusBubble){a.statusBubble.material.map?.dispose();a.statusBubble.material.dispose();}
   if(a.napLabel){a.napLabel.material.map?.dispose();a.napLabel.material.dispose();}
 }
 
-function reset(){keys.clear();stickX=stickY=0;pad.firstElementChild.style.transform='';}
-addEventListener('blur',reset);document.addEventListener('visibilitychange',reset);
-window.addEventListener('focus',()=>{reset();canvas.focus?.();});
+function reset(){keys.clear();queueMicrotask(()=>sendInput(true));stickX=stickY=0;pad.firstElementChild.style.transform='';}
+addEventListener('blur',reset);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();else{keys.clear();canvas.focus?.();sendInput(true);}});
+window.addEventListener('focus',()=>{keys.clear();canvas.focus?.();sendInput(true);});
 function isTyping(e){
   const el=e?.target;
   return el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable);
 }
 onkeydown=e=>{
-  if(menuOpen||isTyping(e))return;
+  if(isAnyDialogOpen()||isTyping(e))return;
   if(e.code.startsWith('Arrow'))e.preventDefault();
   keys.add(e.code);
   if(e.code==='KeyE'&&!e.repeat)action.click();
@@ -477,10 +533,11 @@ function showPlazaToast(text,ms=2800){
   window._emoteToastTimer=setTimeout(()=>toast.classList.remove('visible'),ms);
 }
 const EMOTES=['Hey Machaa!','Chai at SP?','75% pls','KC in 5?','Malpe plan?','8 AM? Nah.','Scene guru?','Auto? Meter!'];
-let emoteIndex=0;
+let emoteIndex=0,pendingEmote;
 function triggerEmote(){
   emoteText=EMOTES[emoteIndex%EMOTES.length];
-  emoteIndex++;
+  pendingEmote=emoteIndex++%EMOTES.length;
+  sendInput(true);
   emoteUntil=performance.now()+2800;
   showPlazaToast(`You yelled: “${emoteText}” [G]`,2000);
   const me=avatars.get(self);
@@ -492,7 +549,7 @@ function triggerEmote(){
 }
 window.triggerPlazaEmote=triggerEmote;
 addEventListener('keydown',e=>{
-  if(menuOpen||isTyping(e)||e.repeat)return;
+  if(isAnyDialogOpen()||isTyping(e)||e.repeat)return;
   if(e.code==='KeyG')triggerEmote();
 });
 const NOTICE_KEY='peopleofmit_notice_board_v1';
@@ -618,6 +675,14 @@ function openNoticeBoard(){
 }
 
 action.onclick=()=>{
+  if(ridingBuggyId>=0){
+    queued='alight';action.disabled=true;sendInput(true);
+    return;
+  }
+  if(!seated&&!currentTier&&nearbyBuggy!==null){
+    queued=`board:${nearbyBuggy}`;action.disabled=true;sendInput(true);
+    return;
+  }
   if(!seated&&!currentTier&&nearbyStudent){
     window.openPlazaPlayer?.(nearbyStudent.id);
     return;
@@ -642,16 +707,16 @@ function joystick(e){
   pad.firstElementChild.style.transform='translate('+stickX*30+'px,'+stickY*30+'px)';
 }
 let movementPointer=null;
-function releaseStick(){movementPointer=null;stickX=stickY=0;pad.firstElementChild.style.transform='';}
-pad.onpointerdown=e=>{if(movementPointer!==null)return;movementPointer=e.pointerId;try{pad.setPointerCapture(e.pointerId);}catch{}joystick(e);};
+function releaseStick(){queueMicrotask(()=>sendInput(true));movementPointer=null;stickX=stickY=0;pad.firstElementChild.style.transform='';}
+pad.onpointerdown=e=>{if(movementPointer!==null)return;movementPointer=e.pointerId;try{pad.setPointerCapture(e.pointerId);}catch{}joystick(e);sendInput(true);};
 pad.onpointermove=e=>{if(e.pointerId===movementPointer)joystick(e);};
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===movementPointer)releaseStick();};
 
 const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Student Plaza 3D scene');let previous=0,previousY=0,pitch=.44,mobileRun=false,lookPointer=null;
 const jump=document.querySelector('#jump-btn')||(()=>{const b=document.createElement('button');b.textContent='Jump';document.querySelector('footer').prepend(b);return b;})();
 jump.onclick=()=>{queued='jump';sendInput(true);};
-addEventListener('keydown',e=>{if(!menuOpen&&!isTyping(e)&&e.code==='Space'){e.preventDefault();if(!e.repeat)queued='jump';}});
-document.querySelector('#run').onclick=e=>{mobileRun=!mobileRun;e.currentTarget.setAttribute('aria-pressed',String(mobileRun));};
+addEventListener('keydown',e=>{if(!isAnyDialogOpen()&&!isTyping(e)&&e.code==='Space'){e.preventDefault();if(!e.repeat)queued='jump';}});
+document.querySelector('#run').onclick=e=>{mobileRun=!mobileRun;sendInput(true);e.currentTarget.setAttribute('aria-pressed',String(mobileRun));};
 const cameraHint=document.querySelector('#camera-hint');
 
 function look(horizontal,vertical){
@@ -701,7 +766,9 @@ async function post(path,body){
   });
 }
 
-let sequence=0,lastSnapshot=0,clockOffset=Infinity,renderClock=0,networkDelay=260,realtime=null,reconnectTimer=0,lastInputSent=0,inputPending=false;
+const sentInputs=new Map();
+let lastDirection=null;
+let sequence=0,lastSnapshot=0,clockOffset=Infinity,renderClock=0,networkDelay=260,realtime=null,reconnectTimer=0,lastInputSent=0;
 let actionSequence=0,pendingAction=null;
 
 async function enter(){
@@ -713,6 +780,16 @@ async function enter(){
     saveSettings(settings);
     applyRendererSettings();
   },()=>positionProof);
+  campusUI=createCampusUI({
+    getPlayer:()=>avatars.get(self)?{x:avatars.get(self).root.position.x,z:avatars.get(self).root.position.z}:null,
+    getPeers:()=>[...realtimePlayers.values()].filter(p=>p.id!==self),
+    getServerTimeSec:()=>(Number.isFinite(clockOffset)?performance.now()-clockOffset:Date.now())/1000,
+    onSetWaypoint:lm=>{landmarks.setWaypoint(lm);if(lm)showPlazaToast(`GPS Beacon set: ${lm.name}`,2200);},
+    onBoardBuggy:idx=>{queued=`board:${idx}`;sendInput(true);showPlazaToast(`Boarding MIT Buggy #${idx+1}!`,2000);},
+    onAlightBuggy:()=>{queued='alight';sendInput(true);showPlazaToast('Stepped off the buggy',1600);},
+    onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);if(st)showPlazaToast(`Arrived at ${st.name}`,2000);},
+    onPause:open=>{menuOpen=open;if(open)reset();}
+  });
   connectRealtime();
   return true;
 }
@@ -723,18 +800,18 @@ function applyState(state,received=performance.now(),sent=received){
   if(state.time<lastSnapshot)return;
   if(roomEpoch&&roomEpoch!==state.epoch){
     for(const a of avatars.values())disposeAvatar(a);
-    avatars.clear();pendingAction=null;queued='';reset();renderClock=0;
+    avatars.clear();sentInputs.clear();clockOffset=Infinity;pendingAction=null;queued='';reset();renderClock=0;
   }
   roomEpoch=state.epoch;
   lastSnapshot=state.time;
   clockOffset=Math.min(clockOffset,received-state.time);
-  const interpolationDelay=realtimeUrl?350:260;
+  const interpolationDelay=realtimeUrl?410:325;
   networkDelay=T.MathUtils.lerp(networkDelay,T.MathUtils.clamp(Math.max(interpolationDelay,received-sent),interpolationDelay,420),.06);
   if(!renderClock)renderClock=state.time-networkDelay;
 
   if(!state.partial)realtimePlayers.clear();
   for(const p of state.players)realtimePlayers.set(p.id,p);
-  updateMenu(state.partial?{...state,players:[...realtimePlayers.values()]}:state);
+  if(!state.partial||state.players.some(p=>p.id===self))updateMenu(state.partial?{...state,players:[...realtimePlayers.values()]}:state);
   for(const p of state.players){
       let a=avatars.get(p.id);
       if(a&&a.shirt!==p.shirt){disposeAvatar(a);avatars.delete(p.id);a=null;}
@@ -743,14 +820,33 @@ function applyState(state,received=performance.now(),sent=received){
       a.equipped=p.equipped||'none';
       a.umbrella.visible=p.umbrella;
       a.samples??=[];
-      a.samples.push({time:state.time,x:p.x,y:p.y,z:p.z,yaw:p.yaw,sitting:p.seat>=0,airborne:p.airborne,vy:p.vy});
+      if(a.jumpArc&&(p.seat>=0||(state.actionAck>=a.jumpArc.id&&!p.airborne)))a.jumpArc=null;
+      const prev=a.samples.at(-1);
+      const sampleTime=p.sampleTime??state.time;
+      if(prev&&sampleTime<prev.time)continue;
+      const moving=!!(p.dx||p.dz)&&p.seat<0&&!(p.buggyId>=0);
+      // Idle players send sparse updates. Hold the last pose until movement actually starts.
+      if(prev&&!prev.moving&&!prev.airborne&&sampleTime-prev.time>100&&p.seat===prev.seat){
+        a.samples.push({...prev,time:sampleTime-1});
+      }
+      if(p.id===self&&sentInputs.has(p.seq)){
+        const sent=sentInputs.get(p.seq);
+        if(!moving&&sent.idle&&(!lastDirection?.x&&!lastDirection?.z))a.stopped=true;
+        if(sent.pos&&p.seat<0&&!seated){
+          a.errorX=p.x-sent.pos.x-((a.appliedX||0)-sent.cx);
+          a.errorZ=p.z-sent.pos.z-((a.appliedZ||0)-sent.cz);
+        }
+        for(const seq of sentInputs.keys())if(seq<=p.seq)sentInputs.delete(seq);
+      }
+      a.samples.push({time:sampleTime,seat:p.seat,moving,x:p.x,y:p.y,z:p.z,yaw:p.yaw,sitting:p.seat>=0||p.buggyId>=0,airborne:p.airborne,vy:p.vy});
       if(a.samples.length>36)a.samples.shift();
       const displayName=p.name+(p.collegeVerified?' ✓':'');
       if(a.name!==displayName){
         if(a.nameLabel){a.root.remove(a.nameLabel);a.nameLabel.material.map.dispose();a.nameLabel.material.dispose();}
         a.nameLabel=label(displayName);a.nameLabel.position.y=2.16;a.root.add(a.nameLabel);a.name=displayName;
       }
-      const intent=(p.id===self&&performance.now()<emoteUntil)?emoteText:playerIntentText(p);
+      a.emoteEnd=p.emoteEnd||0;
+      const intent=EMOTES[p.emoteEnd>state.time?p.emote:-1]??((p.id===self&&performance.now()<emoteUntil)?emoteText:playerIntentText(p));
       if(a.intent!==intent){
         if(a.statusBubble){a.root.remove(a.statusBubble);a.statusBubble.material.map.dispose();a.statusBubble.material.dispose();a.statusBubble=null;}
         if(intent){a.statusBubble=statusBubble(intent);a.statusBubble.position.y=2.48;a.root.add(a.statusBubble);}
@@ -764,7 +860,29 @@ function applyState(state,received=performance.now(),sent=received){
   const me=realtimePlayers.get(self);
   nearbyStudent=null;
   nearbyKiosk=null;
+  nearbyBuggy=null;
   if(me){
+    ridingBuggyId=me.buggyId>=0?me.buggyId:-1;
+    const outside=Math.hypot(me.x,me.z)>28;
+    const place=document.querySelector('header h1 a');
+    const lm=nearestLandmark(me.x,me.z,75);
+    const label=ridingBuggyId>=0?`MIT Buggy #${ridingBuggyId+1}`:outside?(lm?.name||'MIT Manipal'):'Student Plaza';
+    if(place&&place.textContent!==label)place.textContent=label;
+    let bestBuggyDist=13;
+    const nowSec=(Number.isFinite(clockOffset)?performance.now()-clockOffset:Date.now())/1000;
+    for(let i=0;i<BUGGY_COUNT;i++){
+      const b=sampleBuggy(i,nowSec);
+      const d=Math.hypot(b.x-me.x,b.z-me.z);
+      if(d<bestBuggyDist){bestBuggyDist=d;nearbyBuggy=i;}
+    }
+    if(nearbyBuggy===null&&BUGGY_STOP_WORLD.some(s=>Math.hypot(s.wx-me.x,s.wz-me.z)<11)){
+      let bestEta=Infinity;
+      for(let i=0;i<BUGGY_COUNT;i++){
+        const b=sampleBuggy(i,nowSec);
+        const d=Math.hypot(b.x-me.x,b.z-me.z);
+        if(d<bestEta){bestEta=d;nearbyBuggy=i;}
+      }
+    }
     let bestDist=3.6;
     for(const other of realtimePlayers.values()){
       if(other.id===self||Math.abs(other.y-me.y)>2.2)continue;
@@ -776,26 +894,61 @@ function applyState(state,received=performance.now(),sent=received){
       const d=Math.hypot(k.x-me.x,k.z-me.z);
       if(d<bestKioskDist){bestKioskDist=d;nearbyKiosk=k;}
     }
-    action.disabled=!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
+    const disabled=ridingBuggyId<0&&nearbyBuggy===null&&!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
+    if(action.disabled!==disabled)action.disabled=disabled;
     const meetName=(nearbyStudent?.name||'Student').split(/\s+/)[0];
-    action.textContent=seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyStudent?`Meet ${meetName} [E]`:nearbyKiosk?nearbyKiosk.prompt:'Approach steps';
+    const prompt=ridingBuggyId>=0?'Hop off buggy [E]':seated?'Stand up [E]':currentTier?'Sit · tier '+currentTier+' [E]':nearbyBuggy!==null?`Board Buggy #${nearbyBuggy+1} [E]`:nearbyStudent?`Meet ${meetName} [E]`:nearbyKiosk?nearbyKiosk.prompt:outside?(lm?`${lm.short} · ${lm.distance} m`:Math.round(Math.hypot(me.x,me.z))+' m to SP'):'Approach steps';
+    if(action.textContent!==prompt)action.textContent=prompt;
   }
   if(!state.partial)for(const [id,a] of avatars)if(!realtimePlayers.has(id)){disposeAvatar(a);avatars.delete(id);}
   const selfName=realtimePlayers.get(self)?.name||'Student';
-  status.textContent=`${selfName} · ${state.room} · ${realtimePlayers.size}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
+  const summary=`${selfName} · ${state.room} · ${realtimePlayers.size}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
+  if(status.textContent!==summary)status.textContent=summary;
 }
-function inputFrame(){
+function moveDirection(){
   const x=stickX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
   const z=stickY+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
+  return {x:x*Math.cos(angle)+z*Math.sin(angle),z:z*Math.cos(angle)-x*Math.sin(angle)};
+}
+function inputFrame(){
   if(queued){pendingAction={id:++actionSequence,command:queued};queued='';}
-  return {type:'input',seq:++sequence,x:x*Math.cos(angle)+z*Math.sin(angle),z:z*Math.cos(angle)-x*Math.sin(angle),sprint:mobileRun||keys.has('ShiftLeft')||keys.has('ShiftRight'),action:pendingAction?.command??'',actionId:pendingAction?.id??0};
+  return {type:'input',seq:++sequence,...moveDirection(),sprint:mobileRun||keys.has('ShiftLeft')||keys.has('ShiftRight'),action:pendingAction?.command??'',actionId:pendingAction?.id??0};
+}
+// Integrate the exact part of each frame for which an input was held.
+function integrateIntent(a,now){
+  const elapsed=Math.max(0,Math.min(250,now-(a.integratedAt??now)));
+  a.integratedAt=now;
+  if(!lastDirection||a.sitting||isAnyDialogOpen())return;
+  const {x,z,sprint}=lastDirection;
+  const amount=elapsed*(sprint?7.6:3.8)/1000/Math.max(1,Math.hypot(x,z));
+  a.pendingX=(a.pendingX||0)+x*amount;
+  a.pendingZ=(a.pendingZ||0)+z*amount;
 }
 function sendInput(force=false){
   if(realtime?.readyState!==WebSocket.OPEN)return;
-  const now=performance.now(),hasAction=!!queued||!!pendingAction;
+  const now=performance.now();
   const inputInterval=realtimeUrl?333:250;
-  if(!force&&!hasAction&&now-lastInputSent<inputInterval){inputPending=true;return;}
-  realtime.send(JSON.stringify(inputFrame()));lastInputSent=now;inputPending=false;window._lastRealtimeInput=Date.now();
+  if(!force&&now-lastInputSent<inputInterval-3){
+    // Flush steering changes without waiting for the next movement heartbeat.
+    if(now-lastInputSent<90||!lastDirection)return;
+    const dir=moveDirection();
+    if(Math.hypot(dir.x-lastDirection.x,dir.z-lastDirection.z)<.18)return;
+  }
+  const frame={...inputFrame(),stamp:now,emote:pendingEmote},a=avatars.get(self);
+  // Start on the input edge, never on a retransmission of the same action.
+  if(a&&frame.action==='jump'&&frame.actionId!==a.lastJumpId){
+    a.lastJumpId=frame.actionId;
+    if(!seated&&!a.airborne&&!a.jumpArc){
+      const pos=a.predicted??a.root.position;
+      a.jumpArc={id:frame.actionId,start:now,base:height(pos.x,pos.z,pos.y)??pos.y};
+    }
+  }
+  if(a)integrateIntent(a,now);
+  lastDirection=frame;
+  if(a&&(frame.x||frame.z))a.stopped=false;
+  sentInputs.set(frame.seq,{idle:!frame.x&&!frame.z,cx:a?.appliedX||0,cz:a?.appliedZ||0,pos:a?(a.predicted??a.root.position).clone().add(new T.Vector3(a.pendingX||0,0,a.pendingZ||0)):null});
+  if(sentInputs.size>32)sentInputs.delete(sentInputs.keys().next().value);
+  realtime.send(JSON.stringify(frame));pendingEmote=undefined;lastInputSent=now;window._lastRealtimeInput=Date.now();
 }
 async function connectRealtime(){
   if(!token)return;
@@ -807,7 +960,7 @@ async function connectRealtime(){
   const url=new URL(realtimeUrl||'/realtime',location.href);url.protocol=url.protocol==='https:'?'wss:':url.protocol==='http:'?'ws:':url.protocol;
   if(realtimeUrl&&realtimeRoom)url.searchParams.set('room',realtimeRoom);
   const ws=new WebSocket(url);realtime=ws;let openedAt=performance.now();
-  ws.addEventListener('open',()=>{ws.send(JSON.stringify({type:'join',token:realtimeToken||token}));sendInput();});
+  ws.addEventListener('open',()=>{ws.send(JSON.stringify({type:'join',token:realtimeToken||token}));sendInput(true);});
   ws.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='state')applyState(state);else if(state.type==='room-move'){realtimeToken=state.token||realtimeToken;realtimeRoom=state.room||realtimeRoom;ws.close();}}catch{}});
   ws.addEventListener('close',event=>{if(realtime===ws){realtime=null;if(event.code===4003){status.textContent='Session ended. Reload to sign in again.';action.disabled=true;return;}status.textContent='Reconnecting…';action.disabled=true;reconnectTimer=setTimeout(connectRealtime,1500);}});
   ws.addEventListener('error',()=>ws.close());
@@ -822,18 +975,24 @@ addEventListener('plaza-realtime-refresh',event=>{
 addEventListener('pagehide',()=>{clearTimeout(reconnectTimer);realtime?.close();if(token)fetch('/leave',{method:'POST',headers:{'x-plaza':'1',authorization:token},keepalive:true}).catch(()=>{});});
 if(await enter())setInterval(()=>{
   const moving=Math.hypot(stickX,stickY)>0.02||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k));
-  if(inputPending||moving||queued||pendingAction||Date.now()-(window._lastRealtimeInput||0)>10000){sendInput();window._lastRealtimeInput=Date.now();}
-},realtimeUrl?333:250);
+  const latest=avatars.get(self)?.samples?.at(-1);
+  if(moving||latest?.moving||queued||pendingAction||avatars.get(self)?.samples?.at(-1)?.airborne||Date.now()-(window._lastRealtimeInput||0)>10000)sendInput();
+},25);
 if(realtimeUrl)setInterval(()=>{post('/session-heartbeat').then(r=>{if(r.status===401)realtime?.close(4003,'Session inactive');}).catch(()=>{});},20000);
-for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(!menuOpen&&!isTyping(e)&&/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)){if(type==='keydown')keys.add(e.code);else keys.delete(e.code);if(!e.repeat)sendInput(true);}});
+for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(!isAnyDialogOpen()&&!isTyping(e)&&/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)){if(type==='keydown')keys.add(e.code);else keys.delete(e.code);if(!e.repeat)sendInput(true);}});
 
+const probeHits=[],lastFocus=new T.Vector3(Infinity,Infinity,Infinity),lastOffset=new T.Vector3();
+let lastAspect=0,lastProbes=null,lastLimit=4.7;
+const cameraProbes=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]],centerProbe=cameraProbes.slice(0,1);
+const viewFrustum=new T.Frustum(),viewMatrix=new T.Matrix4(),avatarBounds=new T.Sphere(new T.Vector3(),2.3);
 const ray=new T.Raycaster(),focus=new T.Vector3(),offset=new T.Vector3();
 const probe=new T.Vector3(),right=new T.Vector3(),up=new T.Vector3(),_corr=new T.Vector3(),_localCells=[];
+let warmUntil=performance.now()+1800;
 let lastTime=performance.now(),boom=4.7,fpsSamples=[],lastFpsUpdate=performance.now(),autoChecked=false;
 
 renderer.setAnimationLoop(time=>{
   const rawDt=time-lastTime;
-  const dt=T.MathUtils.clamp(rawDt/1000,.001,.075),blend=1-Math.exp(-12*dt);
+  const dt=T.MathUtils.clamp(rawDt/1000,.001,.25),blend=1-Math.exp(-12*dt);
   lastTime=time;
   const reducedMotion=systemReduced||settings.reducedMotion;
   const q=activeQuality();
@@ -841,7 +1000,13 @@ renderer.setAnimationLoop(time=>{
   const localAvatar=avatars.get(self);
   const anchorX=localAvatar?localAvatar.root.position.x:0;
   const anchorZ=localAvatar?localAvatar.root.position.z:0;
-  const wx=weather.update(dt,{anchorX,anchorZ,reducedMotion});
+  const serverTimeSec=(Number.isFinite(clockOffset)?time-clockOffset:Date.now())/1000;
+  buggies.update(dt,serverTimeSec);
+  campus.update(anchorX,anchorZ,q==='low',time);
+  landmarks.update(anchorX,anchorZ,time,q==='low');
+  const activeRide=ridingBuggyId>=0?buggies.fleet[ridingBuggyId]?.state:null;
+  campusUI?.tick(time,activeRide);
+  const wx=weather.update(dt,{anchorX,anchorZ,anchorY:localAvatar?.root.position.y??0,reducedMotion});
   weatherLabel=wx.label;
 
   const oc=wx.overcast;
@@ -852,7 +1017,7 @@ renderer.setAnimationLoop(time=>{
   skyDome.material.uniforms.uTime.value=time*0.001;
   scene.fog.color.lerpColors(ATM.clearFog,ATM.stormFog,oc);
   scene.background.copy(scene.fog.color);
-  scene.fog.density=T.MathUtils.lerp(0.0042,0.0112,oc);
+  scene.fog.density=T.MathUtils.lerp(q==='low'?.009:.0067,.0112,oc);
   hemi.color.lerpColors(ATM.clearHemiSky,ATM.stormHemiSky,oc);
   hemi.groundColor.lerpColors(ATM.clearHemiGnd,ATM.stormHemiGnd,oc);
   hemi.intensity=T.MathUtils.lerp(1.95,1.35,oc);
@@ -862,9 +1027,9 @@ renderer.setAnimationLoop(time=>{
   weather.rainMat.uniforms.uOpacity.value=T.MathUtils.lerp(0.36,0.56,wx.rain);
 
   // Lightweight FPS sampler + one-time auto-downscale on sluggish devices.
-  if(rawDt>0&&rawDt<500){
+  if(time>warmUntil&&rawDt>0&&rawDt<500){
     fpsSamples.push(rawDt);
-    if(time-lastFpsUpdate>500){
+    if(time-lastFpsUpdate>500&&fpsSamples.length>=15){
       const avgMs=fpsSamples.reduce((s,v)=>s+v,0)/fpsSamples.length;
       if(fpsBadge&&!fpsBadge.hidden)fpsBadge.textContent=Math.round(1000/avgMs)+' FPS';
       if(settings.quality==='auto'&&!autoChecked&&fpsSamples.length>=15){
@@ -890,10 +1055,14 @@ renderer.setAnimationLoop(time=>{
   }
 
   // Monotonic server-time playhead avoids rewinds when packet latency changes.
-  renderClock+=Math.min(dt*1100,Math.max(0,time-clockOffset-networkDelay-renderClock));
+  const gap=time-clockOffset-networkDelay-renderClock;
+  renderClock+=gap>750?gap:Math.min(rawDt*1.1,Math.max(0,gap));
 
   for(const a of avatars.values()){
     const samples=a.samples,local=a===avatars.get(self),renderAt=local?(samples?.at(-1)?.time??renderClock):renderClock;
+    if(a.statusBubble&&EMOTES.includes(a.intent)&&time-clockOffset>=a.emoteEnd&&(!local||time>=emoteUntil)){
+      a.root.remove(a.statusBubble);a.statusBubble.material.map.dispose();a.statusBubble.material.dispose();a.statusBubble=null;a.intent='';
+    }
     const pos=a.root.position;
     let distance=0;
 
@@ -905,46 +1074,106 @@ renderer.setAnimationLoop(time=>{
         const span=Math.max(1,next.time-first.time);
         const alpha=T.MathUtils.clamp((renderAt-first.time)/span,0,1);
         a.target.set(T.MathUtils.lerp(first.x,next.x,alpha),T.MathUtils.lerp(first.y,next.y,alpha),T.MathUtils.lerp(first.z,next.z,alpha));
+        // Interpolate the vertical arc between authoritative samples.
+        if(first.airborne&&!next.sitting){
+          const seconds=span/1000;
+          const duration=next.airborne?Math.max(0,(first.vy-next.vy)/18):seconds;
+          const t=next.airborne?Math.min(seconds,duration):Math.min(seconds,Math.sqrt(Math.abs(first.y-next.y)/9));
+          a.target.y+=9*t*t*alpha*(1-alpha);
+          a.vy=first.vy-18*t*alpha;
+        }
         a.yaw+=Math.atan2(Math.sin(next.yaw-first.yaw),Math.cos(next.yaw-first.yaw))*alpha;
-        if(next.sitting!==first.sitting)a.sitting=next.sitting;
-        a.vx=(next.x-first.x)/(span/1000);a.vz=(next.z-first.z)/(span/1000);
-      }else if(!local&&!a.sitting&&Math.hypot(a.vx||0,a.vz||0)>.05){
-        // Gentle velocity extrapolation up to 180 ms past the latest snapshot to prevent remote stutter.
-        const ahead=Math.min(.18,Math.max(0,(renderAt-first.time)/1000));
-        a.target.x+=a.vx*ahead;a.target.z+=a.vz*ahead;
+        if(next.sitting!==first.sitting&&alpha>.5)a.sitting=next.sitting;
       }
     }
 
-    if(local&&!a.sitting&&!menuOpen){
-      // Smooth 60 FPS client-side prediction + soft server reconciliation (no extra WebSocket traffic).
+    if(local&&ridingBuggyId>=0&&activeRide){
+      a.sitting=true;
+      a.predicted=null;a.pendingX=a.pendingZ=0;a.errorX=a.errorZ=0;
+      pos.set(activeRide.x,activeRide.y+0.68,activeRide.z);
+      a.root.rotation.y=activeRide.yaw;
+      distance=0;
+    }else if(local&&!a.sitting&&!isAnyDialogOpen()){
+      // Simulate independently from the displayed body and camera.
+      const display=a.root.position;
+      const pos=a.predicted??=display.clone();
       const ix=stickX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
       const iz=stickY+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
       const mag=Math.hypot(ix,iz);
-      if(mag>0.02){
-        const wx=(ix*Math.cos(angle)+iz*Math.sin(angle))/Math.max(1,mag);
-        const wz=(iz*Math.cos(angle)-ix*Math.sin(angle))/Math.max(1,mag);
-        const speed=(mobileRun||keys.has('ShiftLeft')||keys.has('ShiftRight'))?7.6:3.8;
-        const stepX=wx*speed*dt,stepZ=wz*speed*dt;
-        pos.x+=stepX;pos.z+=stepZ;
-        distance=Math.hypot(stepX,stepZ);
-        a.yaw=Math.atan2(wx,wz);
+      const wx=(ix*Math.cos(angle)+iz*Math.sin(angle))/Math.max(1,mag);
+      const wz=(iz*Math.cos(angle)-ix*Math.sin(angle))/Math.max(1,mag);
+      integrateIntent(a,performance.now());
+      if(mag>.02)a.yaw=Math.atan2(wx,wz);
+      // Consume each acknowledged error once. Never chase a stale server position between packets.
+      const correction=1-Math.exp(-(mag>.02?5:8)*dt);
+      let ex=a.errorX||0,ez=a.errorZ||0;
+      if(!a.stopped&&mag<=.02)ex=ez=0;
+      if(a.stopped&&mag<=.02){
+        // The final acknowledgement already includes the full input duration.
+        // Ease the display directly to it, without a second correction spring.
+        pos.x=a.target.x;pos.z=a.target.z;ex=ez=0;
       }
-      const errX=a.target.x-pos.x,errZ=a.target.z-pos.z,errDist=Math.hypot(errX,errZ);
-      if(errDist>2.2){
-        // Large mismatch (room move / seat snap / collision): snap cleanly.
-        pos.x=a.target.x;pos.z=a.target.z;
+      if(Math.hypot(ex,ez)>8){pos.copy(a.target);ex=ez=0;}
+
+      const predict=realtime?.readyState===WebSocket.OPEN&&time-lastInputSent<650;
+      const weight=Math.min(correction,dt*(mag>.02?2:1.5)/Math.max(.001,Math.hypot(ex,ez)));
+      a.errorX=ex*(1-weight);a.errorZ=ez*(1-weight);
+      const dx=(predict&&!a.stopped?a.pendingX||0:0)+ex*weight,dz=(predict&&!a.stopped?a.pendingZ||0:0)+ez*weight;
+      a.pendingX=a.pendingZ=0;
+      const steps=Math.ceil(Math.hypot(dx,dz)/.05);
+      let floor=a.airborne?a.target.y:height(pos.x,pos.z,a.target.y)??a.target.y;
+      for(let i=0;i<steps;i++){
+        const x=pos.x+dx/steps,z=pos.z+dz/steps,y=height(x,z,floor);
+        if(y===null||y-floor>.36)break;
+        let blocked=false;
+        for(const other of avatars.values()){
+          const q=other.root.position;
+          if(!a.stopped&&other!==a&&!other.samples?.at(-1)?.moving&&Math.abs(q.y-pos.y)<1.5&&Math.hypot(x-q.x,z-q.z)<.88&&Math.hypot(x-q.x,z-q.z)<Math.hypot(pos.x-q.x,pos.z-q.z)){blocked=true;break;}
+        }
+        if(blocked)break;
+        a.appliedX=(a.appliedX||0)+ex*weight/steps;
+        a.appliedZ=(a.appliedZ||0)+ez*weight/steps;
+        pos.x=x;pos.z=z;floor=y;distance+=Math.hypot(dx,dz)/steps;
+      }
+      if(!a.airborne)a.target.y=floor;
+      if(a.jumpArc){
+        // Use the same launch speed and gravity as the simulation. Delayed packets
+        // must not lift the character a second time after the predicted landing.
+        const age=Math.max(0,(time-a.jumpArc.start)/1000);
+        const ground=height(pos.x,pos.z,a.jumpArc.base)??floor;
+        const y=a.jumpArc.base+age*(5.4-9*age);
+        a.vy=5.4-18*age;
+        a.airborne=a.vy>0||y>ground;
+        pos.y=Math.max(ground,y);
+        if(age>1.5)a.jumpArc=null;
       }else{
-        const recon=mag>0.02?1-Math.exp(-3.5*dt):1-Math.exp(-10*dt);
-        pos.x+=errX*recon;pos.z+=errZ*recon;
+        pos.y=T.MathUtils.lerp(pos.y,a.target.y,1-Math.exp(-18*dt));
       }
-      pos.y=T.MathUtils.lerp(pos.y,a.target.y,1-Math.exp(-18*dt));
+      const oldX=display.x,oldZ=display.z;
+      // Keep a short braking distance until the stop is acknowledged.
+      if(mag>.02||a.stopped||!predict||display.distanceToSquared(pos)>.16){
+        const follow=mag>.02?Math.min(1-Math.exp(-22*dt),dt/(dt+.045)):
+          a.stopped?1-Math.exp(-14*dt):Math.min(.45,1-Math.exp(-9*dt));
+        // A long frame (for instance during a tile upload) must not consume
+        // the entire prediction gap at once. Keep the remaining error for later frames.
+        const gain=Math.min(follow,9*Math.min(dt,1/16)/Math.max(.001,Math.hypot(pos.x-display.x,pos.z-display.z)));
+        display.x+=(pos.x-display.x)*gain;
+        display.z+=(pos.z-display.z)*gain;
+      }
+      // A trailing camera/body can still be over the last tread when prediction lands.
+      const surface=height(display.x,display.z,a.jumpArc?.base??pos.y);
+      display.y=Math.max(pos.y,surface??pos.y);
+      distance=Math.hypot(display.x-oldX,display.z-oldZ);
       const turn=a.yaw-a.root.rotation.y;
       a.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-14*dt));
     }else{
-      const remoteBlend=1-Math.exp(-10*dt);
+      a.predicted=null;a.integratedAt=null;a.pendingX=a.pendingZ=0;a.errorX=a.errorZ=0;
+      const remoteBlend=1-Math.exp(-22*dt);
       _corr.copy(a.target).sub(pos).multiplyScalar(remoteBlend);
-      if(_corr.length()>3.2){pos.copy(a.target);distance=0;}
+      if(!a.sitting)_corr.clampLength(0,9*Math.min(dt,1/16));
+      if(pos.distanceToSquared(a.target)>5**2){pos.copy(a.target);distance=0;}
       else{distance=Math.hypot(_corr.x,_corr.z);pos.add(_corr);}
+      if(!a.sitting)pos.y=Math.max(pos.y,height(pos.x,pos.z,pos.y)??pos.y);
       const turn=a.yaw-a.root.rotation.y;
       a.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*remoteBlend;
     }
@@ -969,9 +1198,9 @@ renderer.setAnimationLoop(time=>{
       shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,a.sitting?-.24:-swing*.7,blend);
       shoulder.rotation.z=T.MathUtils.lerp(shoulder.rotation.z,(i===0?-1:1)*(a.sitting?.10:.06),blend);
       elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,a.sitting?-1.1:-.18-running*.9,blend);
-      if(a.airborne){hip.rotation.x=T.MathUtils.lerp(hip.rotation.x,-.25,blend);knee.rotation.x=T.MathUtils.lerp(knee.rotation.x,(a.vy||0)>0?.65:.25,blend);shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,-.65,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-.7,blend);}
+      if(a.airborne){hip.rotation.x=T.MathUtils.lerp(hip.rotation.x,-.25,blend);knee.rotation.x=T.MathUtils.lerp(knee.rotation.x,.25+.4*T.MathUtils.smoothstep(a.vy||0,-2,2),blend);shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,-.65,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-.7,blend);}
       if(using){const lift=reducedMotion?.9:.8+.2*Math.sin((serverNow-a.effect.useStart)*.006);shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,i===1?-1.2:-.5,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,i===1?-1.7*lift:-1.2,blend);}
-      if(a.equipped==='umbrella'&&!a.sitting){shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,i===1?-.72:-.06,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,i===1?-.50:-.12,blend);}
+      if(a.equipped==='umbrella'&&!a.sitting){shoulder.rotation.x=T.MathUtils.lerp(shoulder.rotation.x,i===1?-.86:-.06,blend);elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,i===1?-1.02:-.12,blend);}
       a.cup.rotation.x=-a.legs[1].shoulder.rotation.x-a.legs[1].elbow.rotation.x+(sip?.15:0);
       a.bowl.rotation.x=-a.legs[0].shoulder.rotation.x-a.legs[0].elbow.rotation.x;
     });
@@ -980,23 +1209,45 @@ renderer.setAnimationLoop(time=>{
   const a=avatars.get(self);
   if(a){
     a.focusHeight=T.MathUtils.lerp(a.focusHeight??1.48,a.sitting?.98:1.48,blend);
-    focus.copy(a.root.position);focus.y+=a.focusHeight;
+    focus.copy(a.root.position);
+    // Smooth takeoff and landing without adding lag to horizontal camera input.
+    a.cameraY=T.MathUtils.lerp(a.cameraY??focus.y,focus.y,1-Math.exp(-23*dt));
+    focus.y=a.cameraY+a.focusHeight;
     offset.set(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch));
     right.set(Math.cos(angle),0,-Math.sin(angle));up.crossVectors(offset,right);
-    let limit=4.7;
-    collectRayCells(focus,offset,limit+.2,_localCells);
-    const probes=q==='low'?[[0,0]]:[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]];
-    for(const [h,v] of probes){
+    let limit=ridingBuggyId>=0?7.6:4.7;
+
+    const probes=q==='low'?centerProbe:cameraProbes;
+    if(lastCampusVersion===campus.version&&lastProbes===probes&&lastAspect===camera.aspect&&lastFocus.distanceToSquared(focus)<1e-10&&lastOffset.equals(offset)){
+      limit=lastLimit;
+    }else{
+      collectRayCells(focus,offset,limit+.2,_localCells);
+      for(const [h,v] of probes){
       probe.copy(focus).addScaledVector(right,h*Math.max(.12,.06*camera.aspect)).addScaledVector(up,v*.12);
       ray.set(probe,offset);ray.far=limit+.16;
-      const hit=ray.intersectObjects(_localCells,false)[0];
+      probeHits.length=0;
+      const hit=ray.intersectObjects(_localCells,false,probeHits)[0];
       if(hit)limit=Math.min(limit,Math.max(.03,hit.distance-.16));
+      }
+      lastFocus.copy(focus);lastOffset.copy(offset);lastAspect=camera.aspect;lastProbes=probes;lastLimit=limit;
     }
     boom=Math.min(limit,T.MathUtils.lerp(boom,limit,1-Math.exp(-5*dt)));
     a.root.visible=boom>.48;
+    if(a.nameLabel)a.nameLabel.visible=boom>2.8;
     camera.position.copy(focus).addScaledVector(offset,boom);
     camera.lookAt(focus);
+    camera.updateMatrixWorld();
+    viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const other of avatars.values())if(other!==a){
+      avatarBounds.center.copy(other.root.position);avatarBounds.center.y+=1.3;
+      other.root.visible=viewFrustum.intersectsSphere(avatarBounds);
+      other.nameLabel.visible=other.root.position.distanceToSquared(camera.position)>2.8**2;
+    }
   }
-  skyDome.position.set(camera.position.x,0,camera.position.z);
+  skyDome.position.copy(camera.position);
+  // Three traverses hidden descendants during matrix updates. Update only visible
+  // scene roots, including newly visible characters, before rendering.
+  scene.matrixWorldAutoUpdate=false;
+  for(const node of scene.children)if(node.visible&&node!==plaza)node.updateMatrixWorld();
   renderer.render(scene,camera);
 });

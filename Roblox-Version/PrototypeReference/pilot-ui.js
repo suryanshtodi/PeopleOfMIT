@@ -1,0 +1,705 @@
+import {checkProfanity} from './profanity-filter.js';
+
+const SETTINGS_KEY='plaza-settings-v1';
+const SIGNIN_CACHE_KEY='plaza-last-signin';
+
+export const DEFAULT_SETTINGS={
+  quality:'auto',
+  resScale:'auto',
+  showFps:false,
+  shadows:false,
+  reducedMotion:false,
+  sensitivity:1.0,
+  invertY:false,
+  fov:55,
+  showHints:true
+};
+
+const SHIRT_SWATCHES=[
+  ['charcoal','#343b3a'],
+  ['lilac','#80708c'],
+  ['terracotta','#9e4735'],
+  ['sage','#4e7058'],
+  ['navy','#28415c'],
+  ['mustard','#c78d32']
+];
+
+export function loadSettings(){
+  try{
+    const parsed=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');
+    return {...DEFAULT_SETTINGS,...parsed};
+  }catch{return {...DEFAULT_SETTINGS};}
+}
+
+export function saveSettings(next){
+  try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(next));}catch{}
+}
+
+function showToast(text){
+  const el=document.querySelector('#hud-toast');
+  if(!el)return;
+  el.textContent=text;
+  el.classList.add('visible');
+  clearTimeout(el._timer);
+  el._timer=setTimeout(()=>el.classList.remove('visible'),2200);
+}
+
+export async function chooseAccount(tryJoin){
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(SIGNIN_CACHE_KEY)||'{}');}catch{}
+
+  const dialog=document.createElement('dialog');
+  dialog.setAttribute('aria-label','Sign in with MIT College ID');
+  dialog.innerHTML=`
+    <div class="dlg-shell">
+      <div class="dlg-head">
+        <div>
+          <h2>Sign in to Student Plaza</h2>
+          <p class="dlg-sub">Use your MIT College ID and real name as on your ID card</p>
+        </div>
+      </div>
+      <div class="dlg-body">
+        <p class="message" role="status"></p>
+        <form method="dialog" novalidate>
+          <label class="field">College ID or Learner Email
+            <input name="collegeId" type="text" required autocomplete="username" placeholder="e.g. 230905123 or name@learner.manipal.edu">
+          </label>
+          <label class="field">Full Name (as on College ID — becomes your locked in-game name)
+            <input name="fullName" type="text" required maxlength="32" autocomplete="name" placeholder="e.g. Aarav Sharma">
+          </label>
+          <div class="card-grid two">
+            <label class="field">Course
+              <input name="course" type="text" maxlength="40" placeholder="BTech">
+            </label>
+            <label class="field">Branch
+              <input name="branch" type="text" maxlength="60" placeholder="CSE">
+            </label>
+          </div>
+          <div class="field">T-shirt colour
+            <div class="swatch-row" role="radiogroup" aria-label="T-shirt colour"></div>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" required>
+            <span>I am 18 or older, using my real College ID name, and will follow community rules.</span>
+          </label>
+          <div class="row-actions">
+            <button type="submit" class="btn-primary">Enter Student Plaza</button>
+          </div>
+          <div class="row-actions"><button type="button" class="btn-secondary" data-quick-test>Quick local test · Demo student</button></div>
+        </form>
+      </div>
+    </div>`;
+
+  const msg=dialog.querySelector('.message');
+  const form=dialog.querySelector('form');
+  const idInput=form.querySelector('input[name=collegeId]');
+  const nameInput=form.querySelector('input[name=fullName]');
+  const courseInput=form.querySelector('input[name=course]');
+  const branchInput=form.querySelector('input[name=branch]');
+  const agreeBox=form.querySelector('input[type=checkbox]');
+  const submitBtn=form.querySelector('button[type=submit]');
+  const quickTestBtn=form.querySelector('[data-quick-test]');
+  let joinResolve;
+
+  idInput.value=saved.collegeId||'';
+  nameInput.value=saved.fullName||'';
+  courseInput.value=saved.course||'BTech';
+  branchInput.value=saved.branch||'Undecided';
+  let chosenShirt=SHIRT_SWATCHES.some(([k])=>k===saved.shirt)?saved.shirt:'charcoal';
+
+  const swatchRow=dialog.querySelector('.swatch-row');
+  for(const [name,hex] of SHIRT_SWATCHES){
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='swatch-btn';btn.setAttribute('role','radio');
+    btn.setAttribute('aria-checked',String(name===chosenShirt));
+    btn.innerHTML=`<span class="swatch-dot" style="background:${hex}"></span>${name}`;
+    btn.onclick=()=>{
+      chosenShirt=name;
+      for(const child of swatchRow.children)child.setAttribute('aria-checked','false');
+      btn.setAttribute('aria-checked','true');
+    };
+    swatchRow.append(btn);
+  }
+
+  nameInput.addEventListener('input',()=>{
+    const check=checkProfanity(nameInput.value);
+    if(check.blocked)msg.textContent='Name blocked: '+check.reason;
+    else if(msg.textContent.startsWith('Name blocked:'))msg.textContent='';
+  });
+
+  document.body.append(dialog);
+  dialog.addEventListener('cancel',e=>e.preventDefault());
+  dialog.showModal();
+
+  quickTestBtn.onclick=async()=>{
+    if(!tryJoin){msg.textContent='Quick test is available from the local game server.';return;}
+    quickTestBtn.disabled=true;quickTestBtn.textContent='Joining demo…';
+    try{
+      const response=await tryJoin({demoAccount:'demo'});
+      if(!response.ok){const err=await response.json().catch(()=>({}));msg.textContent=err.error||'Could not join the demo account.';return;}
+      const data=await response.json();dialog.remove();joinResolve?.(data);
+    }catch{msg.textContent='Connection interrupted. Try again.';}
+    finally{quickTestBtn.disabled=false;quickTestBtn.textContent='Quick local test · Demo student';}
+  };
+
+  return new Promise(resolve=>{
+    joinResolve=resolve;
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      msg.textContent='';
+      const collegeId=idInput.value.trim();
+      const fullName=nameInput.value.replace(/\s+/g,' ').trim();
+      if(!collegeId){msg.textContent='Enter your MIT College ID or learner email.';idInput.focus();return;}
+      if(fullName.length<2){msg.textContent='Enter your full real name as on your College ID.';nameInput.focus();return;}
+      const prof=checkProfanity(fullName);
+      if(prof.blocked){msg.textContent='Name blocked: '+prof.reason;nameInput.focus();return;}
+      if(!agreeBox.checked){msg.textContent='Confirm the 18+ and community rules checkbox first.';agreeBox.focus();return;}
+
+      const payload={
+        collegeId,
+        fullName,
+        course:courseInput.value.trim(),
+        branch:branchInput.value.trim(),
+        shirt:chosenShirt
+      };
+      if(!tryJoin){
+        dialog.remove();
+        resolve(payload);
+        return;
+      }
+      submitBtn.disabled=true;
+      submitBtn.textContent='Signing in…';
+      try{
+        const response=await tryJoin(payload);
+        if(!response.ok){
+          const err=await response.json().catch(()=>({}));
+          msg.textContent=err.error||'Could not sign in with that College ID.';
+          return;
+        }
+        try{localStorage.setItem(SIGNIN_CACHE_KEY,JSON.stringify(payload));}catch{}
+        const data=await response.json();
+        dialog.remove();
+        resolve(data);
+      }catch{
+        msg.textContent='Connection interrupted. Try entering again.';
+      }finally{
+        submitBtn.disabled=false;
+        submitBtn.textContent='Enter Student Plaza';
+      }
+    };
+  });
+}
+
+export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=()=> ''){
+  let state={},account=null,busy=false,activeTab='Profile',confirmOpen=false;
+  const TABS=[
+    ['Profile','1'],
+    ['People','2'],
+    ['Party','3'],
+    ['Canteen','4'],
+    ['Settings','5'],
+    ['Inventory','6']
+  ];
+
+  const shop=document.querySelector('#shop-button');
+  const menuBtn=document.querySelector('#pilot-menu');
+  const partyBtn=document.querySelector('#party-button');
+  const peopleBtn=document.querySelector('#people-button');
+  const settingsBtn=document.querySelector('#settings-button');
+  const helpBtn=document.querySelector('#help-button');
+
+  const dialog=document.createElement('dialog');
+  dialog.setAttribute('aria-label','Student Plaza menu');
+  dialog.innerHTML=`
+    <div class="dlg-shell">
+      <div class="dlg-head">
+        <div>
+          <h2>Student Plaza</h2>
+          <p class="dlg-sub" id="dlg-subtitle">Connected</p>
+        </div>
+        <div class="dlg-head-right">
+          <span class="bal-pill" id="dlg-balance">0 Machaas</span>
+          <button type="button" class="close-btn">Back to plaza <kbd class="kbd-badge" aria-hidden="true">Esc</kbd></button>
+        </div>
+      </div>
+      <nav class="dlg-nav" aria-label="Menu sections"></nav>
+      <div class="dlg-body">
+        <p class="message" role="status"></p>
+        <section></section>
+      </div>
+    </div>`;
+  document.body.append(dialog);
+
+  const nav=dialog.querySelector('.dlg-nav');
+  const section=dialog.querySelector('section');
+  const message=dialog.querySelector('.message');
+  const balPill=dialog.querySelector('#dlg-balance');
+  const subtitle=dialog.querySelector('#dlg-subtitle');
+
+  function setMsg(text,ok=false){
+    message.textContent=text||'';
+    message.classList.toggle('ok',Boolean(ok&&text));
+  }
+
+  async function api(body={},key=token,path='/account'){
+    const proof=getPositionProof();
+    const r=await fetch(path,{method:'POST',headers:{'x-plaza':'1',authorization:key,...(proof?{'x-plaza-position':proof}:{}),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.error||'Session ended. Reload to sign in again.');
+    if(data.realtimeToken){window.dispatchEvent(new CustomEvent('plaza-realtime-refresh',{detail:{token:data.realtimeToken,room:data.realtimeRoom}}));}
+    return data;
+  }
+  function node(tag,text='',parent=section,cls=''){
+    const n=document.createElement(tag);
+    if(text)n.textContent=text;
+    if(cls)n.className=cls;
+    parent.append(n);
+    return n;
+  }
+  function act(label,fn,parent=section,cls='btn-secondary'){
+    const b=node('button',label,parent,cls);
+    b.type='button';
+    b.onclick=async()=>{
+      if(busy)return;
+      busy=true;b.disabled=true;setMsg('');
+      try{await fn();}catch(e){setMsg(e.message);}finally{busy=false;b.disabled=false;}
+    };
+    return b;
+  }
+
+  async function refresh(){
+    account=await api();
+    balPill.textContent=`${account.balance} Machaas`;
+    subtitle.textContent=account.collegeId?`${account.name} · ${account.collegeId}`:account.name;
+  }
+
+  async function purchasePrompt(type,item){
+    const key='plaza-pending-'+account.id;
+    let pending;
+    try{pending=JSON.parse(sessionStorage.getItem(key));}catch{}
+    if(!pending){
+      pending=await api({type,item},token,'/intent');
+      sessionStorage.setItem(key,JSON.stringify(pending));
+    }
+    confirmOpen=true;
+    section.replaceChildren();
+    const card=node('div','',section,'ui-card');
+    node('h3',pending.type==='purchase'?`Buy ${pending.item} for ${pending.price} Machaas?`:pending.type==='use'?`Enjoy one ${pending.item}?`:'Claim 30 free Machaas?',card);
+    node('p','This confirmation expires after one minute. If the connection drops, retry this same confirmation without a second charge.',card);
+    const row=node('div','',card,'row-actions');
+    const confirmBtn=act('Confirm',async()=>{
+      confirmOpen=false;
+      const result=await api({intent:pending.id},token,'/confirm');
+      sessionStorage.removeItem(key);
+      await show('Canteen');
+      if(result.error)setMsg(result.error);
+      else setMsg(`Done! Balance: ${result.balance} Machaas.`,true);
+    },row,'btn-primary');
+    confirmBtn.id='confirm-action-btn';
+    act('Cancel',async()=>{
+      confirmOpen=false;
+      sessionStorage.removeItem(key);
+      await show('Canteen');
+    },row,'btn-secondary');
+  }
+
+  function updateTabHighlights(){
+    for(const btn of nav.children){
+      btn.classList.toggle('active',btn.dataset.tab===activeTab);
+    }
+  }
+
+  async function openTab(tab,scrollTarget=''){
+    document.exitPointerLock?.();
+    onPause(true);
+    setMsg('');
+    if(!dialog.open){section.replaceChildren();dialog.showModal();}
+    try{
+      await show(tab);
+      if(scrollTarget){
+        const el=dialog.querySelector(scrollTarget);
+        el?.scrollIntoView({behavior:'smooth',block:'start'});
+      }
+    }catch(e){setMsg(e.message);}
+  }
+
+  async function toggleTab(tab){
+    if(dialog.open&&activeTab===tab){dialog.close();return;}
+    await openTab(tab);
+  }
+
+  async function show(tab){
+    activeTab=tab;
+    confirmOpen=false;
+    updateTabHighlights();
+    if(tab!=='Settings'&&tab!=='Rules')await refresh();
+    else if(!account)await refresh();
+    section.replaceChildren();
+
+    if(tab==='Profile'){
+      const card=node('div','',section,'ui-card');
+      const title=node('h3',account.name,card);
+      if(account.collegeId){
+        const badge=node('span','College ID verified',title,'badge-verified');
+        badge.title='Name locked to your MIT College ID';
+      }
+      const form=node('form','',card);
+      const fields={};
+
+      const nameLabel=node('label','In-game display name',form,'field');
+      const nameInput=document.createElement('input');
+      nameInput.value=account.name;
+      nameInput.maxLength=32;
+      if(account.collegeId)nameInput.readOnly=true;
+      nameLabel.append(nameInput);
+      fields.name=nameInput;
+      if(account.collegeId)node('p','Locked to your real name from College ID ('+account.collegeId+').',form);
+
+      for(const [key,labelText,max] of [['bio','Short bio',160],['course','Course',40],['branch','Branch',60],['year','Graduation year',4]]){
+        const l=node('label',labelText,form,'field');
+        const input=document.createElement('input');
+        input.value=account[key]||'';input.maxLength=max;
+        l.append(input);fields[key]=input;
+      }
+
+      const swatchWrap=node('div','',form,'field');
+      swatchWrap.textContent='T-shirt colour';
+      const swatchRow=node('div','',swatchWrap,'swatch-row');
+      let selectedShirt=account.shirt||'charcoal';
+      for(const [name,hex] of SHIRT_SWATCHES){
+        const b=document.createElement('button');
+        b.type='button';b.className='swatch-btn';
+        b.setAttribute('aria-checked',String(name===selectedShirt));
+        b.innerHTML=`<span class="swatch-dot" style="background:${hex}"></span>${name}`;
+        b.onclick=()=>{
+          selectedShirt=name;
+          for(const ch of swatchRow.children)ch.setAttribute('aria-checked','false');
+          b.setAttribute('aria-checked','true');
+        };
+        swatchRow.append(b);
+      }
+
+      const yearRow=node('label','',form,'check-row');
+      const share=document.createElement('input');share.type='checkbox';share.checked=account.shareYear;
+      yearRow.append(share,document.createTextNode('Share graduation year publicly'));
+
+      const effRow=node('label','',form,'check-row');
+      const effect=document.createElement('input');effect.type='checkbox';effect.checked=account.effects;
+      effRow.append(effect,document.createTextNode('Show canteen props and mood effects'));
+
+      const actions=node('div','',form,'row-actions');
+      act('Save profile',async()=>{
+        await api({
+          type:'profile',
+          ...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])),
+          shareYear:share.checked,
+          effects:effect.checked,
+          shirt:selectedShirt
+        });
+        setMsg('Profile saved.',true);
+      },actions,'btn-primary');
+      form.onsubmit=e=>e.preventDefault();
+
+    }else if(tab==='People'){
+      node('p','Friend requests become mutual friendships when accepted. Blocking hides players from each other immediately.');
+      const ids=[...new Set([...state.players?.map(p=>p.id)||[],...account.recent,...account.requests,...account.blocked])].filter(id=>id!==account.id);
+      if(!ids.length){
+        const empty=node('div','',section,'ui-card');
+        node('h3','No encounters yet',empty);
+        node('p','Walk around the plaza to meet other students.',empty);
+      }
+      const grid=node('div','',section,'card-grid');
+      for(const id of ids){
+        const p=state.players?.find(q=>q.id===id);
+        const card=node('div','',grid,'ui-card');
+        const h=node('h3',p?.name||`Student ${id}`,card);
+        if(p?.collegeVerified)node('span','Verified',h,'badge-verified');
+        if(p)node('p',[p.course,p.branch,p.year,p.bio].filter(Boolean).join(' · ')||'In the plaza',card);
+        const row=node('div','',card,'row-actions');
+        if(account.blocked.includes(id)){
+          act('Unblock',async()=>{await api({type:'unblock',target:id});await show(tab);},row,'btn-secondary');
+        }else{
+          act(account.friends.includes(id)?'Friends ✓':account.requests.includes(id)?'Accept request':'Request friendship',async()=>{await api({type:'friend',target:id});await show(tab);},row,'btn-primary');
+          act('Block',async()=>{await api({type:'block',target:id});await show(tab);},row,'btn-danger');
+        }
+        const reason=document.createElement('input');
+        reason.placeholder='Report reason';reason.style.cssText='flex:1;min-width:140px;padding:8px 10px;border:1px solid #cbbba2;border-radius:10px;font:inherit';
+        reason.setAttribute('aria-label',`Report reason for student ${id}`);
+        row.append(reason);
+        act('Report',async()=>{await api({type:'report',target:id,reason:reason.value});setMsg('Report saved for the moderator.',true);},row,'btn-secondary');
+      }
+
+    }else if(tab==='Party'){
+      const data=await api({},token,'/party');
+      const card=node('div','',section,'ui-card');
+      node('h3','Current room: '+(state.room||'plaza-1'),card);
+      const command=async body=>{await api(body,token,'/party');await show('Party');};
+      const row=node('div','',card,'row-actions');
+      if(data.party){
+        node('p',`Leader: Student ${data.party.leader} · Members: ${data.party.members.join(', ')}`,card);
+        act('Leave party',()=>command({type:'leave'}),row,'btn-danger');
+        if(data.party.leader===account.id)for(const id of account.friends)act('Invite Student '+id,()=>command({type:'invite',target:id}),row,'btn-primary');
+      }else{
+        act('Create party',()=>command({type:'create'}),row,'btn-primary');
+      }
+      for(const invitation of data.invitations)act('Accept invite from Student '+invitation.from,()=>command({type:'accept',invite:invitation.id}),row,'btn-primary');
+
+      const roomsCard=node('div','',section,'ui-card');
+      roomsCard.style.marginTop='12px';
+      node('h3','Switch plaza room',roomsCard);
+      node('p','The leader moves all connected party members together if space allows.',roomsCard);
+      const roomsRow=node('div','',roomsCard,'row-actions');
+      for(const room of data.rooms)act(`${room.room} (${room.count}/16)`,()=>command({type:'move',room:room.room}),roomsRow,'btn-secondary');
+      for(const id of account.friends)act('Join friend #'+id,()=>command({type:'joinFriend',target:id}),roomsRow,'btn-secondary');
+
+    }else if(tab==='Canteen'){
+      const statusCard=node('div','',section,'ui-card');
+      node('h3',`${account.balance} Machaas`,statusCard);
+      node('p',state.nearShop?'You are at the Chai & Noodles kiosk counter. Ready to order!':`Walk to the lantern-lit canteen kiosk (${state.shopDistance??'?'} m away) to buy or enjoy items.`,statusCard);
+      const topRow=node('div','',statusCard,'row-actions');
+      if(sessionStorage.getItem('plaza-pending-'+account.id))act('Resume pending confirmation',()=>purchasePrompt(),topRow,'btn-primary');
+      act('Claim daily 30 Machaas',()=>purchasePrompt('refill'),topRow,'btn-primary');
+      act('Free recovery',async()=>{await api({type:'recover'});await show(tab);setMsg('Meters cleared.',true);},topRow,'btn-secondary');
+
+      const servings=(account.meters.chai||0)+(account.meters.noodles||0);
+      node('p',`Warmth & Snack Meter: Chai ${account.meters.chai} · Noodles ${account.meters.noodles} (${servings}/5 before quick nap)${account.lockEnd>Date.now()?' · Rest cooldown active':''}`,statusCard);
+      const bar=node('div','',statusCard,'meter-bar');
+      const fill=node('div','',bar,'meter-fill');
+      fill.style.width=`${Math.min(100,servings*20)}%`;
+
+      const menuGrid=node('div','',section,'card-grid two');
+      menuGrid.style.marginTop='12px';
+      const items=[
+        ['chai',10,'Hot masala kulhad chai. Gives a sipping animation.'],
+        ['noodles',15,'Steaming canteen bowl. Great between lectures.'],
+        ['umbrella',90,'Wearable monsoon umbrella charm keepsake.']
+      ];
+      for(const [item,price,desc] of items){
+        const card=node('div','',menuGrid,'ui-card');
+        node('h3',`${item[0].toUpperCase()+item.slice(1)} · ${price} Machaas`,card);
+        node('p',`${desc} (Owned: ${account.inventory[item]})`,card);
+        const row=node('div','',card,'row-actions');
+        act('Buy',()=>purchasePrompt('purchase',item),row,'btn-primary');
+        if(item!=='umbrella')act('Enjoy',()=>purchasePrompt('use',item),row,'btn-secondary');
+      }
+
+      const ledgerCard=node('div','',section,'ui-card');
+      ledgerCard.style.marginTop='12px';
+      node('h3','Recent transactions',ledgerCard);
+      for(const entry of account.ledger.slice(-6).reverse())node('p',`${entry.amount>0?'+':''}${entry.amount} Machaas · ${entry.reason}`,ledgerCard);
+
+    }else if(tab==='Inventory'){
+      const card=node('div','',section,'ui-card');
+      node('h3','Your plaza inventory',card);
+      node('p','Items you collect stay with your character. Choose what to carry before heading into the monsoon.',card);
+      for(const item of ['chai','noodles','umbrella']){
+        const count=account.inventory?.[item]||0,row=node('div','',card,'row-actions');
+        node('p',`${item[0].toUpperCase()+item.slice(1)} · ${count} owned${item==='umbrella'&&account.equipped==='umbrella'?' · equipped':''}`,row);
+        if(item==='umbrella'&&count)act(account.equipped==='umbrella'?'Unequip':'Equip',async()=>{await api({type:'equip',item:account.equipped==='umbrella'?'none':'umbrella'});await show('Inventory');},row,'btn-secondary');
+        if(item!=='umbrella'&&count)act('Use at canteen',()=>openTab('Canteen'),row,'btn-secondary');
+      }
+      act('Visit canteen shop',()=>openTab('Canteen'),card,'btn-primary');
+
+    }else if(tab==='Settings'){
+      let cur=loadSettings();
+      const applyAndSave=()=>{
+        saveSettings(cur);
+        onSettingsChange?.(cur);
+      };
+
+      const gfx=node('div','',section,'ui-card');
+      node('h3','Graphics & Performance (FPS)',gfx);
+      node('p','Lower presets boost FPS on low-end laptops and phones without restarting.',gfx);
+
+      const qLabel=node('label','Graphics quality preset',gfx,'field');
+      const qSel=document.createElement('select');
+      for(const [val,lbl] of [['auto','Auto (Adapts to device & FPS)'],['low','Low (Best FPS / Battery / Phones)'],['balanced','Balanced (Crisp & fast)'],['high','High (Full shadows & effects)']]){
+        const o=document.createElement('option');o.value=val;o.textContent=lbl;qSel.append(o);
+      }
+      qSel.value=cur.quality;
+      qSel.onchange=()=>{cur={...cur,quality:qSel.value};applyAndSave();showToast('Graphics preset: '+qSel.value);};
+      qLabel.append(qSel);
+
+      const rLabel=node('label','Resolution scale',gfx,'field');
+      const rSel=document.createElement('select');
+      for(const [val,lbl] of [['auto','Auto'],['0.75','0.75x (Fastest on weak GPUs)'],['1','1.0x (Native)'],['1.25','1.25x (Sharpest)']]){
+        const o=document.createElement('option');o.value=val;o.textContent=lbl;rSel.append(o);
+      }
+      rSel.value=String(cur.resScale);
+      rSel.onchange=()=>{cur={...cur,resScale:rSel.value};applyAndSave();showToast('Resolution scale updated');};
+      rLabel.append(rSel);
+
+      for(const [key,labelText] of [
+        ['showFps','Show live FPS counter in HUD'],
+        ['shadows','Enable sun shadows (applies on High preset)'],
+        ['reducedMotion','Reduce camera sway & steam animations']
+      ]){
+        const row=node('label','',gfx,'check-row');
+        const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!cur[key];
+        cb.onchange=()=>{cur={...cur,[key]:cb.checked};applyAndSave();};
+        row.append(cb,document.createTextNode(labelText));
+      }
+
+      const cam=node('div','',section,'ui-card');
+      cam.style.marginTop='12px';
+      node('h3','Camera & Interface',cam);
+
+      const sensRow=node('div','',cam,'range-row');
+      const sensText=node('span',`Look sensitivity (${Number(cur.sensitivity).toFixed(1)}x)`,sensRow);
+      const sensInput=document.createElement('input');
+      sensInput.type='range';sensInput.min='0.4';sensInput.max='2.0';sensInput.step='0.1';sensInput.value=String(cur.sensitivity);
+      sensInput.oninput=()=>{cur={...cur,sensitivity:Number(sensInput.value)};sensText.textContent=`Look sensitivity (${cur.sensitivity.toFixed(1)}x)`;applyAndSave();};
+      sensRow.append(sensInput);
+
+      const fovRow=node('div','',cam,'range-row');
+      const fovText=node('span',`Field of view (${cur.fov}°)`,fovRow);
+      const fovInput=document.createElement('input');
+      fovInput.type='range';fovInput.min='48';fovInput.max='78';fovInput.step='1';fovInput.value=String(cur.fov);
+      fovInput.oninput=()=>{cur={...cur,fov:Number(fovInput.value)};fovText.textContent=`Field of view (${cur.fov}°)`;applyAndSave();};
+      fovRow.append(fovInput);
+
+      for(const [key,labelText] of [
+        ['invertY','Invert vertical camera look'],
+        ['showHints','Show keyboard shortcut badges on buttons']
+      ]){
+        const row=node('label','',cam,'check-row');
+        const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!cur[key];
+        cb.onchange=()=>{cur={...cur,[key]:cb.checked};applyAndSave();};
+        row.append(cb,document.createTextNode(labelText));
+      }
+
+      const resetRow=node('div','',cam,'row-actions');
+      act('Reset settings to defaults',async()=>{
+        cur={...DEFAULT_SETTINGS};
+        applyAndSave();
+        await show('Settings');
+        setMsg('Settings restored to recommended defaults.',true);
+      },resetRow,'btn-secondary');
+
+      const rules=node('div','',section,'ui-card');rules.style.marginTop='12px';
+      node('h3','Community rules & privacy',rules);
+      node('p','Use your real College ID name, respect other students, and use block or report if someone makes the plaza uncomfortable.',rules);
+      node('p','Profiles, relationships, reports, inventory, and Machaas transactions are stored locally for this pilot.',rules);
+      const modDetails=document.createElement('details');modDetails.style.marginTop='10px';rules.append(modDetails);
+      const modSummary=document.createElement('summary');modSummary.textContent='Local support access';modDetails.append(modSummary);
+      act('Open support tools',()=>openTab('Moderator'),modDetails,'btn-secondary');
+
+      const sc=node('div','',section,'ui-card');
+      sc.id='shortcuts-section';
+      sc.style.marginTop='12px';
+      node('h3','Keyboard shortcuts',sc);
+      const grid=node('div','',sc,'shortcut-grid');
+      for(const [desc,keyLabel] of [
+        ['Walk / Strafe','W A S D / Arrows'],
+        ['Sprint','Shift'],
+        ['Jump','Space'],
+        ['Sit / Stand on steps','E'],
+        ['Open Canteen shop','C'],
+        ['Open Menu / Profile','M'],
+        ['Open People & Friends','F'],
+        ['Open Party rooms','P'],
+        ['Open Settings','O or ,'],
+        ['Shortcuts help','H or ?'],
+        ['Switch open tabs','1 – 7'],
+        ['Close menu / unlock cursor','Esc']
+      ]){
+        const item=node('div','',grid,'shortcut-item');
+        node('span',desc,item);
+        const k=document.createElement('kbd');k.textContent=keyLabel;item.append(k);
+      }
+
+    }else if(tab==='Moderator'){
+      const card=node('div','',section,'ui-card');
+      node('h3','Moderator controls',card);
+      node('p','Enter the moderator key printed in the server terminal.',card);
+      const keyLabel=node('label','Moderator key',card,'field');
+      const key=document.createElement('input');key.type='password';key.placeholder='Moderator key';keyLabel.append(key);
+      const reports=node('div','',card);
+      const row1=node('div','',card,'row-actions');
+      act('Load reports',async()=>{
+        const all=await api({type:'reports'},key.value,'/admin');
+        reports.replaceChildren();
+        for(const r of all){
+          const item=node('div','',reports,'ui-card');
+          item.style.marginTop='8px';
+          node('p',`Student ${r.reporter} reported ${r.target}: ${r.reason} (${r.status})`,item);
+          act('Resolve',async()=>{await api({type:'resolve',id:r.id},key.value,'/admin');item.remove();},item,'btn-secondary');
+        }
+      },row1,'btn-primary');
+
+      const targetLabel=node('label','Target account ID',card,'field');
+      const target=document.createElement('input');target.type='number';target.min=1;target.placeholder='Account ID';targetLabel.append(target);
+      const row2=node('div','',card,'row-actions');
+      for(const type of ['suspend','restore'])act(type,async()=>{await api({type,target:Number(target.value)},key.value,'/admin');setMsg('Account updated.',true);},row2,'btn-secondary');
+      act('Pause pilot',async()=>{await api({type:'toggle',open:false},key.value,'/admin');setMsg('Pilot paused.',true);},row2,'btn-danger');
+      act('Reopen pilot',async()=>{await api({type:'toggle',open:true},key.value,'/admin');setMsg('Pilot open.',true);},row2,'btn-primary');
+
+    }else{
+      const card=node('div','',section,'ui-card');
+      node('h3','Campus rules & privacy',card);
+      node('p','Use your real College ID name and respect other students. Harassment and impersonation are not allowed.',card);
+      node('p','Profiles, relationships, reports, inventory, and Machaas transactions are stored locally in data/pilot.sqlite.',card);
+      node('p','Use the People menu [F] anytime to block a student or file a report for the local moderator.',card);
+    }
+  }
+
+  for(const [tab,num] of TABS){
+    const b=document.createElement('button');
+    b.type='button';b.className='tab-btn';b.dataset.tab=tab;
+    b.setAttribute('aria-label',tab);
+    b.innerHTML=`${tab} <kbd class="kbd-badge" aria-hidden="true">${num}</kbd>`;
+    b.onclick=()=>openTab(tab);
+    nav.append(b);
+  }
+
+  menuBtn.onclick=()=>openTab('Profile');
+  shop.onclick=()=>openTab('Canteen');
+  partyBtn.onclick=()=>openTab('Party');
+  peopleBtn.onclick=()=>openTab('People');
+  settingsBtn.onclick=()=>openTab('Settings');
+  helpBtn.onclick=()=>openTab('Settings','#shortcuts-section');
+  dialog.querySelector('.close-btn').onclick=()=>dialog.close();
+  dialog.onclose=()=>{confirmOpen=false;onPause(false);};
+
+  // Comprehensive global keyboard shortcuts for every menu/tab button & quick confirmation.
+  addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    const el=e.target;
+    if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable))return;
+    if(document.querySelector('dialog[aria-label="Sign in with MIT College ID"]'))return;
+
+    if(dialog.open&&confirmOpen&&e.code==='Enter'){
+      const btn=document.querySelector('#confirm-action-btn');
+      if(btn&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();btn.click();return;}
+    }
+
+    const shortcutMap={
+      KeyM:'Profile',
+      KeyC:'Canteen',
+      KeyP:'Party',
+      KeyF:'People',
+      KeyO:'Settings',
+      Comma:'Settings',
+    };
+    if(shortcutMap[e.code]){
+      e.preventDefault();
+      toggleTab(shortcutMap[e.code]);
+      return;
+    }
+    if(e.code==='KeyH'||e.key==='?'){
+      e.preventDefault();
+      if(dialog.open&&activeTab==='Settings')dialog.close();
+      else openTab('Settings','#shortcuts-section');
+      return;
+    }
+    if(dialog.open&&/^Digit[1-7]$/.test(e.code)){
+      const idx=Number(e.code.slice(5))-1;
+      if(TABS[idx]){e.preventDefault();openTab(TABS[idx][0]);}
+    }
+  });
+
+  return next=>{
+    state=next;
+    shop.innerHTML=(next.nearShop?'At Canteen ':'Canteen · '+next.shopDistance+' m ')+'<kbd class="kbd-badge" aria-hidden="true">C</kbd>';
+  };
+}

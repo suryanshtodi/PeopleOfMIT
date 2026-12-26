@@ -1,3 +1,6 @@
+import {height,inputTime} from '../movement.mjs';
+import {sampleBuggy,BUGGY_STOP_WORLD} from '../buggy.mjs';
+import {BUGGY_COUNT} from '../campus-data.mjs';
 import http from 'node:http';
 import { randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +27,7 @@ function acceptPositionProof(value,player){
   const expected=createHmac('sha256',realtimeSecret).update(payload).digest();if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return false;
   let claims;try{claims=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));}catch{return false;}
   const age=Date.now()-Number(claims.iat);
-  if(claims.uid!==String(player.id)||claims.room!==player.room||claims.epoch!==player.epoch||!Number.isFinite(age)||age< -1000||age>10000||![claims.x,claims.y,claims.z].every(Number.isFinite)||Math.hypot(claims.x,claims.z)>30||claims.y<0||claims.y>10)return false;
+  if(claims.uid!==String(player.id)||claims.room!==player.room||claims.epoch!==player.epoch||!Number.isFinite(age)||age< -1000||age>10000||![claims.x,claims.y,claims.z].every(Number.isFinite)||height(claims.x,claims.z,claims.y)===null||claims.y< -80||claims.y>80)return false;
   player.x=claims.x;player.y=claims.y;player.z=claims.z;player.realtimeProofAt=claims.iat;return true;
 }
 async function notifyRealtimeControl(updates){
@@ -43,7 +46,7 @@ async function notifyRealtimeControl(updates){
 }
 // Kiosk is centred at 223° in bay 219–227°. The interaction pad is just in front of its counter.
 const SHOP_X=24.05*Math.cos(223*Math.PI/180),SHOP_Z=24.05*Math.sin(223*Math.PI/180);
-const nearShop=p=>Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<1.85&&p.y<2;
+const nearShop=p=>Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<2.2&&p.y<2;
 
 const players = new Map();
 const parties=partyService(players);
@@ -52,40 +55,17 @@ const seats = [8,258].flatMap(start => [0,1,2,3].flatMap(row=>Array.from({length
   const radius=22.38+row*.65;
   return {x:radius*Math.cos(angle),z:radius*Math.sin(angle),row:row+1};
 })));
-const posts=[8,258].flatMap(start=>[0,10,20,30,40].map(d=>{const a=(start+d)*Math.PI/180;return [20.75*Math.cos(a),20.75*Math.sin(a)];}));
-function height(x,z,last=.6){
-  const r=Math.hypot(x,z), a=(Math.atan2(z,x)*180/Math.PI+360)%360;
-  // Solid stall body and counter; retain a clear standing point in front for ordering.
-  if(r>=24.72&&r<=27.55&&a>=219&&a<=227)return null;
-  const seating=a>=8&&a<=48||a>=258&&a<=298;
-  const shops=a>=48&&a<=118||a>=188&&a<=258;
-  if(posts.some(([px,pz])=>Math.hypot(x-px,z-pz)<.39))return null;
-  if(r>(seating?24.47:shops?27.32:24.8))return null;
-  if(shops){
-    const t=a-(a>=188?188:48);
-    const bay=a>=188?t:t-60;
-    if(r>=24&&bay>=1&&bay<=9){
-      if(r>=26.8)return 3.045;
-      if(bay>=5.3)return 1.24+(Math.floor((r-24)/.28)+1)*.1805;
-      if(bay<=4.7)return 4.85-Math.floor((r-24)/.28)*.1805;
-      return null;
-    }
-    if(r>=22){
-      if(last>=4.35&&last<5.8&&r<22.58)return null;
-      if(t<1.25||t>68.75)return null;
-      const passage=last<3.69&&t>=22.8&&t<=27.2;
-      if(r>24.72&&(t<32.8||t>37.2)&&!(bay>=1&&bay<=9)&&!passage)return null;
-      if(r<22.7&&Math.abs(t-Math.round(t/10)*10)<1.25)return null;
-      return last>4.35?4.85:1.24;
-    }
-  }
-  if(seating&&r>=22.05)return .6+.34*(1+Math.floor((r-22.05)/.65));
-  if(shops&&r>=20.4)return .6+.16*Math.min(4,1+Math.floor((r-20.4)/.38));
-  return .6;
-}
 function nearest(p){
-  return seats.map((s,i)=>({i,d:Math.hypot(p.x-s.x,p.z-s.z)}))
-    .filter(s=>s.d<2.4&&![...players.values()].some(q=>q.room===p.room&&q.seat===s.i)).sort((a,b)=>a.d-b.d)[0]?.i??-1;
+  if(Math.hypot(p.x,p.z)<19.98)return -1;
+  let best=-1,limit=2.4**2;
+  for(let i=0;i<seats.length;i++){
+    const seat=seats[i],d=(p.x-seat.x)**2+(p.z-seat.z)**2;
+    if(d>=limit)continue;
+    let occupied=false;
+    for(const q of players.values())if(q.room===p.room&&q.seat===i){occupied=true;break;}
+    if(!occupied){best=i;limit=d;}
+  }
+  return best;
 }
 setInterval(()=>{
   const now=Date.now();
@@ -95,24 +75,54 @@ setInterval(()=>{
       removePlayer(key);continue;
     }
     if(settle(account).napEnd>Date.now()){p.dx=p.dz=0;continue;}
-    if(now-p.seen>30000){removePlayer(key);continue;}
+    if(now-p.seen>180000){removePlayer(key);continue;}
+    if(p.buggyId>=0){
+      const b=sampleBuggy(p.buggyId,now/1000);
+      Object.assign(p,{x:b.x,y:b.y+.62,z:b.z,yaw:b.yaw,dx:0,dz:0,vy:0,seat:-1,seen:now});
+      p.simTime=now;
+      if(now-(p.buggyBroadcast||0)>120){p.buggyBroadcast=now;broadcastMotion(p);}
+      continue;
+    }
     if(p.seat>=0)continue;
-    if(now-p.seen>350)p.dx=p.dz=0;
-    const step=p.sprint ? .19 : .095;
+    if(now-p.seen>650)p.dx=p.dz=0;
+    // Keep a small uncommitted interval for late direction changes.
+    advance(p,account,p.inputOrigin==null?now:now-110);
+  }
+},25).unref();
+function advance(p,account,now){
+  if(now<=p.simTime)return;
+  const elapsed=Math.min(650,now-(p.simTime??now))/1000;
+  p.simTime=now;
+  if(p.seat>=0||account.napEnd>now)return;
+  const ticks=Math.ceil(elapsed/.025);
+  for(let tick=0;tick<ticks;tick++){
+    const dt=elapsed/ticks;
+    const falling=!!p.vy||p.y>(height(p.x,p.z,p.y)??p.y)+.01;
+    if(!falling&&!p.dx&&!p.dz&&p.y<=(height(p.x,p.z,p.y)??p.y)+.01)break;
+    const step=(p.sprint?7.6:3.8)*dt;
+    // Only players within one simulation step can block this sweep.
+    const nearby=[];
+    for(const q of players.values()){
+      if(q===p||q.room!==p.room||Math.abs(q.x-p.x)>.88+step||Math.abs(q.z-p.z)>.88+step)continue;
+      if(!blocked(account,getAccount(q.id)))nearby.push(q);
+    }
     for(let i=0;i<4;i++){
       const x=p.x+p.dx*step/4,z=p.z+p.dz*step/4,y=height(x,z,p.y);
       if(y===null||y-p.y>.36)break;
       // Keep bodies apart, including players already sitting on the steps.
-      if([...players.values()].some(q=>q!==p&&q.room===p.room&&!blocked(account,getAccount(q.id))&&Math.abs(q.y-p.y)<1.5&&Math.hypot(x-q.x,z-q.z)<.88))break;
+      if(nearby.some(q=>Math.abs(q.y-p.y)<1.5&&Math.hypot(x-q.x,z-q.z)<.88))break;
       Object.assign(p,{x,z});
       if(!p.vy&&Math.abs(y-p.y)<=.36)p.y=y;
     }
     const floor=height(p.x,p.z,p.y)??.6;
-    if(p.vy||p.y>floor+.01){p.vy=(p.vy||0)-.45;p.y+=p.vy*.025;if(p.y<=floor){p.y=floor;p.vy=0;}}
+    if(p.vy||p.y>floor+.01){p.y+=((p.vy||0)-9*dt)*dt;p.vy=(p.vy||0)-18*dt;if(p.y<=floor){p.y=floor;p.vy=0;}}
+    if(falling&&(!p.vy||now-(p.jumpSent||0)>=65)){p.jumpSent=now;broadcastMotion(p);}
     if(p.dx||p.dz)p.yaw=Math.atan2(p.dx,p.dz);
   }
-},25).unref();
-const assets=new Map([['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/weather.js',['weather.js','text/javascript']],['/profanity-filter.js',['scripts/profanity-filter.mjs','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
+}
+const assets=new Map([['/movement.mjs',['movement.mjs','text/javascript']],['/',['play.html','text/html']],['/home',['landing.html','text/html']],['/landing-scene.js',['landing-scene.js','text/javascript']],['/pilot-ui.js',['pilot-ui.js','text/javascript']],['/play.js',['play.js','text/javascript']],['/weather.js',['weather.js','text/javascript']],['/profanity-filter.js',['scripts/profanity-filter.mjs','text/javascript']],['/plaza.glb',['public/models/mit-student-plaza.glb','model/gltf-binary']]]);
+for(const file of ['campus-view.mjs','campus-surface.mjs','campus-data.mjs','campus-landmarks.mjs','campus-ui.mjs','buggy.mjs','buggy-view.mjs','public/models/campus/ground.mjs'])
+  assets.set('/'+file,[file,'text/javascript']);
 const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
@@ -120,6 +130,9 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'){
       if(url.pathname==='/accounts')return reply(200,{accounts:roster(),open:pilotOpen,online:players.size});
       let asset=assets.get(url.pathname);
+      if(/^\/public\/models\/campus\/(?:zone-\d+-\d+(?:-far)?\.glb|facades\.png|manifest\.json)$/.test(url.pathname)){
+        asset=[url.pathname.slice(1),url.pathname.endsWith('.glb')?'model/gltf-binary':url.pathname.endsWith('.png')?'image/png':'application/json'];
+      }
       if(/^\/three\/(build|examples\/jsm)\/[\w/.-]+\.js$/.test(url.pathname)&&!url.pathname.includes('..'))asset=['node_modules'+url.pathname,'text/javascript'];
       if(!asset)return reply(404,{});
       const bytes=await readFile(new URL('../'+asset[0],import.meta.url));res.writeHead(200,{'Content-Type':asset[1]});return res.end(bytes);
@@ -206,13 +219,38 @@ const server=http.createServer(async(req,res)=>{
     const actionId=Number(url.searchParams.get('actionId'));
     if(epochMatches&&Number.isSafeInteger(actionId)&&actionId>(p.actionAck??0)){
     p.actionAck=actionId;
-    if(act==='jump'&&p.seat<0&&!p.vy&&Math.abs(p.y-(height(p.x,p.z,p.y)??.6))<.03)p.vy=5.4;
+    if(act==='jump'&&p.seat<0&&!(p.buggyId>=0)&&!p.vy&&Math.abs(p.y-(height(p.x,p.z,p.y)??.6))<.03)p.vy=5.4;
     if(act==='stand')p.seat=-1;
-    if(act==='sit'&&p.seat<0&&!p.vy){const i=nearest(p);if(i>=0){const s=seats[i];Object.assign(p,{seat:i,x:s.x,z:s.z,y:height(s.x,s.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-s.x,-s.z)});}}
+    if(act==='sit'&&p.seat<0&&!(p.buggyId>=0)&&!p.vy){const i=nearest(p);if(i>=0){const s=seats[i];Object.assign(p,{seat:i,x:s.x,z:s.z,y:height(s.x,s.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-s.x,-s.z)});}}
+    if(act&&act.startsWith('board:')){
+      const idx=Number(act.slice(6));
+      if(Number.isInteger(idx)&&idx>=0&&idx<BUGGY_COUNT){
+        const b=sampleBuggy(idx,Date.now()/1000);
+        if(Math.hypot(p.x-b.x,p.z-b.z)<14||BUGGY_STOP_WORLD.some(s=>Math.hypot(p.x-s.wx,p.z-s.wz)<12)){
+          Object.assign(p,{buggyId:idx,seat:-1,x:b.x,y:b.y+.62,z:b.z,yaw:b.yaw,dx:0,dz:0,vy:0});
+        }
+      }
+    }
+    if(act==='alight'&&p.buggyId>=0){
+      const b=sampleBuggy(p.buggyId,Date.now()/1000);
+      const sx=b.x+Math.cos(b.yaw)*2.4,sz=b.z-Math.sin(b.yaw)*2.4;
+      const gx=height(sx,sz,b.y)!==null?sx:b.x,gz=height(sx,sz,b.y)!==null?sz:b.z;
+      Object.assign(p,{buggyId:-1,x:gx,z:gz,y:height(gx,gz,b.y)??b.y,dx:0,dz:0,vy:0});
+    }
+    if(act&&act.startsWith('stop:')){
+      const stopId=act.slice(5);
+      const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);
+      if(st){
+        const tx=st.wx+Math.sin(Date.now()*0.001)*0.4,tz=st.wz;
+        const gy=height(st.wx,st.wz,st.wy)??st.wy;
+        Object.assign(p,{buggyId:-1,seat:-1,x:st.wx,z:st.wz,y:gy,dx:0,dz:0,vy:0,seen:Date.now()});
+        void tx;void tz;
+      }
+    }
     }
     const viewer=getAccount(p.id),visible=[...players.values()].filter(q=>q.room===p.room&&!blocked(viewer,getAccount(q.id)));
     const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
-    reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
+    reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
 });
 // Tiny local WebSocket endpoint for the offline pilot. The production realtime
@@ -243,11 +281,32 @@ function readFrames(buffer,onText,onClose,onPong){
 }
 let stateTime=Date.now();
 const nextStateTime=()=>stateTime=Math.max(Date.now(),stateTime+.01);
-function snapshotFor(p,changed=null){
-  const viewer=getAccount(p.id),visible=[...players.values()].filter(q=>q.room===p.room&&!blocked(viewer,getAccount(q.id)));
+function broadcastMotion(player){
+  const cache=new Map();
+  function account(id){
+    if(!cache.has(id))cache.set(id,getAccount(id));
+    return cache.get(id);
+  }
+  for(const peer of sockets.get(player.room)||[]){
+    const state=snapshotFor(peer.player,player,account);
+    if(peer.player===player||!state.players.length){peer.send(state);continue;}
+    // Group concurrent movement into one socket write per observer per frame.
+    const queue=peer.motion??=new Map();
+    if(!queue.size)setTimeout(()=>{
+      if(!queue.size)return;
+      const latest=peer.latest;
+      const players=[...queue.values()];queue.clear();
+      peer.send({...latest,time:nextStateTime(),players});
+    },40).unref();
+    peer.latest=state;
+    queue.set(player.id,{...state.players[0],sampleTime:state.time});
+  }
+}
+function snapshotFor(p,changed=null,account=getAccount){
+  const viewer=account(p.id),visible=(changed?[changed]:[...players.values()]).filter(q=>q.room===p.room&&!blocked(viewer,account(q.id)));
   const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];
   if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
-  const profile=q=>{const a=settle(getAccount(q.id));return {id:q.id,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};};
+  const profile=q=>{const a=settle(account(q.id));return {id:q.id,emote:q.emote,emoteEnd:q.emoteEnd,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,vy:q.vy||0,airborne:!!q.vy||q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};};
   return {type:'state',time:nextStateTime(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),partial:!!changed,players:changed?(visible.some(q=>q===changed)?[profile(changed)]:[]):visible.map(profile)};
 }
 const sockets=new Map();
@@ -273,18 +332,44 @@ server.on('upgrade',(req,socket)=>{
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
   let input=Buffer.alloc(0),player=null,closed=false;
   const close=(code=1000)=>{if(closed)return;closed=true;try{socket.write(Buffer.from([0x88,0x02,(code>>8)&255,code&255]));}catch{}socket.end();if(player){const set=sockets.get(player.room);set?.delete(connection);if(!set?.size)sockets.delete(player.room);}};
-  const connection={player:null,send(value){if(!closed&&socket.writable)socket.write(wsFrame(value));},close};
+  const connection={player:null,send(value){if(!value.partial)this.motion?.clear();if(!closed&&socket.writable)socket.write(wsFrame(value));},close};
   socket.on('data',chunk=>{input=Buffer.concat([input,chunk]);input=readFrames(input,raw=>{
     let msg;try{msg=JSON.parse(raw);}catch{close(1007);return;}
     if(!player){if(msg.type!=='join'||typeof msg.token!=='string'){close(1008);return;}player=players.get(msg.token);if(!player||!pilotOpen||getAccount(player.id).status!=='active'){close(1008);return;}connection.player=player;const set=sockets.get(player.room)||new Set();set.add(connection);sockets.set(player.room,set);connection.send(snapshotFor(player));for(const peer of set)if(peer!==connection)peer.send(snapshotFor(peer.player,player));return;}
     if(msg.type!=='input'||!Number.isSafeInteger(msg.seq)||msg.seq<=(player.wsSeq??-1))return;
     const x=Number(msg.x),z=Number(msg.z);if(!Number.isFinite(x)||!Number.isFinite(z))return;
+    const received=Date.now();
+    if(!player.dx&&!player.dz&&!player.vy&&(x||z))player.inputOrigin=null;
+    advance(player,getAccount(player.id),inputTime(player,msg.stamp,received));
+    if(Number.isInteger(msg.emote)&&msg.emote>=0&&msg.emote<8&&!(player.emoteEnd>Date.now())){
+      player.emote=msg.emote;player.emoteEnd=Date.now()+2800;
+    }
     player.wsSeq=msg.seq;const mag=Math.max(1,Math.hypot(x,z));Object.assign(player,{dx:x/mag,dz:z/mag,seen:Date.now(),sprint:msg.sprint===true});
-    if(msg.action==='jump'&&player.seat<0&&!player.vy&&Math.abs(player.y-(height(player.x,player.z,player.y)??.6))<.03)player.vy=5.4;
-    if(msg.action==='stand')player.seat=-1;
-    if(msg.action==='sit'&&player.seat<0&&!player.vy){const i=nearest(player);if(i>=0){const seat=seats[i];Object.assign(player,{seat:i,x:seat.x,z:seat.z,y:height(seat.x,seat.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-seat.x,-seat.z)});}}
-    player.actionAck=msg.actionId||player.actionAck||0;
-    for(const peer of sockets.get(player.room)||[])peer.send(snapshotFor(peer.player,player));
+    if(msg.actionId>(player.actionAck||0)&&msg.action==='jump'&&player.seat<0&&!(player.buggyId>=0)&&!player.vy&&Math.abs(player.y-(height(player.x,player.z,player.y)??.6))<.03)player.vy=5.4;
+    if(msg.actionId>(player.actionAck||0)&&msg.action==='stand')player.seat=-1;
+    if(msg.actionId>(player.actionAck||0)&&msg.action==='sit'&&player.seat<0&&!(player.buggyId>=0)&&!player.vy){const i=nearest(player);if(i>=0){const seat=seats[i];Object.assign(player,{seat:i,x:seat.x,z:seat.z,y:height(seat.x,seat.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-seat.x,-seat.z)});}}
+    if(msg.actionId>(player.actionAck||0)&&typeof msg.action==='string'){
+      if(msg.action.startsWith('board:')){
+        const idx=Number(msg.action.slice(6));
+        if(Number.isInteger(idx)&&idx>=0&&idx<BUGGY_COUNT){
+          const b=sampleBuggy(idx,Date.now()/1000);
+          Object.assign(player,{buggyId:idx,seat:-1,x:b.x,y:b.y+.62,z:b.z,yaw:b.yaw,dx:0,dz:0,vy:0});
+        }
+      }else if(msg.action==='alight'&&player.buggyId>=0){
+        const b=sampleBuggy(player.buggyId,Date.now()/1000);
+        const sx=b.x+Math.cos(b.yaw)*2.4,sz=b.z-Math.sin(b.yaw)*2.4;
+        const gx=height(sx,sz,b.y)!==null?sx:b.x,gz=height(sx,sz,b.y)!==null?sz:b.z;
+        Object.assign(player,{buggyId:-1,x:gx,z:gz,y:height(gx,gz,b.y)??b.y,dx:0,dz:0,vy:0});
+      }else if(msg.action.startsWith('stop:')){
+        const st=BUGGY_STOP_WORLD.find(s=>s.id===msg.action.slice(5));
+        if(st){
+          const gy=height(st.wx,st.wz,st.wy)??st.wy;
+          Object.assign(player,{buggyId:-1,seat:-1,x:st.wx,z:st.wz,y:gy,dx:0,dz:0,vy:0,seen:Date.now()});
+        }
+      }
+    }
+    if(Number.isSafeInteger(msg.actionId))player.actionAck=Math.max(player.actionAck||0,msg.actionId);
+    broadcastMotion(player);
   },close,payload=>{try{socket.write(Buffer.concat([Buffer.from([0x8a,payload.length]),payload]));}catch{}});});
   socket.on('close',()=>{closed=true;if(player){const set=sockets.get(player.room);set?.delete(connection);if(!set?.size)sockets.delete(player.room);}});
   socket.on('error',()=>close());

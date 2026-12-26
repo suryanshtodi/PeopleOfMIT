@@ -1,0 +1,499 @@
+// Interactive MIT Manipal Campus Map, Live Radar Mini-Map, and Buggy Transit UI.
+import {CAMPUS_LANDMARKS, BUGGY_STOPS, BUGGY_COUNT, campusToWorld, worldToCampus, SPORTS_PARK_BOUNDS, CUSTOM_BUILDINGS} from './campus-data.mjs';
+import {BUGGY_WORLD_POINTS, getBuggySchedule, sampleBuggy} from './buggy.mjs';
+
+const CAT_COLORS = {
+  hub: '#f4b844',
+  academic: '#5ec0f2',
+  hostel: '#f1e7d5',
+  mess: '#ff8a4c',
+  sports: '#57e396',
+  shop: '#4ee0d2'
+};
+
+const CAT_LABELS = [
+  ['all', 'All'],
+  ['hostel', 'Hostels'],
+  ['academic', 'Academics'],
+  ['mess', 'Messes'],
+  ['sports', 'Sports'],
+  ['shop', 'Shops']
+];
+
+export function createCampusUI({
+  getPlayer,
+  getPeers,
+  getServerTimeSec,
+  onSetWaypoint,
+  onBoardBuggy,
+  onAlightBuggy,
+  onGoStop,
+  onPause
+}) {
+  // Campus bounding box for map projection (in campus east/north metres).
+  const BOUNDS = { minE: -205, maxE: 465, minN: -645, maxN: 755 };
+  const mapSpanE = BOUNDS.maxE - BOUNDS.minE;
+  const mapSpanN = BOUNDS.maxN - BOUNDS.minN;
+
+  let activeWaypoint = null;
+  let selectedId = 'sp';
+  let activeCat = 'all';
+
+  // --- 1. Live Corner Mini-Map ---
+  const miniBtn = document.createElement('button');
+  miniBtn.id = 'mini-map-btn';
+  miniBtn.type = 'button';
+  miniBtn.setAttribute('aria-label', 'Open Campus Map');
+  miniBtn.innerHTML = '<canvas id="mini-map" width="164" height="164"></canvas><span class="mini-label">Map <kbd class="kbd-badge" aria-hidden="true">N</kbd></span>';
+  document.body.append(miniBtn);
+  const miniCanvas = miniBtn.querySelector('canvas');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  // --- 2. Live Buggy Ride HUD Capsule ---
+  const rideHud = document.createElement('div');
+  rideHud.id = 'buggy-hud';
+  rideHud.hidden = true;
+  rideHud.innerHTML = `
+    <div class="ride-info">
+      <strong id="ride-title">MIT Buggy Express</strong>
+      <span id="ride-meta">0 km/h · Next: Student Plaza</span>
+    </div>
+    <div class="ride-stops"></div>
+    <button type="button" id="ride-alight" class="btn-primary">Hop off <kbd class="kbd-badge" aria-hidden="true">E</kbd></button>
+  `;
+  document.body.append(rideHud);
+  const rideStopsEl = rideHud.querySelector('.ride-stops');
+  for (const st of BUGGY_STOPS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ride-stop-btn';
+    b.textContent = st.name.replace(' / Om Xerox', '').replace(' / FC2', '/FC2');
+    b.onclick = () => onGoStop(st.id);
+    rideStopsEl.append(b);
+  }
+  rideHud.querySelector('#ride-alight').onclick = () => onAlightBuggy();
+
+  // --- 3. Interactive Full Campus Map Modal ([N]) ---
+  const mapDlg = document.createElement('dialog');
+  mapDlg.id = 'campus-map-dialog';
+  mapDlg.setAttribute('aria-label', 'MIT Manipal Campus Map');
+  mapDlg.innerHTML = `
+    <div class="dlg-shell">
+      <div class="dlg-head">
+        <div>
+          <h2>MIT Manipal Campus Map</h2>
+          <p class="dlg-sub">Blocks 1–22 · AB1–AB5 · FC1, FC2, Adithya &amp; Apoorva · Sports Park · Om Xerox · Live Buggies</p>
+        </div>
+        <div class="dlg-head-right">
+          <button type="button" class="close-btn" id="map-close">Close <kbd class="kbd-badge" aria-hidden="true">Esc</kbd></button>
+        </div>
+      </div>
+      <div class="map-layout">
+        <div class="map-canvas-wrap">
+          <canvas id="big-campus-map" width="540" height="640"></canvas>
+          <div class="map-legend">
+            <span><i style="background:${CAT_COLORS.hub}"></i>SP</span>
+            <span><i style="background:${CAT_COLORS.academic}"></i>AB1–5</span>
+            <span><i style="background:${CAT_COLORS.hostel}"></i>Hostels</span>
+            <span><i style="background:${CAT_COLORS.mess}"></i>Messes</span>
+            <span><i style="background:${CAT_COLORS.sports}"></i>Sports</span>
+            <span><i style="background:${CAT_COLORS.shop}"></i>Shops</span>
+            <span><i style="background:#38d1c2"></i>Buggy</span>
+          </div>
+        </div>
+        <div class="map-side">
+          <div class="map-cats"></div>
+          <div class="ui-card" id="map-detail"></div>
+          <div class="map-list"></div>
+        </div>
+      </div>
+    </div>`;
+  document.body.append(mapDlg);
+
+  const bigCanvas = mapDlg.querySelector('#big-campus-map');
+  const bigCtx = bigCanvas.getContext('2d');
+  const mapCats = mapDlg.querySelector('.map-cats');
+  const mapDetail = mapDlg.querySelector('#map-detail');
+  const mapList = mapDlg.querySelector('.map-list');
+
+  // --- 4. Buggy Transit Sheet ([V]) ---
+  const buggyDlg = document.createElement('dialog');
+  buggyDlg.id = 'buggy-dialog';
+  buggyDlg.setAttribute('aria-label', 'MIT Buggy Express');
+  buggyDlg.innerHTML = `
+    <div class="dlg-shell">
+      <div class="dlg-head">
+        <div>
+          <h2>MIT Buggy Express</h2>
+          <p class="dlg-sub">Continuous fast loop: Block 17 ⇄ Block 16/FC2 ⇄ Student Plaza ⇄ AB3 / Om Xerox</p>
+        </div>
+        <div class="dlg-head-right">
+          <button type="button" class="close-btn" id="buggy-close">Close <kbd class="kbd-badge" aria-hidden="true">Esc</kbd></button>
+        </div>
+      </div>
+      <div class="dlg-body" id="buggy-body"></div>
+    </div>`;
+  document.body.append(buggyDlg);
+  const buggyBody = buggyDlg.querySelector('#buggy-body');
+
+  function proj(east, north, w, h) {
+    const pad = 26;
+    const sx = (w - pad * 2) / mapSpanE;
+    const sy = (h - pad * 2) / mapSpanN;
+    const s = Math.min(sx, sy);
+    const ox = (w - mapSpanE * s) / 2;
+    const oy = (h - mapSpanN * s) / 2;
+    return [ox + (east - BOUNDS.minE) * s, oy + (BOUNDS.maxN - north) * s, s];
+  }
+
+  function nearestStopFor(lm) {
+    let best = BUGGY_STOPS[0];
+    let bestD = Infinity;
+    for (const st of BUGGY_STOPS) {
+      const d = Math.hypot(lm.x - st.x, lm.y - st.y);
+      if (d < bestD) { bestD = d; best = st; }
+    }
+    return best;
+  }
+
+  function renderDetail() {
+    const lm = CAMPUS_LANDMARKS.find(l => l.id === selectedId) || CAMPUS_LANDMARKS[0];
+    const p = getPlayer();
+    const dist = p ? Math.round(Math.hypot(worldToCampus(p.x, p.z).east - lm.x, worldToCampus(p.x, p.z).north - lm.y)) : 0;
+    const nearSt = nearestStopFor(lm);
+    const isWp = activeWaypoint?.id === lm.id;
+    mapDetail.innerHTML = '';
+    const h = document.createElement('h3');
+    h.textContent = lm.name;
+    const badge = document.createElement('span');
+    badge.className = 'badge-verified';
+    badge.style.background = CAT_COLORS[lm.cat] || '#ddd';
+    badge.style.color = '#12222d';
+    badge.textContent = `${dist} m`;
+    h.append(badge);
+    const desc = document.createElement('p');
+    desc.textContent = lm.desc;
+    const row = document.createElement('div');
+    row.className = 'row-actions';
+    const wpBtn = document.createElement('button');
+    wpBtn.type = 'button';
+    wpBtn.className = 'btn-primary';
+    wpBtn.textContent = isWp ? 'Clear GPS Beacon' : 'Set GPS Beacon';
+    wpBtn.onclick = () => {
+      activeWaypoint = isWp ? null : lm;
+      onSetWaypoint(activeWaypoint);
+      renderDetail();
+    };
+    const goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'btn-secondary';
+    goBtn.textContent = `Go to ${nearSt.name} Stop`;
+    goBtn.onclick = () => {
+      onGoStop(nearSt.id);
+      activeWaypoint = lm;
+      onSetWaypoint(lm);
+      mapDlg.close();
+    };
+    row.append(wpBtn, goBtn);
+    mapDetail.append(h, desc, row);
+  }
+
+  function renderList() {
+    mapList.innerHTML = '';
+    const items = activeCat === 'all' ? CAMPUS_LANDMARKS : CAMPUS_LANDMARKS.filter(l => l.cat === activeCat);
+    for (const lm of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-item' + (lm.id === selectedId ? ' active' : '');
+      btn.innerHTML = `<i style="background:${CAT_COLORS[lm.cat]}"></i><span>${lm.name}</span>`;
+      btn.onclick = () => { selectedId = lm.id; renderDetail(); renderList(); drawBigMap(); };
+      mapList.append(btn);
+    }
+  }
+
+  for (const [cat, label] of CAT_LABELS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab-btn' + (cat === activeCat ? ' active' : '');
+    b.textContent = label;
+    b.onclick = () => {
+      activeCat = cat;
+      for (const ch of mapCats.children) ch.classList.toggle('active', ch === b);
+      renderList();
+      drawBigMap();
+    };
+    mapCats.append(b);
+  }
+
+  bigCanvas.addEventListener('click', e => {
+    const rect = bigCanvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (bigCanvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (bigCanvas.height / rect.height);
+    let best = null, bestD = 22;
+    for (const lm of CAMPUS_LANDMARKS) {
+      const [px, py] = proj(lm.x, lm.y, bigCanvas.width, bigCanvas.height);
+      const d = Math.hypot(mx - px, my - py);
+      if (d < bestD) { bestD = d; best = lm; }
+    }
+    if (best) { selectedId = best.id; renderDetail(); renderList(); drawBigMap(); }
+  });
+
+  function drawBigMap() {
+    const w = bigCanvas.width, h = bigCanvas.height;
+    bigCtx.fillStyle = '#0c1d29';
+    bigCtx.fillRect(0, 0, w, h);
+
+    // Subtle blueprint grid
+    bigCtx.strokeStyle = 'rgba(246,239,226,0.06)';
+    bigCtx.lineWidth = 1;
+    for (let x = 0; x < w; x += 36) { bigCtx.beginPath(); bigCtx.moveTo(x, 0); bigCtx.lineTo(x, h); bigCtx.stroke(); }
+    for (let y = 0; y < h; y += 36) { bigCtx.beginPath(); bigCtx.moveTo(0, y); bigCtx.lineTo(w, y); bigCtx.stroke(); }
+
+    // Student's Sports Park turf zone
+    const [spx, spy, s] = proj(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y, w, h);
+    bigCtx.fillStyle = 'rgba(56,141,82,0.36)';
+    bigCtx.strokeStyle = 'rgba(87,227,150,0.65)';
+    bigCtx.lineWidth = 1.5;
+    bigCtx.fillRect(spx - SPORTS_PARK_BOUNDS.w * s / 2, spy - SPORTS_PARK_BOUNDS.d * s / 2, SPORTS_PARK_BOUNDS.w * s, SPORTS_PARK_BOUNDS.d * s);
+    bigCtx.strokeRect(spx - SPORTS_PARK_BOUNDS.w * s / 2, spy - SPORTS_PARK_BOUNDS.d * s / 2, SPORTS_PARK_BOUNDS.w * s, SPORTS_PARK_BOUNDS.d * s);
+
+    // Custom added buildings
+    for (const cb of CUSTOM_BUILDINGS) {
+      const [bx, by] = proj(cb.x, cb.y, w, h);
+      bigCtx.fillStyle = 'rgba(246,239,226,0.22)';
+      bigCtx.fillRect(bx - cb.w * s / 2, by - cb.d * s / 2, cb.w * s, cb.d * s);
+    }
+
+    // Buggy express route polyline
+    bigCtx.strokeStyle = '#38d1c2';
+    bigCtx.lineWidth = 3;
+    bigCtx.setLineDash([7, 5]);
+    bigCtx.beginPath();
+    BUGGY_WORLD_POINTS.forEach((pt, i) => {
+      const c = worldToCampus(pt.x, pt.z);
+      const [rx, ry] = proj(c.east, c.north, w, h);
+      if (i === 0) bigCtx.moveTo(rx, ry);
+      else bigCtx.lineTo(rx, ry);
+    });
+    bigCtx.closePath();
+    bigCtx.stroke();
+    bigCtx.setLineDash([]);
+
+    // Student Plaza circle
+    const [cx0, cy0] = proj(0, 0, w, h);
+    bigCtx.fillStyle = 'rgba(166,72,51,0.45)';
+    bigCtx.strokeStyle = '#f4b844';
+    bigCtx.lineWidth = 2;
+    bigCtx.beginPath();
+    bigCtx.arc(cx0, cy0, Math.max(9, 29 * s), 0, Math.PI * 2);
+    bigCtx.fill(); bigCtx.stroke();
+
+    // Landmarks & labels
+    bigCtx.font = '700 10.5px system-ui,sans-serif';
+    bigCtx.textAlign = 'center';
+    for (const lm of CAMPUS_LANDMARKS) {
+      if (lm.id === 'sp-canteen') continue;
+      const dim = activeCat !== 'all' && lm.cat !== activeCat;
+      const [lx, ly] = proj(lm.x, lm.y, w, h);
+      bigCtx.globalAlpha = dim ? 0.25 : 1;
+      const isSel = lm.id === selectedId;
+      const isWp = activeWaypoint?.id === lm.id;
+      if (isSel || isWp) {
+        bigCtx.strokeStyle = isWp ? '#f4b844' : '#ffffff';
+        bigCtx.lineWidth = 2.5;
+        bigCtx.beginPath(); bigCtx.arc(lx, ly, 10, 0, Math.PI * 2); bigCtx.stroke();
+      }
+      bigCtx.fillStyle = CAT_COLORS[lm.cat] || '#fff';
+      bigCtx.beginPath(); bigCtx.arc(lx, ly, isSel ? 5.5 : 4.2, 0, Math.PI * 2); bigCtx.fill();
+      bigCtx.fillStyle = '#fff9eb';
+      bigCtx.fillText(lm.short, lx, ly - 8);
+    }
+    bigCtx.globalAlpha = 1;
+
+    // Live Buggy positions
+    const nowSec = getServerTimeSec();
+    for (let i = 0; i < BUGGY_COUNT; i++) {
+      const b = sampleBuggy(i, nowSec);
+      const c = worldToCampus(b.x, b.z);
+      const [bx, by] = proj(c.east, c.north, w, h);
+      bigCtx.fillStyle = '#38d1c2';
+      bigCtx.strokeStyle = '#0c1d29';
+      bigCtx.lineWidth = 2;
+      bigCtx.beginPath(); bigCtx.arc(bx, by, 6, 0, Math.PI * 2); bigCtx.fill(); bigCtx.stroke();
+    }
+
+    // Peers
+    for (const peer of getPeers()) {
+      const c = worldToCampus(peer.x, peer.z);
+      const [px, py] = proj(c.east, c.north, w, h);
+      bigCtx.fillStyle = '#ff92b2';
+      bigCtx.beginPath(); bigCtx.arc(px, py, 4, 0, Math.PI * 2); bigCtx.fill();
+    }
+
+    // Player live marker
+    const me = getPlayer();
+    if (me) {
+      const c = worldToCampus(me.x, me.z);
+      const [px, py] = proj(c.east, c.north, w, h);
+      bigCtx.fillStyle = '#f4b844';
+      bigCtx.strokeStyle = '#0c1d29';
+      bigCtx.lineWidth = 2;
+      bigCtx.beginPath(); bigCtx.arc(px, py, 7, 0, Math.PI * 2); bigCtx.fill(); bigCtx.stroke();
+    }
+  }
+
+  function drawMiniMap() {
+    const w = miniCanvas.width, h = miniCanvas.height;
+    const me = getPlayer();
+    miniCtx.fillStyle = '#0d202d';
+    miniCtx.fillRect(0, 0, w, h);
+    if (!me) return;
+    const mc = worldToCampus(me.x, me.z);
+    const scale = 0.24; // ~340m radius visible
+    const toMini = (east, north) => [w / 2 + (east - mc.east) * scale, h / 2 - (north - mc.north) * scale];
+
+    // Sports park green rectangle
+    const [spx, spy] = toMini(SPORTS_PARK_BOUNDS.x, SPORTS_PARK_BOUNDS.y);
+    miniCtx.fillStyle = 'rgba(56,141,82,0.4)';
+    miniCtx.fillRect(spx - SPORTS_PARK_BOUNDS.w * scale / 2, spy - SPORTS_PARK_BOUNDS.d * scale / 2, SPORTS_PARK_BOUNDS.w * scale, SPORTS_PARK_BOUNDS.d * scale);
+
+    // Buggy route loop
+    miniCtx.strokeStyle = 'rgba(56,209,194,0.85)';
+    miniCtx.lineWidth = 2;
+    miniCtx.beginPath();
+    BUGGY_WORLD_POINTS.forEach((pt, i) => {
+      const c = worldToCampus(pt.x, pt.z);
+      const [rx, ry] = toMini(c.east, c.north);
+      if (i === 0) miniCtx.moveTo(rx, ry);
+      else miniCtx.lineTo(rx, ry);
+    });
+    miniCtx.closePath();
+    miniCtx.stroke();
+
+    // SP circle
+    const [sx, sy] = toMini(0, 0);
+    miniCtx.fillStyle = 'rgba(166,72,51,0.7)';
+    miniCtx.beginPath(); miniCtx.arc(sx, sy, Math.max(4, 28 * scale), 0, Math.PI * 2); miniCtx.fill();
+
+    // Landmarks
+    for (const lm of CAMPUS_LANDMARKS) {
+      if (lm.id === 'sp-canteen') continue;
+      const [lx, ly] = toMini(lm.x, lm.y);
+      if (lx < -10 || lx > w + 10 || ly < -10 || ly > h + 10) continue;
+      miniCtx.fillStyle = CAT_COLORS[lm.cat] || '#fff';
+      miniCtx.beginPath(); miniCtx.arc(lx, ly, activeWaypoint?.id === lm.id ? 4.5 : 2.6, 0, Math.PI * 2); miniCtx.fill();
+    }
+
+    // Live buggies
+    const nowSec = getServerTimeSec();
+    for (let i = 0; i < BUGGY_COUNT; i++) {
+      const b = sampleBuggy(i, nowSec);
+      const bc = worldToCampus(b.x, b.z);
+      const [bx, by] = toMini(bc.east, bc.north);
+      miniCtx.fillStyle = '#38d1c2';
+      miniCtx.beginPath(); miniCtx.arc(bx, by, 3.8, 0, Math.PI * 2); miniCtx.fill();
+    }
+
+    // Player dot at center
+    miniCtx.fillStyle = '#f4b844';
+    miniCtx.strokeStyle = '#0d202d';
+    miniCtx.lineWidth = 2;
+    miniCtx.beginPath(); miniCtx.arc(w / 2, h / 2, 5, 0, Math.PI * 2); miniCtx.fill(); miniCtx.stroke();
+  }
+
+  function renderBuggyPanel() {
+    const sched = getBuggySchedule(getServerTimeSec());
+    buggyBody.innerHTML = '';
+    const intro = document.createElement('p');
+    intro.textContent = 'Electric shuttles run continuously around Block 17, Block 16 / FC2, Student Plaza, and AB3 / Om Xerox. Hop on directly or jump to any stop.';
+    buggyBody.append(intro);
+    const grid = document.createElement('div');
+    grid.className = 'card-grid two';
+    grid.style.marginTop = '12px';
+    for (const st of sched) {
+      const card = document.createElement('div');
+      card.className = 'ui-card';
+      card.innerHTML = `<h3>${st.name}</h3><p>${st.sub}</p><p><strong>${st.etaSec === 0 ? 'Buggy boarding now!' : 'Next buggy in ' + st.etaSec + ' s'}</strong></p>`;
+      const row = document.createElement('div');
+      row.className = 'row-actions';
+      const goBtn = document.createElement('button');
+      goBtn.type = 'button'; goBtn.className = 'btn-primary';
+      goBtn.textContent = 'Go to Stop';
+      goBtn.onclick = () => { onGoStop(st.id); buggyDlg.close(); };
+      const rideBtn = document.createElement('button');
+      rideBtn.type = 'button'; rideBtn.className = 'btn-secondary';
+      rideBtn.textContent = `Ride Buggy #${st.buggyIndex + 1}`;
+      rideBtn.onclick = () => { onBoardBuggy(st.buggyIndex); buggyDlg.close(); };
+      row.append(goBtn, rideBtn);
+      card.append(row);
+      grid.append(card);
+    }
+    buggyBody.append(grid);
+  }
+
+  function openMap() {
+    document.exitPointerLock?.();
+    onPause(true);
+    renderDetail();
+    renderList();
+    drawBigMap();
+    if (!mapDlg.open) mapDlg.showModal();
+  }
+  function openBuggy() {
+    document.exitPointerLock?.();
+    onPause(true);
+    renderBuggyPanel();
+    if (!buggyDlg.open) buggyDlg.showModal();
+  }
+
+  miniBtn.onclick = openMap;
+  mapDlg.querySelector('#map-close').onclick = () => mapDlg.close();
+  buggyDlg.querySelector('#buggy-close').onclick = () => buggyDlg.close();
+  mapDlg.onclose = () => onPause(false);
+  buggyDlg.onclose = () => onPause(false);
+
+  const mapDockBtn = document.querySelector('#map-button');
+  const buggyDockBtn = document.querySelector('#buggy-button');
+  if (mapDockBtn) mapDockBtn.onclick = openMap;
+  if (buggyDockBtn) buggyDockBtn.onclick = openBuggy;
+
+  // Keyboard shortcuts: [N] / [Tab] Map, [V] Buggy Transit Sheet
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.target;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+    if (document.querySelector('dialog[aria-label="Sign in with MIT College ID"]')) return;
+    if (e.code === 'KeyN') {
+      e.preventDefault();
+      if (mapDlg.open) mapDlg.close(); else openMap();
+    } else if (e.code === 'KeyV') {
+      e.preventDefault();
+      if (buggyDlg.open) buggyDlg.close(); else openBuggy();
+    }
+  });
+
+  let lastDraw = 0, lastBuggyDraw = 0;
+  function tick(now, ridingBuggyState) {
+    if (now - lastDraw > 120) {
+      lastDraw = now;
+      drawMiniMap();
+      if (mapDlg.open) drawBigMap();
+    }
+    if (buggyDlg.open && now - lastBuggyDraw > 1000) {
+      lastBuggyDraw = now;
+      renderBuggyPanel();
+    }
+    if (ridingBuggyState) {
+      rideHud.hidden = false;
+      const kmh = Math.round(ridingBuggyState.speedMps * 3.6);
+      rideHud.querySelector('#ride-title').textContent = `MIT Buggy #${ridingBuggyState.index + 1}`;
+      rideHud.querySelector('#ride-meta').textContent = ridingBuggyState.stopped
+        ? `At ${ridingBuggyState.atStop?.name || 'Stop'} · Departing in ${Math.ceil(ridingBuggyState.dwellLeft)}s`
+        : `${kmh} km/h · Next: ${ridingBuggyState.nextStop?.name || 'SP'}`;
+    } else {
+      rideHud.hidden = true;
+    }
+  }
+
+  return { openMap, openBuggy, tick, isOpen: () => mapDlg.open || buggyDlg.open };
+}

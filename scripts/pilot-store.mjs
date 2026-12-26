@@ -61,7 +61,8 @@ export function confirmIntent(id,key,context){
 
 for(let id=1;id<=16;id++)db.prepare('INSERT OR IGNORE INTO accounts VALUES (?,?)').run(id,JSON.stringify({id,collegeId:'',name:`Student ${id}`,bio:'',course:'BTech',branch:'Undecided',year:'',shareYear:false,shirt:id%2?'charcoal':'lilac',blocked:[],friends:[],requests:[],balance:120,ledger:[{amount:120,reason:'Welcome',time:Date.now()}],inventory:{chai:0,noodles:0,umbrella:0},meters:{chai:0,noodles:0},decay:0,napEnd:0,lockEnd:0,status:'active',effects:true,recent:[]}));
 
-export const getAccount=id=>{const row=db.prepare('SELECT data FROM accounts WHERE id=?').get(id);return row?JSON.parse(row.data):null;};
+const accountLookup=db.prepare('SELECT data FROM accounts WHERE id=?');
+export const getAccount=id=>{const row=accountLookup.get(id);return row?JSON.parse(row.data):null;};
 export const saveAccount=a=>db.prepare('UPDATE accounts SET data=? WHERE id=?').run(JSON.stringify(a),a.id);
 export const transaction=fn=>{db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}};
 export const blocked=(a,b)=>a.blocked.includes(b.id)||b.blocked.includes(a.id);

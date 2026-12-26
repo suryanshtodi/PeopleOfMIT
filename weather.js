@@ -120,7 +120,8 @@ export function createSkyDome({ radius = 82 } = {}) {
     fog: false,
   });
   const mesh = new T.Mesh(geo, mat);
-  mesh.renderOrder = -1;
+  // Draw after opaque surfaces so hidden sky pixels skip the cloud shader.
+  mesh.renderOrder = 10;
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -216,7 +217,7 @@ export function createMonsoonWeather(scene, {
         float shelterAlpha = 1.0;
         if (uShelter > 0.5 && worldPos.y < 5.3) {
           float radial = length(worldPos.xz);
-          if (radial > 20.5) {
+          if (radial > 20.5 && radial < 28.0) {
             float deg = mod(degrees(atan(worldPos.z, worldPos.x)) + 360.0, 360.0);
             bool covered = (deg >= 7.0 && deg <= 119.0) || (deg >= 187.0 && deg <= 299.0);
             if (covered) {
@@ -452,6 +453,7 @@ export function createMonsoonWeather(scene, {
 
   function update(dt, {
     anchorX = 0,
+    anchorY = 0,
     anchorZ = 0,
     reducedMotion = false,
     paused = false,
@@ -468,7 +470,7 @@ export function createMonsoonWeather(scene, {
     rainMat.uniforms.uTime.value = weatherTime;
     rainMat.uniforms.uIntensity.value = state.rain;
     rainMat.uniforms.uWind.value.set(state.windX, state.windZ);
-    rainMat.uniforms.uAnchor.value.set(anchorX, boxHeight * 0.46, anchorZ);
+    rainMat.uniforms.uAnchor.value.set(anchorX, anchorY + boxHeight * 0.46, anchorZ);
 
     rippleMat.uniforms.uTime.value = weatherTime;
     rippleMat.uniforms.uIntensity.value = state.rain;

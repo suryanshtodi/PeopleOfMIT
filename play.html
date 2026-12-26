@@ -56,6 +56,7 @@
       border:1px solid rgba(245,185,66,.35);
     }
     #fps-badge{background:rgba(91,138,104,.25);border-color:rgba(130,214,154,.4);color:#c7f4d2}
+    #map-credit{position:fixed;bottom:3px;left:6px;padding:2px 4px;color:#fff;font:10px system-ui;background:#11201ab3;border-radius:3px;z-index:2}
     #status{font-size:13px;color:#e9f1f4;margin:5px 0 0;font-weight:500}
     .keys{font-size:11.5px;color:#a9c2cb;margin:4px 0 0;line-height:1.4}
     body.hide-hints .keys,body.hide-hints .kbd-badge{display:none!important}
@@ -352,8 +353,65 @@
       .hud-btn{padding:8px 10px;min-height:36px;font-size:12px}
       .card-grid.two,.shortcut-grid{grid-template-columns:1fr}
     }
+    /* Interactive Campus Mini-Map, Full Map Dialog & Buggy Ride HUD */
+    #mini-map-btn{
+      position:fixed;left:14px;bottom:24px;z-index:3;padding:5px;border-radius:16px;
+      background:rgba(13,28,39,.84);border:1px solid rgba(246,239,226,.22);
+      backdrop-filter:blur(12px);box-shadow:0 10px 28px rgba(6,16,24,.38);
+      display:flex;flex-direction:column;align-items:center;gap:4px;
+    }
+    #mini-map{width:136px;height:136px;border-radius:12px;display:block}
+    .mini-label{font-size:11px;font-weight:700;color:#fff7e8;display:inline-flex;align-items:center;gap:5px}
+    #campus-map-dialog{width:min(960px,96vw)}
+    .map-layout{display:grid;grid-template-columns:1.2fr .9fr;gap:14px;padding:16px;background:#f5efe2;max-height:76dvh;overflow:auto}
+    .map-canvas-wrap{display:flex;flex-direction:column;gap:8px}
+    #big-campus-map{width:100%;height:auto;border-radius:14px;border:1px solid #294658;cursor:crosshair;background:#0c1d29}
+    .map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;font-weight:600;color:#2c3a44}
+    .map-legend span{display:inline-flex;align-items:center;gap:5px}
+    .map-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+    .map-side{display:flex;flex-direction:column;gap:10px;min-height:0}
+    .map-cats{display:flex;flex-wrap:wrap;gap:5px}
+    .map-list{display:grid;gap:5px;max-height:330px;overflow:auto;padding-right:4px}
+    .map-item{display:flex;align-items:center;gap:9px;min-height:36px;padding:6px 10px;border-radius:10px;background:#fff;border:1px solid #dfd3be;color:#1e262e;font-size:12.5px;font-weight:600;text-align:left}
+    .map-item i{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+    .map-item.active{background:#122a3a;color:#fff8ea;border-color:#122a3a}
+    #buggy-hud{
+      position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:4;
+      display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:10px;
+      padding:10px 14px;border-radius:16px;background:rgba(13,43,46,.90);
+      border:1px solid rgba(56,209,194,.45);backdrop-filter:blur(14px);
+      color:#fff9ec;box-shadow:0 12px 32px rgba(6,16,24,.42);max-width:94vw;
+    }
+    #buggy-hud[hidden]{display:none}
+    .ride-info{display:flex;flex-direction:column;line-height:1.25}
+    .ride-info strong{font-size:13.5px;color:#ffe4a3}
+    .ride-info span{font-size:12px;color:#cfeae7}
+    .ride-stops{display:flex;gap:5px;flex-wrap:wrap}
+    .ride-stop-btn{min-height:32px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:600}
+    .ride-stop-btn:hover{background:rgba(56,209,194,.32)}
+    @media(max-width:780px){
+      .map-layout{grid-template-columns:1fr}
+      #mini-map-btn{left:12px;top:auto;bottom:142px;padding:4px}
+      #mini-map{width:76px;height:76px}
+      .mini-label .kbd-badge{display:none}
+    }
+    @media(pointer:coarse){
+      #mini-map-btn{left:12px;bottom:144px}
+      #mini-map{width:72px;height:72px}
+    }
   </style>
-</head>
+<style>
+@media(pointer:coarse),(max-width:740px){
+#hud-dock .kbd-badge,footer .kbd-badge,#party-button,#people-button,#settings-button,#help-button{display:none}
+#hud-dock{top:86px;bottom:auto;right:12px;max-width:calc(100vw - 24px)}
+#wheel-button{touch-action:none}
+#hud-toast{bottom:145px;width:max-content;max-width:88vw;pointer-events:none}
+#notice-board-dialog .bal-pill{display:none}
+#notice-board-dialog .dlg-head{padding:12px}
+#notice-board-dialog .dlg-sub{display:none}
+}
+@media(pointer:coarse) and (orientation:landscape){#hud-dock{top:10px}}
+</style></head>
 <body>
   <header>
     <div class="hud-title-row">
@@ -367,9 +425,12 @@
     <p class="keys">WASD / Arrows move · Shift run · Space jump · E sit · C canteen · O settings</p>
     <p class="keys" id="camera-hint">Click plaza to look · Esc releases cursor</p>
   </header>
+  <a id="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a>
 
   <nav id="hud-dock" aria-label="Quick menu shortcuts">
     <button type="button" class="hud-btn accent" id="shop-button" aria-label="Open Canteen">Canteen <kbd class="kbd-badge" aria-hidden="true">C</kbd></button>
+    <button type="button" class="hud-btn" id="map-button" aria-label="Open Campus Map">Map <kbd class="kbd-badge" aria-hidden="true">N</kbd></button>
+    <button type="button" class="hud-btn" id="buggy-button" aria-label="Open Buggy Transit">Buggy <kbd class="kbd-badge" aria-hidden="true">V</kbd></button>
     <button type="button" class="hud-btn" id="wheel-button" aria-label="Hold to open inventory wheel">Wheel <kbd class="kbd-badge" aria-hidden="true">Q</kbd></button>
     <button type="button" class="hud-btn" id="pilot-menu" aria-label="People & backpack">Menu <kbd class="kbd-badge" aria-hidden="true">M</kbd></button>
     <button type="button" class="hud-btn" id="party-button" aria-label="Open Party">Party <kbd class="kbd-badge" aria-hidden="true">P</kbd></button>

@@ -455,7 +455,12 @@
       .shade{background:linear-gradient(180deg,rgba(10,24,35,.68) 0%,rgba(10,24,35,.82) 55%,var(--slate-deep) 100%)}
     }
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-  </style>
+  @media(max-width:860px){
+.hero-body{padding-bottom:24px}
+.scene-tools{position:relative;inset:auto;width:90%;margin:0 auto 22px;align-items:flex-start}
+.scene-tools>*{max-width:100%;flex-wrap:wrap}
+}
+</style>
 </head>
 <body>
   <main>
@@ -479,7 +484,7 @@
           <span id="live-status">Student Plaza, Manipal · Loading live status</span>
         </div>
         <h1>Meet at the plaza.</h1>
-        <p class="lead">Class is done. Sign in with your MIT College ID, walk the circular steps with up to 16 friends per courtyard, and grab hot chai or noodles from the arcade canteen.</p>
+        <p class="lead">Walk the real MIT Manipal campus in 3D — Blocks 1–22, AB1–AB5, Student Plaza, Sports Park, Om Xerox, FC1, FC2, Adithya &amp; Apoorva Mess, plus a fast electric buggy loop.</p>
         <div class="campus-line-wrap">
           <p class="campus-line" id="campus-line" aria-live="polite">Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”</p>
           <button class="line-next" id="next-line" type="button" aria-label="Next campus line">Next ↻</button>
@@ -527,13 +532,13 @@
               <h3>Arcade canteen</h3>
               <p>Visit the lantern-lit kiosk for chai, noodles, and a monsoon umbrella charm using free daily Machaas.</p>
             </button>
-            <button type="button" class="feature" data-feature="party" data-jump="steps" aria-pressed="false">
-              <h3>Party rooms</h3>
-              <p>Add friends, form a party, and hop together across three 16-player plaza rooms.</p>
+            <button type="button" class="feature" data-feature="buggy" data-jump="overview" aria-pressed="false">
+              <h3>Campus Buggy Express</h3>
+              <p>3 fast electric shuttles looping Block 17 ⇄ Block 16/FC2 ⇄ Student Plaza ⇄ AB3 / Om Xerox.</p>
             </button>
-            <button type="button" class="feature" data-feature="fps" data-jump="archway" aria-pressed="false">
-              <h3>Built-in FPS settings</h3>
-              <p>Switch between Low, Balanced, High, or Auto graphics anytime and view live frame rates.</p>
+            <button type="button" class="feature" data-feature="map" data-jump="steps" aria-pressed="false">
+              <h3>Full MIT Manipal Map</h3>
+              <p>Hostels 1–7, 9, 10, 13–22, AB1–AB5, Student’s Sports Park, FC1, FC2, Adithya &amp; Apoorva Mess.</p>
             </button>
           </div>
           <div class="feature-preview" id="feature-preview" aria-live="polite">
@@ -560,7 +565,9 @@
           <ul class="key-list" id="key-list">
             <li data-keys="w,a,s,d,arrowup,arrowdown,arrowleft,arrowright" data-msg="Walking across the circular courtyard…"><span>Walk around</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
             <li data-keys="shift, " data-msg="Sprinting / jumping over the plaza steps!"><span>Sprint / Jump</span><span><kbd>Shift</kbd> / <kbd>Space</kbd></span></li>
-            <li data-keys="e" data-msg="Sitting down on the Student Plaza steps."><span>Sit or stand on steps</span><span><kbd>E</kbd></span></li>
+            <li data-keys="e" data-msg="Sitting down on the Student Plaza steps or boarding the buggy!"><span>Sit / Board Buggy</span><span><kbd>E</kbd></span></li>
+            <li data-keys="n" data-msg="Opening the interactive MIT Manipal Campus Map (Blocks 1–22 &amp; Messes)."><span>Campus Map</span><span><kbd>N</kbd></span></li>
+            <li data-keys="v" data-msg="Opening live MIT Buggy Express schedule (17 ⇄ 16/FC2 ⇄ SP ⇄ AB3)."><span>Buggy Express</span><span><kbd>V</kbd></span></li>
             <li data-keys="c" data-msg="Opening the Chai &amp; Noodles canteen menu."><span>Open Canteen shop</span><span><kbd>C</kbd></span></li>
             <li data-keys="f" data-msg="Opening People &amp; Friends list."><span>People &amp; Friends</span><span><kbd>F</kbd></span></li>
             <li data-keys="p" data-msg="Opening Party rooms (up to 16 per plaza)."><span>Party rooms</span><span><kbd>P</kbd></span></li>
@@ -631,8 +638,8 @@
     const FEATURE_COPY={
       signin:{label:'College ID sign-in',text:'Sign in once with your MIT registration ID so friends can find you by real name.',jump:'overview',cta:'View full plaza ↑'},
       canteen:{label:'Arcade canteen',text:'Approach the orange kiosk sign to sip chai, eat noodles, or grab a monsoon umbrella charm.',jump:'canteen',cta:'Look at kiosk ↑'},
-      party:{label:'Party rooms',text:'Invite friends, lead a party, and hop together across three 16-player plaza rooms.',jump:'steps',cta:'Look at steps ↑'},
-      fps:{label:'Built-in FPS settings',text:'Pick Low, Balanced, High, or Auto graphics and monitor live frame rates anytime.',jump:'archway',cta:'Look at arches ↑'}
+      buggy:{label:'Campus Buggy Express',text:'Hop onto the coastal-teal electric buggy from Block 17 or Block 16/FC2 to zip straight to SP and AB3.',jump:'overview',cta:'View full plaza ↑'},
+      map:{label:'Full MIT Manipal Map',text:'Press N in-game for the interactive campus map with Blocks 1–22, AB1–AB5, Sports Park, Om Xerox, and all messes.',jump:'steps',cta:'Look at steps ↑'},
     };
     const featureCards=[...document.querySelectorAll('.feature[data-feature]')];
     const previewBox=document.querySelector('#feature-preview');

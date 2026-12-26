@@ -609,7 +609,9 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
         ['Walk / Strafe','W A S D / Arrows'],
         ['Sprint','Shift'],
         ['Jump','Space'],
-        ['Sit / Stand on steps','E'],
+        ['Sit / Stand / Board Buggy','E'],
+        ['Campus Map (Blocks 1–22)','N'],
+        ['MIT Buggy Express','V'],
         ['Open Canteen shop','C'],
         ['Open Menu / Profile','M'],
         ['Open People & Friends','F'],
@@ -858,7 +860,8 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
   }
 
   return next=>{
+    const changed=next.nearShop!==state.nearShop||next.shopDistance!==state.shopDistance;
     state=next;
-    shop.innerHTML=(next.nearShop?'At Canteen ':'Canteen · '+next.shopDistance+' m ')+'<kbd class="kbd-badge" aria-hidden="true">C</kbd>';
+    if(changed)shop.innerHTML=(next.nearShop?'At Canteen ':'Canteen · '+next.shopDistance+' m ')+'<kbd class="kbd-badge" aria-hidden="true">C</kbd>';
   };
 }
