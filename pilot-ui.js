@@ -46,7 +46,8 @@ function showToast(text){
 
 export async function chooseAccount(tryJoin){
   const hosted=document.body.hasAttribute('data-hosted');
-  const invite=hosted&&(await fetch('/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>({}))).access==='invite';
+  const invite=hosted&&(location.hash.startsWith('#pass=')||
+    (await fetch('/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>({access:'invite'}))).access==='invite');
   const pass=invite?new URLSearchParams(location.hash.slice(1)).get('pass'):'';
   if(pass)history.replaceState(null,'',location.pathname);
   let saved={};

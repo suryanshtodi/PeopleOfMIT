@@ -3,7 +3,7 @@ import {chromium, devices} from '@playwright/test';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
-import {getBuggySchedule} from '../buggy.mjs';
+import {BUGGY_STOP_WORLD,getBuggySchedule} from '../buggy.mjs';
 import {mkdir} from 'node:fs/promises';
 const edge=process.env.TEST_LOCAL_EDGE==='1';
 const passes=JSON.parse(process.env.TEST_PASSES||'null');
@@ -30,8 +30,9 @@ try{
     await page.route('**/play.js',async route=>{
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text())+`
+      window.exitTest=()=>post("/leave");
       window.aim=(d)=>{angle=-Math.PI/2-d*Math.PI/180;pitch=.17};
-      window.probe=()=>({self,me:realtimePlayers.get(self),ride:ridingBuggyId,active:buggies.fleet[ridingBuggyId]?.state,server:[...realtimePlayers.values()].map(({id,x,y,z})=>({id,x,y,z})),
+      window.probe=()=>({time:(performance.now()-clockOffset)/1000,self,me:realtimePlayers.get(self),ride:ridingBuggyId,active:buggies.fleet[ridingBuggyId]?.state,server:[...realtimePlayers.values()].map(({id,x,y,z})=>({id,x,y,z})),
          rendered:[...avatars].map(([id,a])=>({id,...a.root.position})),
          tiles:scene.children.filter(o=>o.name?.endsWith('.glb')&&o.visible).map(o=>o.name),calls:renderer.info.render.calls});
       `});
@@ -74,10 +75,11 @@ try{
     await page.screenshot({path:out+'/map-'+i+'.png',scale:'css'});
     await page.locator('#map-close').click();
     await page.locator('#buggy-button').click();
+    assert.equal(await page.locator('#buggy-body .ui-card').count(),BUGGY_STOP_WORLD.length,'Published stop count');
     await page.screenshot({path:out+'/transit-'+i+'.png',scale:'css'});
   });
   await both(page=>page.waitForFunction(()=>window.probe().server.length>=2));
-  const plan=getBuggySchedule(Date.now()/1000).filter(s=>s.etaSec>=6).sort((a,b)=>a.etaSec-b.etaSec)[0];
+  const plan=getBuggySchedule(await desk.evaluate(()=>window.probe().time)).filter(s=>s.etaSec>=6).sort((a,b)=>a.etaSec-b.etaSec)[0];
   console.log('Meet at',plan.id,plan.etaSec);
   await both(async(page,i)=>{
     const card=page.locator('#buggy-body .ui-card').filter({has:page.getByRole('heading',{name:plan.name,exact:true})});
@@ -110,4 +112,5 @@ try{
   await mobile.waitForTimeout(400);
   await mobile.screenshot({path:out+'/landscape.png',scale:'css'});
   assert.deepEqual(issues,[]);
+  await both(page=>page.evaluate(()=>window.exitTest().then(r=>r.ok)).then(ok=>assert.ok(ok)));
 }finally{await browser?.close();server?.kill()}

@@ -31,7 +31,8 @@
     "staging": {
       "name": "peopleofmit-staging",
       "vars": {
-        "ALLOWED_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev"
+        "ALLOWED_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev",
+        "PLAYTEST_ORIGIN": ""
       },
       "durable_objects": {
         "bindings": [
@@ -93,7 +94,8 @@
     "local": {
       "name": "peopleofmit-local",
       "vars": {
-        "ALLOWED_ORIGIN": "http://127.0.0.1:8787,http://localhost:8787"
+        "ALLOWED_ORIGIN": "http://127.0.0.1:8787,http://localhost:8787",
+        "PLAYTEST_ORIGIN": ""
       },
       "durable_objects": {
         "bindings": [

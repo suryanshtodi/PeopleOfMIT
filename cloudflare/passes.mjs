@@ -13,6 +13,17 @@ if(action==='init'){
 }
 const data=JSON.parse(await readFile(path,'utf8'));
 if(action==='test'){
+  const files=['drive.mjs','campus-ui.mjs','buggy.mjs','campus-surface.mjs','public/models/campus/manifest.json'];
+  await Promise.all(files.map(async file=>{
+    const expected=await readFile('.web-assets/'+file);
+    for(let attempt=0;attempt<12;attempt++){
+      const response=await fetch(site+'/'+file,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+      if(response.ok&&Buffer.from(await response.arrayBuffer()).equals(expected))return;
+      await new Promise(resolve=>setTimeout(resolve,2500));
+    }
+    throw Error('Staging is still serving a different build of '+file);
+  }));
+  console.log('Route, menu, coordinate frame and model manifest match staging');
   process.env.TEST_LOCAL_EDGE='1';
   process.env.TEST_SITE=site;
   process.env.TEST_PASSES=JSON.stringify(data.players.slice(-2).map(p=>p.pass));

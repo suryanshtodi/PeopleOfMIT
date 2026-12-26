@@ -14,7 +14,8 @@
     "cf:assets": "node scripts/prepare-web.mjs",
     "test:edge": "npm run cf:assets && node cloudflare/check.mjs",
     "test:friends": "npm run cf:assets && node cloudflare/friends.test.mjs",
-    "cf:friends": "wrangler deploy --env staging --secrets-file data/staging/bindings.json"
+    "cf:friends": "wrangler deploy --env staging --secrets-file data/staging/bindings.json",
+    "test:entry": "npm run cf:assets && node cloudflare/entry.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "6.0.0",
