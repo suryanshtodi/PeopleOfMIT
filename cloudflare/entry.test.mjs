@@ -6,6 +6,8 @@ const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 assert.equal(config.name,config.env.production.name);
 assert.equal(config.vars.PLAYTEST_ORIGIN,config.env.staging.vars.ALLOWED_ORIGIN);
 assert.deepEqual(config.vars,config.env.production.vars);
+assert.deepEqual(config.services,config.env.production.services);
+assert.equal(config.services.find(s=>s.binding==='PILOT')?.service,config.env.staging.name);
 
 const port=8789;
 const worker=await unstable_dev(config.main,{config:'wrangler.jsonc',env:'production',ip:'127.0.0.1',port,persist:false,local:true,logLevel:'error'});
@@ -21,7 +23,7 @@ try{
     assert.equal(link.status,302);
     assert.equal(link.headers.get('location'),config.vars.PLAYTEST_ORIGIN+'/play');
   }
-  for(const path of ['/data/staging/roster.json','/.dev.vars','/cloudflare/accounts.mjs','/admin']){
+  for(const path of ['/data/staging/roster.json','/data/staging/owner.txt','/data/staging/bindings.json','/.dev.vars','/cloudflare/accounts.mjs','/admin','/owner']){
     assert.equal((await fetch(origin+path)).status,404);
   }
   console.log('Main landing and private play redirects passed locally.');

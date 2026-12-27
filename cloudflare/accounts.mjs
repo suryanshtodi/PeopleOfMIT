@@ -7,6 +7,7 @@ const reply=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Cont
 const invalid=()=>reply({error:'Open your private invite link and confirm you are 18 or older.'},403);
 const expired=()=>reply({error:'Session ended. Open your invite to play again.'},401);
 const rooms=['plaza-1','plaza-2','plaza-3'];
+const ownerId=1000000;
 const deadline=180000;
 const encode=new TextEncoder();
 
@@ -41,7 +42,8 @@ export class PilotAccounts extends DurableObject {
   }
 
   valid(p){
-    return Date.now()-p.seen<deadline&&this.passes[p.id-1]?.hash===p.hash;
+    const expected=p.id===ownerId?this.env.PLAZA_OWNER_HASH:this.passes[p.id-1]?.hash;
+    return !!expected&&Date.now()-p.seen<deadline&&expected===p.hash;
   }
 
   drop(key){
@@ -72,19 +74,20 @@ export class PilotAccounts extends DurableObject {
     if(body.adult!==true||typeof body.pass!=='string'||!/^[\w-]{32}$/.test(body.pass))return invalid();
     const digest=await crypto.subtle.digest('SHA-256',encode.encode(body.pass));
     const hash=btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-    const id=this.passes.findIndex(pass=>pass.hash===hash)+1;
+    const owner=hash===this.env.PLAZA_OWNER_HASH;
+    const id=owner?ownerId:this.passes.findIndex(pass=>pass.hash===hash)+1;
     if(!id)return invalid();
     const {saveAccount,validateRealName,SHIRT_PALETTE}=this.store;
     const fullName=validateRealName(body.fullName);
     const remove=[...this.players].filter(([,p])=>p.id===id);
-    const room=rooms.find(r=>[...this.players.values()].filter(p=>p.id!==id&&p.room===r).length<16);
+    const room=owner?'studio':rooms.find(r=>[...this.players.values()].filter(p=>p.id!==id&&p.room===r).length<16);
     if(!room)return reply({error:'Every room is full. Try again shortly.'},409);
     let a=this.store.getAccount(id);
     if(!a){
       a=this.store.newAccount(id,fullName);
     }
     if(a.status!=='active')return invalid();
-    a.collegeVerified=this.passes[id-1].student===true;
+    a.collegeVerified=!owner&&this.passes[id-1].student===true;
     a.name=fullName;
     if(SHIRT_PALETTE.includes(body.shirt))a.shirt=body.shirt;
     saveAccount(a);
@@ -93,7 +96,7 @@ export class PilotAccounts extends DurableObject {
     this.players.set(token,p);
     this.save();
     if(updates.length)await this.notify(updates);
-    return reply({token,id,name:a.name,room,realtimeUrl:'/realtime',realtimeToken:await this.ticket(p)});
+    return reply({token,id,name:a.name,owner,room,realtimeUrl:'/realtime',realtimeToken:await this.ticket(p)});
   }
 
   async fetch(request){
@@ -113,7 +116,7 @@ export class PilotAccounts extends DurableObject {
     }
     const proof=await verify(request.headers.get('x-plaza-position'),this.env.PLAZA_REALTIME_SECRET,'position');
     for(const [key,p] of this.players)if(!this.valid(p))this.drop(key);
-    if(path==='/status')return reply({open:true,online:this.players.size,access:'invite'});
+    if(path==='/status')return reply({open:true,online:[...this.players.values()].filter(p=>p.room!=='studio').length,access:'invite'});
     const key=request.headers.get('authorization'),p=this.players.get(key);
     try{
       if(path==='/join')return await this.join(body);
@@ -131,15 +134,40 @@ export class PilotAccounts extends DurableObject {
       }
       const current=proof?.uid===String(p.id)&&proof.room===p.room&&proof.epoch===p.epoch&&Math.abs(Date.now()-proof.iat)<10000;
       const nearShop=current&&proof.y<2&&Math.hypot(proof.x-24.05*Math.cos(223*Math.PI/180),proof.z-24.05*Math.sin(223*Math.PI/180))<2.2;
-      const context={nearShop,room:p.room,epoch:p.epoch};
+      const owner=p.id===ownerId;
+      const context={nearShop:owner||nearShop,room:p.room,epoch:p.epoch};
       const {getAccount,accountAction,settle,issueIntent,confirmIntent}=this.store;
       let result;
       const prior=new Map([...this.players.values()].map(q=>[q,q.room]));
+      if(path==='/owner'){
+        if(!owner)return reply({error:'Owner pass required'},403);
+        if(body.type==='visit'){
+          const spot=await this.env.ROOMS.getByName(p.room).visit(String(p.id),p.epoch,body.destination);
+          return spot?reply(spot):reply({error:'No clear landing here. Try another spot.'},400);
+        }
+        const a=settle(getAccount(p.id));
+        if(body.type==='kit'){
+          const amount=Math.max(0,1000-a.balance);
+          if(amount)a.ledger.push({amount,reason:'Owner test credit',time:Date.now()});
+          a.balance+=amount;
+          for(const item of ['chai','noodles'])a.inventory[item]=Math.max(10,a.inventory[item]);
+          a.inventory.umbrella=1;
+        }else if(body.type==='recover'){
+          Object.assign(a,{meters:{chai:0,noodles:0},napEnd:0,lockEnd:0,decay:0,useStart:0,useEnd:0,lastUsed:''});
+        }else throw Error('Unknown owner action');
+        this.store.saveAccount(a);
+        result={ok:true};
+      }
       if(path==='/intent')return reply(issueIntent(p.id,body,context));
       if(path==='/confirm')result=confirmIntent(p.id,body.intent,context);
       if(path==='/party'){
         if(!body.type)return reply(this.parties.state(p.id));
-        result=this.parties.action(p.id,body);
+        if(body.type==='solo'){
+          if(!owner)return reply({error:'Owner pass required'},403);
+          if(this.parties.state(p.id).party)throw Error('Leave the party before testing solo.');
+          Object.assign(p,{room:'studio',epoch:crypto.randomUUID()});
+          result=this.parties.state(p.id);
+        }else result=this.parties.action(p.id,body);
         this.save();
       }
       if(path==='/account'){
@@ -154,7 +182,7 @@ export class PilotAccounts extends DurableObject {
       }
       const updates=[];
       for(const [q,fromRoom] of prior){
-        if(q.room!==fromRoom||q===p&&path==='/account'){
+        if(q.room!==fromRoom||q===p&&(path==='/account'||path==='/owner')){
           updates.push({fromRoom,uid:q.id,toRoom:q.room,token:await this.ticket(q)});
         }
       }

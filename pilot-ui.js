@@ -1,4 +1,5 @@
 import {checkProfanity} from './profanity-filter.js';
+import {CAMPUS_LANDMARKS} from './campus-data.mjs';
 
 const SETTINGS_KEY='plaza-settings-v1';
 const SIGNIN_CACHE_KEY='plaza-last-signin';
@@ -213,7 +214,7 @@ export async function chooseAccount(tryJoin){
   });
 }
 
-export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=()=> ''){
+export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=()=> '',owner=null){
   let state={},account=null,busy=false,activeTab='Profile',confirmOpen=false,inspectTargetId=null;
   const TABS=[
     ['Profile','1'],
@@ -223,6 +224,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     ['Settings','5'],
     ['Inventory','6']
   ];
+  if(owner)TABS.unshift(['God Mode','7']);
 
   const shop=document.querySelector('#shop-button');
   const menuBtn=document.querySelector('#pilot-menu');
@@ -233,6 +235,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
 
   const dialog=document.createElement('dialog');
   dialog.setAttribute('aria-label','Student Plaza menu');
+  if(owner)dialog.classList.add('owner-menu');
   dialog.innerHTML=`
     <div class="dlg-shell">
       <div class="dlg-head">
@@ -359,7 +362,47 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     else if(!account)await refresh();
     section.replaceChildren();
 
-    if(tab==='Profile'){
+    if(tab==='God Mode'&&owner){
+      const panel=node('div','',section,'owner-panel');
+      const solo=state.room==='studio';
+      const room=node('div','',panel,'owner-room');
+      node('strong',solo?'Solo room':'Playing in '+state.room,room);
+      act(solo?'Join friends':'Go solo',async()=>{
+        if(solo)return openTab('Party');
+        await api({type:'solo'},token,'/party');
+        dialog.close();
+      },room);
+      const travel=node('div','',panel,'owner-travel');
+      const field=node('label','Teleport to',travel,'field');
+      const select=node('select','',field);
+      for(const [cat,title] of Object.entries({hub:'Student Plaza',academic:'Academic blocks',mess:'Food courts and messes',hostel:'Hostels',sports:'Sports',shop:'Shops'})){
+        const group=node('optgroup','',select);
+        group.label=title;
+        for(const lm of CAMPUS_LANDMARKS.filter(l=>l.cat===cat&&l.id!=='sp-canteen'))group.append(new Option(lm.name,lm.id));
+        if(cat==='hub')for(const [id,name] of [['sp-canteen','Chai counter'],['steps','Seating steps'],['upper-left','Left balcony'],['upper-right','Right balcony']])group.append(new Option(name,id));
+      }
+      select.value=owner.destination;
+      act('Go',async()=>{await owner.visit(select.value);dialog.close();},travel,'btn-primary');
+      act('Fly over campus',()=>{owner.fly();dialog.close();},travel);
+      const sky=node('div','',panel,'owner-sky');
+      node('h3','Weather on this screen',sky);
+      const modes=node('div','',sky,'row-actions');
+      for(const [label,time] of [['Auto',null],['Clear',0],['Drizzle',24],['Storm',66]]){
+        const btn=act(label,()=>{
+          owner.weather=time;
+          for(const b of modes.children)b.setAttribute('aria-pressed',String(b===btn));
+        },modes);
+        btn.setAttribute('aria-pressed',String(owner.weather===time));
+      }
+      const kit=node('div','',panel,'owner-kit');
+      node('h3','Test inventory',kit);
+      node('p','Restock to 1,000 Machaas, 10 chai, 10 noodles and an umbrella. You can use the canteen anywhere.',kit);
+      const actions=node('div','',kit,'row-actions');
+      act('Restock',async()=>{await api({type:'kit'},token,'/owner');await refresh();setMsg('Test inventory stocked.',true);},actions,'btn-primary');
+      act('Clear effects',async()=>{await api({type:'recover'},token,'/owner');setMsg('Effects and cooldown cleared.',true);},actions);
+      act('Open canteen',()=>openTab('Canteen'),actions);
+      act('Sign out',async()=>{await api({},token,'/leave');location.reload();},panel,'owner-exit');
+    }else if(tab==='Profile'){
       const card=node('div','',section,'ui-card');
       const title=node('h3',account.name,card);
       if(account.collegeVerified){
@@ -494,7 +537,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     }else if(tab==='Canteen'){
       const statusCard=node('div','',section,'ui-card');
       node('h3',`${account.balance} Machaas`,statusCard);
-      node('p',state.nearShop?'You are at the Chai & Noodles kiosk counter. Ready to order!':`Walk to the lantern-lit canteen kiosk (${state.shopDistance??'?'} m away) to buy or enjoy items.`,statusCard);
+      node('p',owner?'Owner access · Order and use items anywhere.':state.nearShop?'You are at the Chai & Noodles kiosk counter. Ready to order!':`Walk to the lantern-lit canteen kiosk (${state.shopDistance??'?'} m away) to buy or enjoy items.`,statusCard);
       const topRow=node('div','',statusCard,'row-actions');
       if(sessionStorage.getItem('plaza-pending-'+account.id))act('Resume pending confirmation',()=>purchasePrompt(),topRow,'btn-primary');
       act('Claim daily 30 Machaas',()=>purchasePrompt('refill'),topRow,'btn-primary');
@@ -535,7 +578,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
         const count=account.inventory?.[item]||0,row=node('div','',card,'row-actions');
         node('p',`${item[0].toUpperCase()+item.slice(1)} · ${count} owned${item==='umbrella'&&account.equipped==='umbrella'?' · equipped':''}`,row);
         if(item==='umbrella'&&count)act(account.equipped==='umbrella'?'Unequip':'Equip',async()=>{await api({type:'equip',item:account.equipped==='umbrella'?'none':'umbrella'});await show('Inventory');},row,'btn-secondary');
-        if(item!=='umbrella'&&count)act('Use at canteen',()=>openTab('Canteen'),row,'btn-secondary');
+        if(item!=='umbrella'&&count)act(owner?'Use now':'Use at canteen',()=>owner?purchasePrompt('use',item):openTab('Canteen'),row,'btn-secondary');
       }
       act('Visit canteen shop',()=>openTab('Canteen'),card,'btn-primary');
 
@@ -693,7 +736,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     nav.append(b);
   }
 
-  menuBtn.onclick=()=>openTab('Profile');
+  menuBtn.onclick=()=>openTab(TABS[0][0]);
   shop.onclick=()=>openTab('Canteen');
   partyBtn.onclick=()=>openTab('Party');
   peopleBtn.onclick=()=>openTab('People');
@@ -715,7 +758,7 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
     }
 
     const shortcutMap={
-      KeyM:'Profile',
+      KeyM:TABS[0][0],
       KeyC:'Canteen',
       KeyP:'Party',
       KeyF:'People',
@@ -733,9 +776,9 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
       else openTab('Settings','#shortcuts-section');
       return;
     }
-    if(dialog.open&&/^Digit[1-7]$/.test(e.code)){
-      const idx=Number(e.code.slice(5))-1;
-      if(TABS[idx]){e.preventDefault();openTab(TABS[idx][0]);}
+    if((dialog.open||owner&&e.code==='Digit7')&&/^Digit[1-7]$/.test(e.code)){
+      const tab=TABS.find(([,num])=>num===e.code.slice(5));
+      if(tab){e.preventDefault();openTab(tab[0]);}
     }
   });
 
@@ -754,13 +797,13 @@ export function createPilotMenu(token,onPause,onSettingsChange,getPositionProof=
 
   const WHEEL_ITEMS=[
     {id:'chai',label:'Chai',sub:'Use / shop',run:async()=>{
-      if(state.nearShop&&account?.inventory?.chai){
+      if((owner||state.nearShop)&&account?.inventory?.chai){
         try{await api({type:'use',item:'chai'});showToast('Sipping hot cutting chai!');return;}catch{}
       }
       await openTab('Canteen');
     }},
     {id:'noodles',label:'Noodles',sub:'Use / shop',run:async()=>{
-      if(state.nearShop&&account?.inventory?.noodles){
+      if((owner||state.nearShop)&&account?.inventory?.noodles){
         try{await api({type:'use',item:'noodles'});showToast('Eating hot noodles!');return;}catch{}
       }
       await openTab('Canteen');

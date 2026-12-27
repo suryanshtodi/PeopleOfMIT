@@ -51,6 +51,7 @@ export function createCampusUI({
   onBoardBuggy,
   onAlightBuggy,
   onGoStop,
+  onVisit,
   onPause
 }) {
   // Campus bounding box for map projection (in campus east/north metres).
@@ -222,6 +223,13 @@ export function createCampusUI({
       mapDlg.close();
     };
     row.append(wpBtn, goBtn);
+    if(onVisit){
+      const visit=document.createElement('button');
+      visit.className='btn-secondary';
+      visit.textContent='Teleport here';
+      visit.onclick=()=>{mapDlg.close();onVisit(lm.id);};
+      row.append(visit);
+    }
     mapDetail.append(h, desc, row);
   }
 

@@ -30,6 +30,7 @@
   "env": {
     "staging": {
       "name": "peopleofmit-staging",
+      "services": [],
       "vars": {
         "ALLOWED_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev",
         "PLAYTEST_ORIGIN": ""
@@ -99,6 +100,7 @@
     },
     "local": {
       "name": "peopleofmit-local",
+      "services": [],
       "vars": {
         "ALLOWED_ORIGIN": "http://127.0.0.1:8787,http://localhost:8787",
         "PLAYTEST_ORIGIN": ""
