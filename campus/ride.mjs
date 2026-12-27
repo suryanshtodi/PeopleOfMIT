@@ -37,7 +37,7 @@ try{
          tiles:scene.children.filter(o=>o.name?.endsWith('.glb')&&o.visible).map(o=>o.name),calls:renderer.info.render.calls});
       `});
     });
-    await page.goto(base+(edge?'/':'/home'));
+    await page.goto((process.env.TEST_HOME||base)+(edge?'/':'/home'));
     await page.waitForTimeout(1250);
     await page.screenshot({path:out+'/landing-'+i+'.png',scale:'css'});
     await page.waitForFunction(()=>window.plazaLanding);

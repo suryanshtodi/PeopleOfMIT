@@ -89,7 +89,13 @@
         }
       ],
       "workers_dev": true,
-      "preview_urls": false
+      "preview_urls": false,
+      "services": [
+        {
+          "binding": "PILOT",
+          "service": "peopleofmit-staging"
+        }
+      ]
     },
     "local": {
       "name": "peopleofmit-local",
@@ -134,5 +140,11 @@
       "scripts",
       "public"
     ]
-  }
+  },
+  "services": [
+    {
+      "binding": "PILOT",
+      "service": "peopleofmit-staging"
+    }
+  ]
 }

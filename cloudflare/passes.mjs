@@ -26,6 +26,7 @@ if(action==='test'){
   console.log('Route, menu, coordinate frame and model manifest match staging');
   process.env.TEST_LOCAL_EDGE='1';
   process.env.TEST_SITE=site;
+  if(process.argv.includes('--main'))process.env.TEST_HOME=JSON.parse(await readFile('wrangler.jsonc','utf8')).vars.ALLOWED_ORIGIN;
   process.env.TEST_PASSES=JSON.stringify(data.players.slice(-2).map(p=>p.pass));
   await import('../campus/ride.mjs');
 }else{
