@@ -1,7 +1,6 @@
-// Student Plaza stays in game coordinates. Rotate the georeferenced campus
-// 27 degrees so its east-west approach lines up with the two colonnades.
+// Rotate the survey frame around the plaza so the playable gates face the hostel road.
 import {packedVertices,packedIndices,walls} from './public/models/campus/ground.mjs';
-export const campusRotation=27*Math.PI/180;
+export const campusRotation=117*Math.PI/180;
 const C=Math.cos(campusRotation),S=Math.sin(campusRotation);
 const unpack=s=>{
   const bytes=atob(s), values=new Uint16Array(bytes.length/2);

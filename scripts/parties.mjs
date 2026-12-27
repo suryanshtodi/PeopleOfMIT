@@ -1,7 +1,5 @@
-import {randomUUID} from 'node:crypto';
-import {getAccount,blocked} from './pilot-store.mjs';
-export function partyService(players){
- const groups=new Map(),invitations=new Map();
+const randomUUID=()=>crypto.randomUUID();
+export function partyService(players,{getAccount,blocked},groups=new Map(),invitations=new Map()){
  const player=id=>[...players.values()].find(p=>p.id===id);
  const group=id=>[...groups.values()].find(g=>g.members.includes(id));
  function leave(id){const g=group(id);if(!g)return;g.members=g.members.filter(x=>x!==id);if(!g.members.length)groups.delete(g.id);else if(g.leader===id)g.leader=g.members[0];}

@@ -15,6 +15,8 @@ data=json.loads((here/'site.json').read_text(encoding='utf8'))
 from details import add_sites,exterior
 buildings=data['buildings']
 add_sites(buildings)
+for building in buildings:
+    if building['name']=='Food Court 2':building['metres']=13.55
 styles=dict(ivory='f5f1e5',cream='e9d9ba',rust='ae5137',modern='c56745',glass='d9dad4',library='c28062',
             tower='ead8be',gold='dfae58',plain='d5bfa2',clay='f0e4ce',court='e9b876',hall='f7b942')
 size=2048
@@ -24,9 +26,9 @@ palette={}
 def colour(hexcode):
     if hexcode not in palette:
         i=len(palette)
-        x,y=16+i%64*32,1940+32*(i//64)
-        assert y<2040
-        draw.rectangle((x-15,y-15,x+15,y+15),'#'+hexcode)
+        x,y=16+i%64*32,1928+16*(i//64)
+        assert y+7<size
+        draw.rectangle((x-15,y-7,x+15,y+7),'#'+hexcode)
         palette[hexcode]=(x/size,y/size)
     return palette[hexcode]
 def start(style):
@@ -80,12 +82,16 @@ from foodcourt import food_court, paint_court
 from towers import towers, paint_towers
 from grades import grade_pads, make_level
 from navigation import encode_ground
+from fc2 import hall
+from academic import academic_three
+from sports import SITES,courts as basketball,grounds
+from roads import road_zones,route,edging
 
 for paint in (paint_academic,paint_five,paint_court,paint_towers):
     paint(draw)
 
 LANDMARKS={'ivory':main_block,'modern':academic_five,'glass':innovation,
-           'court':food_court,'tower':towers}
+           'hall':hall,'court':food_court,'tower':towers}
 
 class Mesh:
     def __init__(self): self.vertices=[];self.faces=[]
@@ -121,6 +127,7 @@ def shell(b,near):
     if s in LANDMARKS:
         LANDMARKS[s](m,b,p,near)
         return m
+    if name=='AB3':academic_three(m,p,z,h,near)
     exterior(m,b,p,near)
     tone=styles[s]
     roof={'clay':'b96746','rust':'ae9a82','cream':'c0b6a6','hall':'cfc3a8'}.get(s,'bcb5a8')
@@ -175,14 +182,6 @@ def shell(b,near):
             pts=list(sh.orient_polygons(tri).exterior.coords[:-1])
             m.face([(x,y,h+.65 if rim.boundary.distance(Point(x,y))<.01 else high) for x,y in pts],roof)
         if not ridge.is_empty:m.cap(ridge,high,roof)
-    if s=='rust':
-        x,y=-35,424
-        r=6.1
-        m.solid(Point(x,y).buffer(r,quad_segs=8),z-.45,h+2,'275063')
-        for j in range(1,levels+1):
-            level=z+j*(h-z)/levels
-            m.solid(Point(x,y).buffer(r+.32,quad_segs=8),level-.56,level,'daa232' if j==2 else '943323')
-        m.solid(Point(x,y).buffer(r+.4,quad_segs=8),h+2,h+2.35,'d8d8cd')
     if p.area>300:
         # Estimated street-facing doors. Keep the enclosure solid.
         a,e=max(zip(p.exterior.coords,p.exterior.coords[1:]),key=lambda pair:LineString(pair).length)
@@ -231,10 +230,9 @@ def landscape():
     ]
     zones=[]
     remaining=domain
-    # Give the sports slab a level base, with a graded apron.
-    park=box(-139,122,-71,217)
-    zones.append((park,'a8846b'))
-    remaining=remaining.difference(park)
+    for shape,col in [*((area,'839261') for _,area,_ in SITES),*road_zones()]:
+        zones.append((shape.intersection(remaining),col))
+        remaining=remaining.difference(shape)
     for width,col in [(6,'545452'),(2.4,'b17b62')]:
         strips=[LineString(pts).buffer(w/2,quad_segs=2) for w,pts in roads if w==width]
         shape=sh.union_all(strips).simplify(.1).intersection(remaining)
@@ -248,6 +246,7 @@ def landscape():
         Polygon([(360,-207),(355,-171),(364,-170),(371,-202)]),
         Polygon([(-62,483),(-42,490),(-40,483),(-60,477)]),
         Polygon([(41,42),(53,-11),(62,-9),(54,47)]),
+        Polygon([(-62,455),(-56,427),(-39,437),(-38,457),(-45,470)]),
         Polygon([(-58,477),(-43,480),(-47,453),(-58,451)]),
         Polygon([(-26,659),(-22,652),(-2,667),(-10,677)]),
     ]).intersection(remaining)
@@ -326,10 +325,24 @@ def build():
         objects[b['name']]=m
         near[key].join(m)
         low[key].join(shell(b,False))
+    for (name,area,z),make in zip(SITES,[basketball,grounds]):
+        x,y=area.centroid.coords[0]
+        key=f'zone-{int((x+360)//200)}-{int((840-y)//200)}'
+        tiles.setdefault(key,[]).append(name)
+        m=Mesh()
+        make(m,z-.04,True)
+        objects[name]=m
+        near[key].join(m)
+        make(low[key],z-.04,False)
+    curbs=Mesh()
+    edging(curbs,make_level(buildings,np.asarray(data['grid'])))
+    objects['Hostel drive kerbs']=curbs
+    near['zone-2-4'].join(curbs)
     # Share the shell index with Blender. The website only needs the much
     # smaller street centreline file for the interactive map.
     (here/'envelopes.json').write_text(json.dumps([{k:b[k] for k in ('id','name','metres','base','floors','levelsSource','style')} for b in buildings],indent=2),encoding='utf8')
     streets=[[[round(x,1),round(y,1)] for x,y in pts] for w,pts in data['roads'] if w==6]
+    streets.extend([route['spine'],route['spur']])
     (out/'streets.mjs').write_text('// OpenStreetMap contributors, ODbL 1.0\nexport const streets='+json.dumps(streets,separators=(',',':'))+';\n',encoding='utf8')
     ground=landscape()
     encode_ground(out,ground,buildings)

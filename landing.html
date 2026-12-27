@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#102432">
   <title>People of MIT — Meet at Student Plaza</title>
-  <meta name="description" content="Walk MIT Manipal's Student Plaza in 3D, sign in with your College ID, meet friends in party rooms, and grab chai at the canteen.">
+  <meta name="description" content="Walk MIT Manipal's Student Plaza in 3D, join a room, meet friends in party rooms, and grab chai at the canteen.">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans.woff2" crossorigin>
   <style>
     @font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans.woff2') format('woff2');font-weight:200 800;font-display:swap}
@@ -570,8 +570,8 @@
           <p class="band-copy">Pick a view to preview the plaza. Inside the game, open the map to find your block or meet friends at a buggy stop.</p>
           <div class="features">
             <button type="button" class="feature" data-feature="signin" data-jump="overview" aria-pressed="false">
-              <h3>College ID sign-in</h3>
-              <p>Sign in with your MIT Manipal registration ID or learner email so everyone appears with their real name.</p>
+              <h3>Meet at SP</h3>
+              <p>Use your own invite link. Find friends by the name above their character.</p>
             </button>
             <button type="button" class="feature" data-feature="canteen" data-jump="canteen" aria-pressed="true">
               <h3>Arcade canteen</h3>
@@ -620,7 +620,7 @@
             <li data-keys="h,?" data-msg="Showing the full keyboard shortcut sheet."><span>All shortcuts</span><span><kbd>H</kbd> or <kbd>?</kbd></span></li>
           </ul>
           <div class="key-feedback" id="key-feedback" aria-live="polite">Press a key or click any row to preview it.</div>
-          <a class="panel-link" href="/">Sign in with College ID and play</a>
+          <a class="panel-link" href="/">Enter Student Plaza</a>
         </aside>
       </div>
     </section>
@@ -628,7 +628,7 @@
 
   <footer>
     <span>People of MIT · Student Plaza</span>
-    <span>College ID names verified · No real payments</span>
+    <span>Student-led playtest · No real payments</span>
   </footer>
 
   <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
@@ -686,7 +686,7 @@
 
     // Interactive feature cards + jump-to-camera button.
     const FEATURE_COPY={
-      signin:{label:'College ID sign-in',text:'Sign in once with your MIT registration ID so friends can find you by real name.',jump:'overview',cta:'View full plaza ↑'},
+      signin:{label:'Meet at SP',text:'Open your invite and pick a name your friends will recognise.',jump:'overview',cta:'View full plaza ↑'},
       canteen:{label:'Arcade canteen',text:'Approach the orange kiosk sign to sip chai, eat noodles, or grab a monsoon umbrella charm.',jump:'canteen',cta:'Look at kiosk ↑'},
       buggy:{label:'Campus Buggy Express',text:'Hop onto the coastal-teal electric buggy from Block 17 or Block 16/FC2 to zip straight to SP and AB3.',jump:'overview',cta:'View full plaza ↑'},
       map:{label:'Full MIT Manipal Map',text:'Press N in-game for the interactive campus map with Blocks 1–22, AB1–AB5, Sports Park, Om Xerox, and all messes.',jump:'steps',cta:'Look at steps ↑'},

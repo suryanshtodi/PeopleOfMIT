@@ -18,6 +18,11 @@ export async function forward(request,env,url,allowed){
     return response({error:'Invalid request'},403);
   }
   const unavailable=()=>status?response({online:0,open:false}):response({error:'The multiplayer pilot is offline.'},503);
+  if(env.ACCOUNTS){
+    if(!env.PLAZA_PASSES||!(env.PLAZA_REALTIME_SECRET?.length>=32))return unavailable();
+    if(!status&&Number(request.headers.get('content-length'))>4096)return response({},413);
+    return env.ACCOUNTS.getByName('pilot').fetch(request);
+  }
   const api=backend(env,url);
   if(!api)return unavailable();
   const headers=new Headers({'x-plaza':'1','x-plaza-origin-key':env.PLAZA_ORIGIN_KEY});

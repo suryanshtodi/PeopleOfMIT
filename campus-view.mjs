@@ -66,7 +66,12 @@ export async function loadCampus(scene){
   g.setAttribute('position',new T.BufferAttribute(positions.slice(),3));
   g.setAttribute('uv',new T.BufferAttribute(uv,2));
   g.setIndex(new T.BufferAttribute(indices,1));
-  const groundProbes=probeGrid(install(g,'Campus terrain'));
+  const terrain=install(g,'Campus terrain');
+  // Keep the grass behind thin court overlays at long viewing distances.
+  terrain.material=material.clone();
+  terrain.material.polygonOffset=true;
+  terrain.material.polygonOffsetUnits=3;
+  const groundProbes=probeGrid(terrain);
   const zones=manifest.zones.map(zone=>({
     ...zone,bounds:new T.Box3(new T.Vector3(...zone.min),new T.Vector3(...zone.max)).applyMatrix4(rotation)
   }));

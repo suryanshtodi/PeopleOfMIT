@@ -26,7 +26,8 @@ for b in json.loads((root/'envelopes.json').read_text(encoding='utf8')):
     o['source_id']=b['id']
     for k in ['metres','base','floors','levelsSource']:o[k]=b[k]
     move(o,groups['Residential' if b['style'] in ['gold','clay','tower'] else 'Academic' if b['name'].startswith(('AB','Central','NLH','Chemical','KEF')) else 'Support'])
-move(bpy.data.objects['Contour and roads'],groups['Site'])
+for name in ['Contour and roads','Hostel drive kerbs','Basketball Courts',"Student's Sports Park"]:
+    move(bpy.data.objects[name],groups['Site'])
 bpy.ops.object.select_all(action='DESELECT')
 for o in scene.objects:o.select_set(True)
 bpy.context.view_layer.objects.active=bpy.data.objects['AB1']
@@ -36,7 +37,7 @@ bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.import_scene.gltf(filepath=str(root.parent/'public/models/mit-student-plaza.glb'))
 for obj in list(bpy.context.selected_objects):
     move(obj,groups['Student Plaza reference'])
-    if not obj.parent:obj.rotation_euler.z=math.radians(-27)
+    if not obj.parent:obj.rotation_euler.z=math.radians(-117)
 scene.world.use_nodes=True
 scene.world.node_tree.nodes.get('Background').inputs[0].default_value=(.57,.7,.88,1)
 scene.world.node_tree.nodes.get('Background').inputs[1].default_value=.65

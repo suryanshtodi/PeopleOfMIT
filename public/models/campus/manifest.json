@@ -9,8 +9,8 @@
   "units": "metres, X east, Y up, -Z north",
   "ground": {
     "file": "terrain.glb",
-    "bytes": 448760,
-    "triangles": 19857,
+    "bytes": 517228,
+    "triangles": 22415,
     "draws": 1
   },
   "zones": [
@@ -99,7 +99,8 @@
         "Annex 408501650",
         "SP Workshop",
         "Gate 2",
-        "Ananya Mess"
+        "Ananya Mess",
+        "Basketball Courts"
       ],
       "min": [
         -160.13,
@@ -113,14 +114,14 @@
       ],
       "near": {
         "file": "zone-1-3.glb",
-        "bytes": 53684,
-        "triangles": 2094,
+        "bytes": 84672,
+        "triangles": 3432,
         "draws": 1
       },
       "far": {
         "file": "zone-1-3-far.glb",
-        "bytes": 4180,
-        "triangles": 112,
+        "bytes": 4460,
+        "triangles": 118,
         "draws": 1
       }
     },
@@ -157,8 +158,8 @@
       ],
       "near": {
         "file": "zone-2-4.glb",
-        "bytes": 134952,
-        "triangles": 4828,
+        "bytes": 171256,
+        "triangles": 5932,
         "draws": 1
       },
       "far": {
@@ -193,8 +194,8 @@
       ],
       "near": {
         "file": "zone-1-2.glb",
-        "bytes": 57884,
-        "triangles": 2297,
+        "bytes": 67860,
+        "triangles": 2813,
         "draws": 1
       },
       "far": {
@@ -249,18 +250,18 @@
       "max": [
         20.132573994703566,
         33.34,
-        -417.5
+        -418.1103411675672
       ],
       "near": {
         "file": "zone-1-1.glb",
-        "bytes": 275860,
-        "triangles": 11928,
+        "bytes": 306860,
+        "triangles": 13526,
         "draws": 1
       },
       "far": {
         "file": "zone-1-1-far.glb",
-        "bytes": 14804,
-        "triangles": 508,
+        "bytes": 19612,
+        "triangles": 756,
         "draws": 1
       }
     },
@@ -305,28 +306,29 @@
         "Annex 408217307",
         "Annex 408217363",
         "Annex 408217377",
-        "Annex 408217444"
+        "Annex 408217444",
+        "Student's Sports Park"
       ],
       "min": [
         -167.55,
-        3.6399999999999997,
-        358.19
+        3.46,
+        333.74
       ],
       "max": [
-        -75.11085821083266,
+        120.0,
         21.95,
-        502.0205480408716
+        509.36
       ],
       "near": {
         "file": "zone-1-6.glb",
-        "bytes": 14660,
-        "triangles": 461,
+        "bytes": 77088,
+        "triangles": 2947,
         "draws": 1
       },
       "far": {
         "file": "zone-1-6-far.glb",
-        "bytes": 4788,
-        "triangles": 123,
+        "bytes": 10008,
+        "triangles": 317,
         "draws": 1
       }
     },
@@ -382,14 +384,14 @@
         -648.3136225567966
       ],
       "max": [
-        201.0,
+        201.115,
         30.400000000000002,
         -464.0
       ],
       "near": {
         "file": "zone-2-1.glb",
-        "bytes": 49240,
-        "triangles": 1844,
+        "bytes": 52732,
+        "triangles": 2024,
         "draws": 1
       },
       "far": {
@@ -705,7 +707,7 @@
       "min": [
         253.97075281739697,
         -33.370000000000005,
-        157.16716683845107
+        161.6855751352252
       ],
       "max": [
         433.78477597053256,
@@ -714,14 +716,14 @@
       ],
       "near": {
         "file": "zone-3-5.glb",
-        "bytes": 63940,
-        "triangles": 2284,
+        "bytes": 135888,
+        "triangles": 5058,
         "draws": 1
       },
       "far": {
         "file": "zone-3-5-far.glb",
-        "bytes": 11672,
-        "triangles": 294,
+        "bytes": 20636,
+        "triangles": 744,
         "draws": 1
       }
     },
@@ -822,19 +824,19 @@
         "Robotics workshops"
       ],
       "min": [
-        52.88,
+        52.70197166220418,
         -14.98,
-        -439.125
+        -439.45
       ],
       "max": [
-        165.0,
+        165.115,
         5.39,
         -357.75
       ],
       "near": {
         "file": "zone-2-2.glb",
-        "bytes": 6764,
-        "triangles": 228,
+        "bytes": 12360,
+        "triangles": 516,
         "draws": 1
       },
       "far": {

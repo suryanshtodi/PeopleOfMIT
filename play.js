@@ -103,7 +103,6 @@ const plaza=(await new GLTFLoader().loadAsync('/plaza.glb')).scene;
 scene.add(plaza);
 const campus=await loadCampus(scene);
 const landmarks=buildCampusLandmarks(scene);
-cameraSolids.push(...landmarks.cameraSolids);
 const rigidCache=new Map(),rigidMaterial=new T.MeshLambertMaterial({vertexColors:true});
 function bakeRigid(group,key){
   const parts=group.children.filter(m=>m.isMesh&&!m.isInstancedMesh&&m.material.isMeshLambertMaterial&&!m.material.transparent&&!m.material.map&&!m.userData.animated);
@@ -767,7 +766,7 @@ async function post(path,body){
     headers:{'x-plaza':'1',...(token?{authorization:token}:{}),...(positionProof?{'x-plaza-position':positionProof}:{}),...(body?{'Content-Type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined,
     cache:'no-store',
-    signal:AbortSignal.timeout(2500)
+    signal:AbortSignal.timeout(path==='/join'?10000:5000)
   });
 }
 
@@ -792,17 +791,24 @@ async function enter(){
     onSetWaypoint:lm=>{landmarks.setWaypoint(lm);if(lm)showPlazaToast(`GPS Beacon set: ${lm.name}`,2200);},
     onBoardBuggy:idx=>{queued=`board:${idx}`;sendInput(true);},
     onAlightBuggy:()=>{queued='alight';sendInput(true);},
-    onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);const st=BUGGY_STOP_WORLD.find(s=>s.id===stopId);if(st)showPlazaToast(`Arrived at ${st.name}`,2000);},
+    onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);},
     onPause:open=>{menuOpen=open;if(open)reset();}
   });
-  connectRealtime();
+  document.body.classList.add("joining");
+  connectRealtime(true);
   return true;
 }
 
 function applyState(state,received=performance.now(),sent=received){
+  if(!lastSnapshot)document.body.classList.remove('joining');
   if(state.positionProof)positionProof=state.positionProof;
-  if(pendingAction&&state.actionAck>=pendingAction.id){
+  if(pendingAction&&state.actionAck>=pendingAction.id&&state.players.some(p=>p.id===self)){
     const cmd=pendingAction.command,me=state.players.find(p=>p.id===self);
+    if(cmd.startsWith('stop:')){
+      const stop=BUGGY_STOP_WORLD.find(s=>s.id===cmd.slice(5));
+      const arrived=stop&&Math.hypot(me.x-stop.wx,me.z-stop.wz)<8;
+      showPlazaToast(arrived?`Arrived at ${stop.name}`:'That stop is crowded. Try again in a moment.',2000);
+    }
     if(cmd.startsWith('board:')&&me?.buggyId!==Number(cmd.slice(6)))showPlazaToast('Board at the stop while the buggy is parked.',2300);
     if(cmd==='alight'&&me?.buggyId>=0)showPlazaToast('No room here. Try the next stop.',2000);
     pendingAction=null;
@@ -908,8 +914,10 @@ function applyState(state,received=performance.now(),sent=received){
 function syncAction(me,onlyOnChange=false){
   const previous=nearbyBuggy;
   nearbyBuggy=null;
+  let closest=7.75;
   if(ridingBuggyId<0)for(const {state:b} of buggies.fleet){
-    if(b.dwellLeft>.15&&Math.hypot(b.x-me.x,b.z-me.z)<7.75){nearbyBuggy=b.index;break;}
+    const distance=Math.hypot(b.x-me.x,b.z-me.z);
+    if(b.dwellLeft>.25&&distance<closest){nearbyBuggy=b.index;closest=distance;}
   }
   if(onlyOnChange&&nearbyBuggy===previous)return;
   const disabled=ridingBuggyId<0&&nearbyBuggy===null&&!seated&&!currentTier&&!nearbyStudent&&!nearbyKiosk;
@@ -963,11 +971,11 @@ function sendInput(force=false){
   if(sentInputs.size>32)sentInputs.delete(sentInputs.keys().next().value);
   realtime.send(JSON.stringify(frame));pendingEmote=undefined;lastInputSent=now;window._lastRealtimeInput=Date.now();
 }
-async function connectRealtime(){
+async function connectRealtime(first=false){
   if(!token)return;
   clearTimeout(reconnectTimer);
-  if(realtimeUrl){
-    try{const refreshed=await post('/realtime-token');if(!refreshed.ok)throw Error('Session expired');const data=await refreshed.json();realtimeToken=data.token;realtimeRoom=data.room||realtimeRoom;}
+  if(realtimeUrl&&(!first||!realtimeToken)){
+    try{const refreshed=await post('/realtime-token');if(refreshed.status===401){status.textContent='Open your invite again.';return;}if(!refreshed.ok)throw Error('Offline');const data=await refreshed.json();realtimeToken=data.token;realtimeRoom=data.room||realtimeRoom;}
     catch{status.textContent='Reconnecting…';reconnectTimer=setTimeout(connectRealtime,2000);return;}
   }
   const url=new URL(realtimeUrl||'/realtime',location.href);url.protocol=url.protocol==='https:'?'wss:':url.protocol==='http:'?'ws:':url.protocol;
@@ -975,7 +983,7 @@ async function connectRealtime(){
   const ws=new WebSocket(url);realtime=ws;let openedAt=performance.now();
   ws.addEventListener('open',()=>{ws.send(JSON.stringify({type:'join',token:realtimeToken||token}));sendInput(true);});
   ws.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='state')applyState(state);else if(state.type==='room-move'){realtimeToken=state.token||realtimeToken;realtimeRoom=state.room||realtimeRoom;ws.close();}}catch{}});
-  ws.addEventListener('close',event=>{if(realtime===ws){realtime=null;if(event.code===4003){status.textContent='Session ended. Reload to sign in again.';action.disabled=true;return;}status.textContent='Reconnecting…';action.disabled=true;reconnectTimer=setTimeout(connectRealtime,1500);}});
+  ws.addEventListener('close',event=>{if(realtime===ws){realtime=null;if(event.code===4003||event.code===4001){status.textContent='Session ended. Reload to sign in again.';action.disabled=true;return;}status.textContent='Reconnecting…';action.disabled=true;reconnectTimer=setTimeout(connectRealtime,1500);}});
   ws.addEventListener('error',()=>ws.close());
 }
 addEventListener('plaza-realtime-refresh',event=>{
@@ -991,7 +999,12 @@ if(await enter())setInterval(()=>{
   const latest=avatars.get(self)?.samples?.at(-1);
   if(moving||latest?.moving||queued||pendingAction||avatars.get(self)?.samples?.at(-1)?.airborne||Date.now()-(window._lastRealtimeInput||0)>10000)sendInput();
 },25);
-if(realtimeUrl)setInterval(()=>{post('/session-heartbeat').then(r=>{if(r.status===401)realtime?.close(4003,'Session inactive');}).catch(()=>{});},20000);
+if(realtimeUrl)setInterval(()=>{post('/session-heartbeat').then(async r=>{
+  if(r.status===401)return realtime?.close(4003,'Session inactive');
+  if(!r.ok)return;
+  const detail=await r.json();
+  if(detail.token)dispatchEvent(new CustomEvent('plaza-realtime-refresh',{detail}));
+}).catch(()=>{});},20000);
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(!isAnyDialogOpen()&&!isTyping(e)&&/^(Key[WASD]|Arrow|Shift|Space)/.test(e.code)){if(type==='keydown')keys.add(e.code);else keys.delete(e.code);if(!e.repeat)sendInput(true);}});
 
 const probeHits=[],lastFocus=new T.Vector3(Infinity,Infinity,Infinity),lastOffset=new T.Vector3();

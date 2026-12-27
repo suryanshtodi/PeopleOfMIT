@@ -3,25 +3,9 @@ import {transit,updateRider} from '../buggy.mjs';
 import {height,inputTime} from '../movement.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
+import {signed,verify,unb64url} from './tickets.mjs';
+export {PilotAccounts} from './accounts.mjs';
 const encoder=new TextEncoder();
-const b64url=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-const unb64url=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/').padEnd(Math.ceil(value.length/4)*4,'=')),c=>c.charCodeAt(0));
-async function signed(claims,secret){
-  const payload=b64url(encoder.encode(JSON.stringify(claims)));
-  const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-  return `${payload}.${b64url(await crypto.subtle.sign('HMAC',key,encoder.encode(payload)))}`;
-}
-async function verify(token,secret){
-  if(typeof token!=='string'||token.length>4096)return null;
-    const parts=token.split('.');if(parts.length!==2)return null;
-    const [payload,signature]=parts;if(!payload||!signature)return null;
-  try{
-    const key=await crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
-    const okay=await crypto.subtle.verify('HMAC',key,unb64url(signature),encoder.encode(payload));if(!okay)return null;
-    const claims=JSON.parse(new TextDecoder().decode(unb64url(payload)));
-    return claims.exp>Date.now()&&claims.uid&&claims.room&&claims.epoch?claims:null;
-  }catch{return null;}
-}
 async function verifySignature(signature,raw,secret){
   if(!signature||typeof signature!=='string')return false;
   try{
@@ -38,16 +22,24 @@ function isAllowedOrigin(origin, allowed) {
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+    if(['/play','/play/','/play.html'].includes(url.pathname)){
+      if(!env.PLAYTEST_ORIGIN)return env.ASSETS.fetch(request);
+      return new Response(null,{status:302,headers:{location:env.PLAYTEST_ORIGIN+'/play','cache-control':'no-store'}});
+    }
+    if(url.pathname==='/status'&&env.PLAYTEST_ORIGIN&&request.method==='GET'){
+      return env.PILOT.fetch(env.PLAYTEST_ORIGIN+'/status');
+    }
     if(url.pathname==='/health'){
       return Response.json({
         ok:true,
         service:'peopleofmit-realtime',
-        originConfigured:Boolean(env.API_ORIGIN&&env.PLAZA_ORIGIN_KEY?.length>=32),
+        originConfigured:Boolean(env.ACCOUNTS&&env.PLAZA_PASSES||env.API_ORIGIN&&env.PLAZA_ORIGIN_KEY?.length>=32),
         configured:Boolean(env.PLAZA_REALTIME_SECRET&&env.PLAZA_REALTIME_SECRET.length>=32),
         origins:Boolean(env.ALLOWED_ORIGIN&&env.ALLOWED_ORIGIN.trim())
       });
     }
     if(url.pathname==='/control'){
+      if(env.ACCOUNTS)return new Response('Not found',{status:404});
       if(request.method!=='POST'||!env.PLAZA_REALTIME_SECRET||env.PLAZA_REALTIME_SECRET.length<32)return new Response('Control endpoint unavailable',{status:404});
       const raw=await request.text();if(raw.length>20000)return new Response('Payload too large',{status:413});
       if(!await verifySignature(request.headers.get('x-plaza-control'),raw,env.PLAZA_REALTIME_SECRET))return new Response('Unauthorized',{status:403});
@@ -101,7 +93,7 @@ export class PlazaRoom extends DurableObject {
       let body;try{body=await request.json();}catch{return new Response('Invalid JSON',{status:400});}
       for(const update of body.updates||[]){
         if(update.action==='revoke'){
-          for(const ws of this.ctx.getWebSockets())if(ws.deserializeAttachment()?.claims?.uid===String(update.uid))ws.close(4003,'Session inactive');
+          for(const ws of this.ctx.getWebSockets())if(ws.deserializeAttachment()?.claims?.uid===String(update.uid)&&(!update.epoch||ws.deserializeAttachment().claims.epoch===update.epoch))ws.close(4003,'Session inactive');
           continue;
         }
         const next=await verify(update.token,this.env.PLAZA_REALTIME_SECRET);
@@ -109,7 +101,7 @@ export class PlazaRoom extends DurableObject {
         for(const ws of this.ctx.getWebSockets()){
           const attachment=ws.deserializeAttachment()||{};
           if(attachment.claims?.uid!==next.uid)continue;
-          if(next.room!==room){ws.send(JSON.stringify({type:'room-move',room:next.room,token:update.token}));continue;}
+          if(next.room!==room){ws.send(JSON.stringify({type:'room-move',room:next.room,token:update.token}));ws.close(4000,'Room changed');continue;}
           attachment.claims=next;ws.serializeAttachment(attachment);
         }
       }
@@ -125,14 +117,20 @@ export class PlazaRoom extends DurableObject {
     return new Response(null,{status:101,webSocket:client});
   }
 
+  async authorized({uid,room,epoch}){
+    return !this.env.ACCOUNTS||this.env.ACCOUNTS.getByName('pilot').active(uid,room,epoch);
+  }
   async webSocketMessage(ws,message){
     if(typeof message!=='string'||message.length>4096){ws.close(1009,'Message too large');return;}
     let msg;try{msg=JSON.parse(message);}catch{ws.close(1007,'Invalid JSON');return;}
     const attachment=ws.deserializeAttachment()||{};
+    if(attachment.joining)return;
+    if(!msg||typeof msg!=='object'){ws.close(1007,'Invalid input');return;}
     if(!attachment.claims){
       if(msg.type!=='join'){ws.close(1008,'Join required');return;}
+      ws.serializeAttachment({...attachment,joining:true});
       const claims=await verify(msg.token,this.env.PLAZA_REALTIME_SECRET);
-      if(!claims||claims.room!==attachment.room){ws.close(1008,'Session expired');return;}
+      if(!claims||claims.room!==attachment.room||!await this.authorized(claims)){ws.close(1008,'Session expired');return;}
       const sockets=this.ctx.getWebSockets();
       for(const other of sockets){
         if(other===ws)continue;
@@ -150,8 +148,9 @@ export class PlazaRoom extends DurableObject {
     if(claims.exp<=Date.now()){ws.close(1008,'Session expired');return;}
     if(msg.type==='refresh'){
       const next=await verify(msg.token,this.env.PLAZA_REALTIME_SECRET);
-      if(!next||next.uid!==claims.uid||next.room!==claims.room){ws.close(1008,'Session changed');await this.broadcast();return;}
-      attachment.claims=next;ws.serializeAttachment(attachment);
+      if(!next||next.uid!==claims.uid||next.room!==claims.room||!await this.authorized(next)){ws.close(1008,'Session changed');await this.broadcast();return;}
+      const current=ws.deserializeAttachment();
+      current.claims=next;ws.serializeAttachment(current);
       await this.broadcast();return;
     }
     if(msg.type!=='input'||!Number.isSafeInteger(msg.seq)||msg.seq<=attachment.seq)return;
@@ -233,7 +232,7 @@ export class PlazaRoom extends DurableObject {
         const selfPlayer=selfRow?this.profile(selfRow):null;
         const near=!!selfPlayer?.nearShop;
         const ownUpdate=!changedUid||changedUid===self.uid;
-        const positionProof=ownUpdate?await signed({uid:self.uid,room:self.room,epoch:self.epoch,x:me.x,y:me.y,z:me.z,iat:Date.now()},this.env.PLAZA_REALTIME_SECRET):undefined;
+        const positionProof=ownUpdate?await signed({kind:'position',exp:Date.now()+10000,uid:self.uid,room:self.room,epoch:self.epoch,x:me.x,y:me.y,z:me.z,iat:Date.now()},this.env.PLAZA_REALTIME_SECRET):undefined;
         ws.send(JSON.stringify({type:'state',time:now,room:self.room,epoch:self.epoch,actionAck:me.action_ack,tier:this.tierFor(me),nearShop:near,
           shopDistance:Math.round(Math.hypot(me.x-24.05*Math.cos(223*Math.PI/180),me.z-24.05*Math.sin(223*Math.PI/180))),...(positionProof?{positionProof}:{}),partial:!!changedUid,players:visible}));
       }

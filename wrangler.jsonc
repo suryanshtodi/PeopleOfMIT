@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "peopleofmit-local",
+  "name": "peopleofmit",
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-12-08",
   "observability": {
@@ -8,7 +8,8 @@
     "head_sampling_rate": 0.05
   },
   "vars": {
-    "ALLOWED_ORIGIN": "http://127.0.0.1:8787,http://localhost:8787"
+    "ALLOWED_ORIGIN": "https://peopleofmit.suryanshtodiedu.workers.dev",
+    "PLAYTEST_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev"
   },
   "durable_objects": {
     "bindings": [
@@ -30,13 +31,18 @@
     "staging": {
       "name": "peopleofmit-staging",
       "vars": {
-        "ALLOWED_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev"
+        "ALLOWED_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev",
+        "PLAYTEST_ORIGIN": ""
       },
       "durable_objects": {
         "bindings": [
           {
             "name": "ROOMS",
             "class_name": "PlazaRoom"
+          },
+          {
+            "name": "ACCOUNTS",
+            "class_name": "PilotAccounts"
           }
         ]
       },
@@ -46,15 +52,25 @@
           "new_sqlite_classes": [
             "PlazaRoom"
           ]
+        },
+        {
+          "tag": "v2",
+          "new_sqlite_classes": [
+            "PilotAccounts"
+          ]
         }
       ],
       "workers_dev": true,
-      "preview_urls": false
+      "preview_urls": false,
+      "observability": {
+        "enabled": false
+      }
     },
     "production": {
       "name": "peopleofmit",
       "vars": {
-        "ALLOWED_ORIGIN": "https://peopleofmit.suryanshtodiedu.workers.dev"
+        "ALLOWED_ORIGIN": "https://peopleofmit.suryanshtodiedu.workers.dev",
+        "PLAYTEST_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev"
       },
       "durable_objects": {
         "bindings": [
@@ -73,13 +89,62 @@
         }
       ],
       "workers_dev": true,
-      "preview_urls": false
+      "preview_urls": false,
+      "services": [
+        {
+          "binding": "PILOT",
+          "service": "peopleofmit-staging"
+        }
+      ]
+    },
+    "local": {
+      "name": "peopleofmit-local",
+      "vars": {
+        "ALLOWED_ORIGIN": "http://127.0.0.1:8787,http://localhost:8787",
+        "PLAYTEST_ORIGIN": ""
+      },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "ROOMS",
+            "class_name": "PlazaRoom"
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "tag": "v1",
+          "new_sqlite_classes": [
+            "PlazaRoom"
+          ]
+        }
+      ]
     }
   },
   "assets": {
     "directory": "./.web-assets",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "none"
-  }
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/play",
+      "/play/",
+      "/play.html"
+    ]
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": {
+    "command": "node scripts/prepare-web.mjs",
+    "watch_dir": [
+      "scripts",
+      "public"
+    ]
+  },
+  "services": [
+    {
+      "binding": "PILOT",
+      "service": "peopleofmit-staging"
+    }
+  ]
 }

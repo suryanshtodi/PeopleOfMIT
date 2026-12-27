@@ -178,6 +178,14 @@
       box-shadow:0 24px 70px rgba(8,18,26,.48);
       z-index:10;
     }
+    dialog.invite{width:min(428px,94vw)}
+    .invite .dlg-head{border-bottom:4px solid #ebb051}
+    .invite .btn-primary{width:100%;min-height:46px}
+    .invite .swatch-row{display:grid;grid-template-columns:repeat(3,1fr)}
+    .invite .swatch-btn{justify-content:center;min-height:40px;padding:6px 3px}
+    .invite .field input{font-size:16px}
+    .invite :focus-visible{outline:3px solid #218275;outline-offset:2px}
+    .invite .message:empty{display:none}
     dialog::backdrop{background:rgba(10,22,31,.72);backdrop-filter:blur(5px)}
     .dlg-shell{display:flex;flex-direction:column;max-height:88dvh}
     .dlg-head{
@@ -401,6 +409,8 @@
       #mini-map-btn{left:12px;bottom:144px}
       #mini-map{width:72px;height:72px}
     }
+    .joining{background:#152e3f}
+    .joining>:is(canvas,button,footer,nav,div,aside){visibility:hidden}
   </style>
 <style>
 @media(pointer:coarse),(max-width:740px){

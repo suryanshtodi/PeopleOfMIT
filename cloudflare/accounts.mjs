@@ -1,0 +1,167 @@
+import {DurableObject} from 'cloudflare:workers';
+import {createStore} from '../scripts/accounts.mjs';
+import {partyService} from '../scripts/parties.mjs';
+import {signed,verify} from './tickets.mjs';
+
+const reply=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
+const invalid=()=>reply({error:'Open your private invite link and confirm you are 18 or older.'},403);
+const expired=()=>reply({error:'Session ended. Open your invite to play again.'},401);
+const rooms=['plaza-1','plaza-2','plaza-3'];
+const deadline=180000;
+const encode=new TextEncoder();
+
+function database(storage){
+  const exec=(sql,...args)=>storage.sql.exec(sql,...args);
+  return {exec,prepare:sql=>({
+    run:(...args)=>exec(sql,...args),
+    get:(...args)=>exec(sql,...args).next().value,
+    all:(...args)=>exec(sql,...args).toArray()
+  })};
+}
+
+export class PilotAccounts extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env);
+    const db=database(ctx.storage);
+    this.store=createStore(db,fn=>ctx.storage.transactionSync(fn));
+    this.passes=JSON.parse(env.PLAZA_PASSES);
+    const {players=[],groups=[],invites=[]}=ctx.storage.kv.get('lobby')||{};
+    this.players=new Map(players);
+    this.groups=new Map(groups);
+    this.invites=new Map(invites);
+    this.parties=partyService(this.players,this.store,this.groups,this.invites);
+  }
+
+  save(){
+    this.ctx.storage.kv.put('lobby',{players:[...this.players],groups:[...this.groups],invites:[...this.invites]});
+  }
+
+  active(uid,room,epoch){
+    return [...this.players.values()].some(p=>String(p.id)===uid&&p.room===room&&p.epoch===epoch&&this.valid(p));
+  }
+
+  valid(p){
+    return Date.now()-p.seen<deadline&&this.passes[p.id-1]?.hash===p.hash;
+  }
+
+  drop(key){
+    const player=this.players.get(key);
+    this.parties.leave(player.id);
+    this.players.delete(key);
+    return {action:'revoke',fromRoom:player.room,uid:player.id,epoch:player.epoch};
+  }
+
+  ticket(p){
+    const a=this.store.settle(this.store.getAccount(p.id));
+    const effect=a.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart,useEnd:a.useEnd,lastUsed:a.lastUsed}:{chai:0,noodles:0};
+    return signed({uid:String(p.id),room:p.room,epoch:p.epoch,exp:Date.now()+deadline,
+      profile:this.store.publicProfile(a),blockedIds:a.blocked.map(String),equipped:a.equipped,effect},this.env.PLAZA_REALTIME_SECRET);
+  }
+
+  async notify(updates){
+    for(const room of new Set(updates.map(u=>u.fromRoom))){
+      const result=await this.env.ROOMS.getByName(room).fetch('https://room.internal/control',{
+        method:'POST',headers:{'x-plaza-internal':'1','x-plaza-room':room},
+        body:JSON.stringify({updates:updates.filter(u=>u.fromRoom===room)})
+      });
+      if(!result.ok)throw Error('Room update failed');
+    }
+  }
+
+  async join(body){
+    if(body.adult!==true||typeof body.pass!=='string'||!/^[\w-]{32}$/.test(body.pass))return invalid();
+    const digest=await crypto.subtle.digest('SHA-256',encode.encode(body.pass));
+    const hash=btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+    const id=this.passes.findIndex(pass=>pass.hash===hash)+1;
+    if(!id)return invalid();
+    const {saveAccount,validateRealName,SHIRT_PALETTE}=this.store;
+    const fullName=validateRealName(body.fullName);
+    const remove=[...this.players].filter(([,p])=>p.id===id);
+    const room=rooms.find(r=>[...this.players.values()].filter(p=>p.id!==id&&p.room===r).length<16);
+    if(!room)return reply({error:'Every room is full. Try again shortly.'},409);
+    let a=this.store.getAccount(id);
+    if(!a){
+      a=this.store.newAccount(id,fullName);
+    }
+    if(a.status!=='active')return invalid();
+    a.collegeVerified=this.passes[id-1].student===true;
+    a.name=fullName;
+    if(SHIRT_PALETTE.includes(body.shirt))a.shirt=body.shirt;
+    saveAccount(a);
+    const updates=remove.map(([key])=>this.drop(key));
+    const token=crypto.randomUUID(),p={id,hash,room,epoch:crypto.randomUUID(),seen:Date.now(),x:0,z:0,y:.6};
+    this.players.set(token,p);
+    this.save();
+    if(updates.length)await this.notify(updates);
+    return reply({token,id,name:a.name,room,realtimeUrl:'/realtime',realtimeToken:await this.ticket(p)});
+  }
+
+  async fetch(request){
+    const url=new URL(request.url),path=url.pathname;
+    let body={};
+    if(request.body){
+      const reader=request.body.getReader(),decoder=new TextDecoder();
+      let raw='',size=0;
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        if((size+=value.length)>4096){await reader.cancel();return reply({},413);}
+        raw+=decoder.decode(value,{stream:true});
+      }
+      try{body=JSON.parse(raw+decoder.decode()||'{}');}catch{return reply({},400);}
+      if(!body||typeof body!=='object'||Array.isArray(body))return reply({},400);
+    }
+    const proof=await verify(request.headers.get('x-plaza-position'),this.env.PLAZA_REALTIME_SECRET,'position');
+    for(const [key,p] of this.players)if(!this.valid(p))this.drop(key);
+    if(path==='/status')return reply({open:true,online:this.players.size,access:'invite'});
+    const key=request.headers.get('authorization'),p=this.players.get(key);
+    try{
+      if(path==='/join')return await this.join(body);
+      if(!p)return expired();
+      if(path==='/leave'){
+        const update=this.drop(key);
+        this.save();
+        await this.notify([update]);
+        return reply({});
+      }
+      if(path==='/session-heartbeat'||path==='/realtime-token'){
+        p.seen=Date.now();
+        this.save();
+        return reply({token:await this.ticket(p),room:p.room});
+      }
+      const current=proof?.uid===String(p.id)&&proof.room===p.room&&proof.epoch===p.epoch&&Math.abs(Date.now()-proof.iat)<10000;
+      const nearShop=current&&proof.y<2&&Math.hypot(proof.x-24.05*Math.cos(223*Math.PI/180),proof.z-24.05*Math.sin(223*Math.PI/180))<2.2;
+      const context={nearShop,room:p.room,epoch:p.epoch};
+      const {getAccount,accountAction,settle,issueIntent,confirmIntent}=this.store;
+      let result;
+      const prior=new Map([...this.players.values()].map(q=>[q,q.room]));
+      if(path==='/intent')return reply(issueIntent(p.id,body,context));
+      if(path==='/confirm')result=confirmIntent(p.id,body.intent,context);
+      if(path==='/party'){
+        if(!body.type)return reply(this.parties.state(p.id));
+        result=this.parties.action(p.id,body);
+        this.save();
+      }
+      if(path==='/account'){
+        if(!body.type)return reply(settle(getAccount(p.id)));
+        if(['use','refill','purchase'].includes(body.type))throw Error('Confirm this action first');
+        result=accountAction(p.id,body,nearShop);
+        if(body.type==='block'){
+          this.parties.onBlock(p.id,Number(body.target));
+          p.epoch=crypto.randomUUID();
+          this.save();
+        }
+      }
+      const updates=[];
+      for(const [q,fromRoom] of prior){
+        if(q.room!==fromRoom||q===p&&path==='/account'){
+          updates.push({fromRoom,uid:q.id,toRoom:q.room,token:await this.ticket(q)});
+        }
+      }
+      if(updates.length)await this.notify(updates);
+      return reply({...result,realtimeToken:await this.ticket(p),realtimeRoom:p.room});
+    }catch(error){
+      return reply({error:error.message},400);
+    }
+  }
+}

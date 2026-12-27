@@ -1,7 +1,7 @@
 """Street-level additions. Keep the source survey separate from inferred geometry."""
-from math import hypot, sin, cos, pi
-import shapely as sh
-from shapely.geometry import Polygon, box, Point
+from math import hypot
+from academic import frame,ledge
+from shapely.geometry import Polygon, box
 from shapely.affinity import rotate
 
 def add_sites(buildings):
@@ -25,29 +25,18 @@ def exterior(m,b,p,near):
     name=b['name']
     z=b['base']
     h=z+b['metres']
-    if name=='Food Court 2':
-        # A single shallow convex white roof over the polygonal yellow fascia.
-        # Clip the strips to the angled ends rather than filling the bounding box.
-        rim=p.buffer(.55,join_style='mitre')
-        def roof(x,y):return h+.63+2.35*max(0,1-((x-339)/27)**2)
-        n=10 if near else 3
-        for j in range(n):
-            strip=rim.intersection(box(311+j*55/n,-230,311+(j+1)*55/n,-150))
-            for tri in sh.constrained_delaunay_triangles(strip).geoms:
-                m.face([(x,y,roof(x,y)) for x,y in tri.exterior.coords[:-1]],'ede9dc' if j%2 else 'e6e3d9')
-            for a,e in zip(strip.exterior.coords,strip.exterior.coords[1:]):
-                if rim.boundary.distance(Point((a[0]+e[0])/2,(a[1]+e[1])/2))<.002:
-                    m.face([(*a,h),(*e,h),(*e,roof(*e)),(*a,roof(*a))],'edaa36')
-        if near:
-            # Recessed dark glazing and white mullions along the eastern slope.
-            a,e=p.exterior.coords[4:6]
-            def at(t,s):return (a[0]+(e[0]-a[0])*t+s,a[1]+(e[1]-a[1])*t+.2*s)
-            m.wall(at(.04,.14),at(.96,.14),z+.4,h-1.65,'294250')
-            m.bar(at(.03,1.3),at(.97,1.3),z+3.4,z+3.67,2.7,'f3e4c9')
-            for i in range(11):
-                t=.04+.092*i
-                m.bar(at(t,.15),at(t,.38),z+.05,h-1.63,.17,'e4dbca')
     if not near:return
+    if name.startswith('Workshop ') or name.endswith(('workshop','workshops')):
+        a,e=max(zip(p.exterior.coords,p.exterior.coords[1:]),key=lambda ends:sum(q[1] for q in ends))
+        pt,length=frame(a,e)
+        if length>6:
+            ledge(m,pt,0,length,-.1,1.95,h-.34,h-.08,'a85539')
+            for i in range(max(2,round(length/4))+1):
+                x=length*i/max(2,round(length/4))
+                ledge(m,pt,x-.115,x+.115,1.6,1.82,z-.42,h-.24,'8c472e')
+            for i in range(2):
+                t=length*(.23+i*.53)
+                ledge(m,pt,t-.5,t+.5,.2,.29,h-.97,h-.81,'fff5cf')
     if name in ('AB2','Block 18','Block 19','Block 20','Block 21 S','Block 21 N','Block 22','Block 13'):
         for a,e in zip(p.exterior.coords,p.exterior.coords[1:]):
             dx,dy=e[0]-a[0],e[1]-a[1]
