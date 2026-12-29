@@ -1,6 +1,7 @@
 import {forward} from './gateway.mjs';
 import {transit,updateRider} from '../buggy.mjs';
 import {height,inputTime} from '../movement.mjs';
+import {landing} from './landing.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
 import {signed,verify,unb64url} from './tickets.mjs';
@@ -68,7 +69,7 @@ export default {
     if(!isAllowedOrigin(origin,env.ALLOWED_ORIGIN))return new Response('Origin not allowed',{status:403});
     if(!env.PLAZA_REALTIME_SECRET||env.PLAZA_REALTIME_SECRET.length<32)return new Response('Realtime service is not configured',{status:503});
     const room=url.searchParams.get('room');
-    if(!/^plaza-[1-3]$/.test(room||''))return new Response('Unknown room',{status:400});
+    if(!/^plaza-[1-3]$/.test(room||'')&&!(env.ACCOUNTS&&room==='studio'))return new Response('Unknown room',{status:400});
     const id=env.ROOMS.idFromName(room);
     const headers=new Headers(request.headers);headers.set('x-plaza-room',room);
     return env.ROOMS.get(id).fetch(new Request(request,{headers}));
@@ -86,7 +87,7 @@ export class PlazaRoom extends DurableObject {
 
   async fetch(request){
     const requestRoom=request.headers.get('x-plaza-room')||'';
-    if(/^plaza-[1-3]$/.test(requestRoom))this.roomName=requestRoom;
+    if(/^(plaza-[1-3]|studio)$/.test(requestRoom))this.roomName=requestRoom;
     if(new URL(request.url).pathname==='/control'){
       if(request.method!=='POST'||request.headers.get('x-plaza-internal')!=='1')return new Response('Forbidden',{status:403});
       const room=requestRoom;if(room!==this.roomName)return new Response('Room mismatch',{status:403});
@@ -119,6 +120,22 @@ export class PlazaRoom extends DurableObject {
 
   async authorized({uid,room,epoch}){
     return !this.env.ACCOUNTS||this.env.ACCOUNTS.getByName('pilot').active(uid,room,epoch);
+  }
+  // Private Durable Object call from PilotAccounts. No client movement message can call this.
+  async visit(uid,epoch,destination){
+    const sockets=this.ctx.getWebSockets().filter(ws=>ws.readyState===WebSocket.OPEN);
+    const ws=sockets.find(socket=>{
+      const claims=socket.deserializeAttachment()?.claims;
+      return claims?.uid===uid&&claims.epoch===epoch&&claims.exp>Date.now();
+    });
+    if(!ws)return null;
+    const data=ws.deserializeAttachment();
+    const spot=landing(destination,this.activePlayers().filter(row=>row.claims.uid!==uid).map(row=>row.player));
+    if(!spot)return null;
+    Object.assign(data.player,spot,{dx:0,dz:0,vy:0,buggyId:-1,buggySeat:-1,seat:-1,sprint:false,updated_ms:Date.now(),transfer:(data.player.transfer||0)+1});
+    ws.serializeAttachment(data);
+    await this.broadcast(uid);
+    return spot;
   }
   async webSocketMessage(ws,message){
     if(typeof message!=='string'||message.length>4096){ws.close(1009,'Message too large');return;}
@@ -242,7 +259,7 @@ export class PlazaRoom extends DurableObject {
   profile(data){
     const c=data.claims,p=data.player,sx=24.05*Math.cos(223*Math.PI/180),sz=24.05*Math.sin(223*Math.PI/180);
     return{...c.profile,id:Number(c.uid),emote:p.emote,emoteEnd:p.emoteEnd,seq:p.seq,dx:p.dx,dz:p.dz,sprint:p.sprint,x:p.x,y:p.y,z:p.z,yaw:p.yaw,seat:p.seat,buggyId:p.buggyId??-1,buggySeat:p.buggySeat??-1,vy:p.vy,airborne:!!p.vy,
-      collegeVerified:!!c.profile?.collegeVerified,shirt:c.profile?.shirt||'teal',equipped:c.equipped||'none',umbrella:c.equipped==='umbrella',effect:c.effect||{chai:0,noodles:0},nearShop:Math.hypot(p.x-sx,p.z-sz)<1.85&&p.y<2};
+      transfer:p.transfer,collegeVerified:!!c.profile?.collegeVerified,shirt:c.profile?.shirt||'teal',equipped:c.equipped||'none',umbrella:c.equipped==='umbrella',effect:c.effect||{chai:0,noodles:0},nearShop:Math.hypot(p.x-sx,p.z-sz)<1.85&&p.y<2};
   }
   nextSnapshotTime(){
     return this.lastSnapshotTime=Math.max(Date.now(),(this.lastSnapshotTime||0)+.01);

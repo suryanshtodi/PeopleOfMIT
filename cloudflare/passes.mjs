@@ -12,8 +12,14 @@ if(action==='init'){
   await writeFile(path,JSON.stringify(data),{flag:'wx',mode:0o600});
 }
 const data=JSON.parse(await readFile(path,'utf8'));
+const ownerFile=dir+'owner.txt';
+if(action==='owner'||action==='rotate-owner'){
+  await writeFile(ownerFile,makePass().pass,{flag:action==='owner'?'wx':'w',mode:0o600});
+}
+const ownerPass=await readFile(ownerFile,'utf8').catch(e=>{if(e.code!=='ENOENT')throw e;return '';});
+if(ownerPass&&!/^[\w-]{32}$/.test(ownerPass))throw Error('Invalid owner pass file');
 if(action==='test'){
-  const files=['drive.mjs','campus-ui.mjs','buggy.mjs','campus-surface.mjs','public/models/campus/manifest.json'];
+  const files=['play.js','pilot-ui.js','weather.js','drive.mjs','campus-ui.mjs','buggy.mjs','campus-surface.mjs','public/models/campus/manifest.json'];
   await Promise.all(files.map(async file=>{
     const expected=await readFile('.web-assets/'+file);
     for(let attempt=0;attempt<12;attempt++){
@@ -28,9 +34,12 @@ if(action==='test'){
   process.env.TEST_SITE=site;
   if(process.argv.includes('--main'))process.env.TEST_HOME=JSON.parse(await readFile('wrangler.jsonc','utf8')).vars.ALLOWED_ORIGIN;
   process.env.TEST_PASSES=JSON.stringify(data.players.slice(-2).map(p=>p.pass));
-  await import('../campus/ride.mjs');
+  if(process.argv.includes('--owner')){
+    if(!ownerPass)throw Error('Set up the owner pass first.');
+    await (await import('./owner.browser.mjs')).checkOwner(site,ownerPass,data.players.at(-1).pass);
+  }else await import('../campus/ride.mjs');
 }else{
-  if(action!=='init'){
+  if(!['init','owner','rotate-owner'].includes(action)){
     if(!/^(?:[1-9]|1[0-6])$/.test(slot))throw Error('Choose a player number from 1 to 16.');
     if(action==='verify')data.players[slot-1].student=true;
     else if(action==='unverify')data.players[slot-1].student=false;
@@ -43,6 +52,8 @@ if(action==='test'){
   await writeFile(dir+'invites.txt',['Keep this file private. Each link opens one saved account.',
     'Keep the first link for yourself. Send each friend only their own link.','',...links].join('\n'),{mode:0o600});
   const hashes=data.players.map(({pass,student})=>({student,hash:createHash('sha256').update(pass).digest('base64url')}));
-  await writeFile(dir+'bindings.json',JSON.stringify({PLAZA_REALTIME_SECRET:data.secret,PLAZA_PASSES:JSON.stringify(hashes)}),{mode:0o600});
+  const bindings={PLAZA_REALTIME_SECRET:data.secret,PLAZA_PASSES:JSON.stringify(hashes)};
+  if(ownerPass)bindings.PLAZA_OWNER_HASH=createHash('sha256').update(ownerPass).digest('base64url');
+  await writeFile(dir+'bindings.json',JSON.stringify(bindings),{mode:0o600});
   console.log('Private links saved in data/staging/invites.txt. Publish the staging secrets to apply changes.');
 }

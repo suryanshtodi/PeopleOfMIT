@@ -5,6 +5,7 @@ data/
 !.dev.vars.example
 test-results/
 MIT Student Plaza Reference Images/
+MIT Manipal Reference Images/
 .video-review.png
 *.md
 !README.md

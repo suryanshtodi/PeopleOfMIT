@@ -4,6 +4,7 @@ export function partyService(players,{getAccount,blocked},groups=new Map(),invit
  const group=id=>[...groups.values()].find(g=>g.members.includes(id));
  function leave(id){const g=group(id);if(!g)return;g.members=g.members.filter(x=>x!==id);if(!g.members.length)groups.delete(g.id);else if(g.leader===id)g.leader=g.members[0];}
  function move(ids,room){
+  if(!['plaza-1','plaza-2','plaza-3'].includes(room))throw Error('Room unavailable');
   const occupants=[...players.values()].filter(p=>p.room===room&&!ids.includes(p.id));
   const active=ids.map(player).filter(Boolean);if(occupants.length+active.length>16)throw Error('Room full; nobody was moved');
   const all=[...occupants,...active];for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++)if(blocked(getAccount(all[i].id),getAccount(all[j].id)))throw Error('This room cannot accommodate the party');
@@ -18,7 +19,7 @@ export function partyService(players,{getAccount,blocked},groups=new Map(),invit
   else if(b.type==='invite'){const g=group(id),other=getAccount(Number(b.target));if(!g||g.leader!==id||!other||!getAccount(id).friends.includes(other.id)||blocked(getAccount(id),other))throw Error('Invite an unblocked friend as party leader');const i={id:randomUUID(),party:g.id,from:id,target:other.id,expires:Date.now()+60000};invitations.set(i.id,i);}
   else if(b.type==='accept'){const i=invitations.get(b.invite),g=i&&groups.get(i.party);if(!i||i.target!==id||i.expires<Date.now()||!g||group(id))throw Error('Invitation unavailable');if(g.members.some(member=>blocked(getAccount(id),getAccount(member))))throw Error('Party unavailable');if(g.members.length>=16)throw Error('Party full');g.members.push(id);invitations.delete(i.id);}
   else if(b.type==='leave')leave(id);
-  else if(b.type==='move'){if(!['plaza-1','plaza-2','plaza-3'].includes(b.room))throw Error('Unknown room');const g=group(id);if(g&&g.leader!==id)throw Error('Only the party leader can move the party');move(g?g.members:[id],b.room);}
+  else if(b.type==='move'){const g=group(id);if(g&&g.leader!==id)throw Error('Only the party leader can move the party');move(g?g.members:[id],b.room);}
   else if(b.type==='joinFriend'){const friend=player(Number(b.target));if(group(id))throw Error('Leave your party before joining a friend');if(!friend||!getAccount(id).friends.includes(friend.id)||getAccount(friend.id).offline||blocked(getAccount(id),getAccount(friend.id)))throw Error('Friend is not joinable');move([id],friend.room);}
   else throw Error('Unknown party action');return state(id);
  }

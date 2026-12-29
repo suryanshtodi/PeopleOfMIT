@@ -458,12 +458,13 @@ export function createMonsoonWeather(scene, {
     anchorY = 0,
     anchorZ = 0,
     reducedMotion = false,
+    preview = null,
     paused = false,
   } = {}) {
     if (!paused) {
       weatherTime += dt * (reducedMotion ? 0.55 : 1.0);
     }
-    const state = sampleWeatherState(weatherTime, reducedMotion);
+    const state = sampleWeatherState(preview ?? weatherTime, reducedMotion);
     const hasRain = state.rain > 0.01;
     rainMesh.visible = hasRain;
     rippleMesh.visible = hasRain;

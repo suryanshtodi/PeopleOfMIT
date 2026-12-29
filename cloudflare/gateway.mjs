@@ -1,6 +1,6 @@
 // Only these account operations cross the origin boundary. The game client
 // cannot choose a backend path, send a query string or relay browser cookies.
-const endpoints=new Set(['/status','/join','/leave','/account','/party','/intent','/confirm','/session-heartbeat','/realtime-token']);
+const endpoints=new Set(['/status','/join','/leave','/account','/party','/intent','/confirm','/session-heartbeat','/realtime-token','/owner']);
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export function backend(env,url){
   if(!(env.PLAZA_ORIGIN_KEY?.length>=32&&env.PLAZA_REALTIME_SECRET?.length>=32))return null;
@@ -12,7 +12,7 @@ export function backend(env,url){
   }catch{return null;}
 }
 export async function forward(request,env,url,allowed){
-  if(!endpoints.has(url.pathname)||url.search)return new Response('Not found',{status:404});
+  if(!endpoints.has(url.pathname)||url.search||url.pathname==='/owner'&&!env.ACCOUNTS)return new Response('Not found',{status:404});
   const status=url.pathname==='/status';
   if(status?request.method!=='GET':request.method!=='POST'||!allowed||request.headers.get('x-plaza')!=='1'){
     return response({error:'Invalid request'},403);

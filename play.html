@@ -501,6 +501,50 @@ body.in-transit :is(#pad,footer,#mini-map-btn){display:none}
   footer{max-width:calc(100vw - 118px)}
   footer button{padding-inline:10px}
 }
+.owner-menu .dlg-nav{flex:none;flex-wrap:nowrap;overflow-x:auto;padding:10px 14px}
+.owner-menu .tab-btn{flex:none;min-height:42px;padding:8px 9px}
+.owner-menu .dlg-head>div:first-child{min-width:0}
+.owner-menu .dlg-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-menu .dlg-body{overscroll-behavior:contain}
+.owner-panel{display:grid;gap:18px}
+.owner-panel button{min-height:44px;font-size:14px}
+.owner-panel h3{margin:0;font-size:16px}
+.owner-panel p{font-size:14px;line-height:1.45;margin:6px 0;color:#584d43}
+.owner-room,.owner-travel{display:flex;gap:10px;align-items:center}
+.owner-room{background:#163843;color:#fff8ea;padding:8px 10px 8px 16px;border-radius:12px;justify-content:space-between}
+.owner-room strong:before{content:'';display:inline-block;width:9px;height:9px;background:#80dfbe;border-radius:100%;margin-right:9px}
+.owner-room button{color:#fff8ea;background:#285563}
+.owner-travel{align-items:end;flex-wrap:wrap}
+.owner-travel label.field{flex:1;min-width:140px;margin:0}
+.owner-travel label.field select{font-size:16px;min-height:44px;text-overflow:ellipsis}
+.owner-sky,.owner-kit{padding-top:16px;border-top:1px solid var(--line)}
+.owner-sky button{flex:1;padding-inline:6px}
+.owner-sky button[aria-pressed=true]{background:#186456;color:white}
+.owner-exit{justify-self:start;background:none;color:#9c3725;padding:0}
+#survey-controls{display:flex;gap:6px;position:fixed;bottom:max(24px,env(safe-area-inset-bottom));right:18px;z-index:5}
+#survey-controls button{min-height:46px;padding:10px 14px}
+body.survey :is(footer,#hud-dock,#mini-map-btn,#buggy-hud){display:none}
+body.survey:after{content:'';position:fixed;top:50%;left:50%;width:10px;height:10px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #132a3a;pointer-events:none;z-index:2}
+@media(max-width:620px),(max-height:530px){
+  .owner-menu .dlg-body,.owner-menu .dlg-head{padding:12px}
+  .owner-menu .dlg-head h2{font-size:17px}
+  .owner-menu .bal-pill,.owner-menu .kbd-badge{display:none}
+  .owner-menu .dlg-nav{padding:6px 10px}
+  .owner-panel{gap:14px}
+  #survey-controls{flex-direction:column;right:12px}
+  body.survey #hud-toast{top:72px;bottom:auto;text-align:center}
+}
+@media(max-width:620px){
+  .owner-travel button:last-child{width:100%}
+}
+@media(max-width:620px) and (min-height:531px){
+  .owner-menu .dlg-nav{flex-wrap:wrap;gap:4px}
+  .owner-menu .tab-btn{justify-content:center;flex:1 0 21%;font-size:12px;padding-inline:4px;white-space:nowrap}
+}
+@media(max-height:530px){
+  .owner-menu .dlg-head{padding-block:6px}
+  .owner-menu .dlg-sub{display:none}
+}
 </style></head>
 <body>
   <header>

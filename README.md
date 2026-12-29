@@ -46,3 +46,11 @@ Use Node 24 and npm ci. Run npm run test:entry to check the main site locally. R
 5. Keep private checks separate from public registration. This build has no automatic university sign-in. Do not open production without an identity provider and a reviewed moderation process.
 
 For a local demo use node scripts/play.mjs --local. Visit http://127.0.0.1:3000/home or http://127.0.0.1:3000/ for the game. npm run test:edge exercises the optional Node gateway locally, using a temporary database and keys. The gateway requires API_ORIGIN, PLAZA_ORIGIN_KEY and PLAZA_REALTIME_SECRET matching a separate trusted backend. Staging never calls that gateway.
+
+### Owner testing
+
+Run `node cloudflare/passes.mjs owner` once for an existing roster, then `npm run cf:friends`. The separate pass is in `data/staging/owner.txt`. Only its hash goes into the Worker secrets. Anyone with the pass can use the owner account. Keep it out of URLs, screenshots and messages. To replace it, run `node cloudflare/passes.mjs rotate-owner` followed by `npm run cf:friends`.
+
+Open the public site, choose Play and paste the owner pass in Player pass. Your session starts alone. Open **Menu → God Mode** or press **7** to teleport, fly the camera, test weather, restock your inventory or clear effects. Move the camera with the joystick or WASD. Land here moves your character to open ground near the centre marker. Return leaves the character where you started. Join friends opens the room picker. Leave any party before switching back to solo. Sign out on shared devices.
+
+`npm run test:friends` exercises these controls locally. `node cloudflare/passes.mjs test --main` checks two regular players from the public homepage. Add `--owner` for a separate live check that signs in as Campus Host, replaces any active owner session, restocks the test kit and clears effects.

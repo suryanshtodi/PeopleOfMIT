@@ -4,6 +4,7 @@ import {createBuggyFleet} from './buggy-view.mjs';
 import {createCampusUI} from './campus-ui.mjs';
 import {BUGGY_STOP_WORLD,passenger} from './buggy.mjs';
 import {nearestLandmark} from './campus-data.mjs';
+import {campusHeight} from './campus-surface.mjs';
 import {height} from './movement.mjs';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -774,16 +775,69 @@ const sentInputs=new Map();
 let lastDirection=null;
 let sequence=0,lastSnapshot=0,clockOffset=Infinity,renderClock=0,networkDelay=260,realtime=null,reconnectTimer=0,lastInputSent=0;
 let actionSequence=0,pendingAction=null;
+let owner=null,survey=null;
+
+async function visit(destination){
+  const response=await post('/owner',{type:'visit',destination});
+  const spot=await response.json();
+  if(!response.ok)throw Error(spot.error||'Unable to teleport');
+  if(typeof destination==='string')owner.destination=destination;
+  stopSurvey();
+  angle=spot.yaw+Math.PI;
+  pitch=.32;
+  reset();
+}
+function visitFromMap(destination){
+  visit(destination).catch(error=>showPlazaToast(error.message));
+}
+function stopSurvey(){
+  if(!survey)return;
+  survey.controls.remove();
+  document.body.classList.remove('survey');
+  pitch=survey.oldPitch;
+  survey=null;
+  reset();
+}
+function fly(){
+  const me=realtimePlayers.get(self);
+  if(!me||ridingBuggyId>=0)throw Error('Step off the buggy first.');
+  const controls=document.createElement('div');
+  controls.id='survey-controls';
+  controls.innerHTML='<button class="btn-secondary">Zoom in</button><button class="btn-primary">Land here</button><button class="btn-secondary">Return</button>';
+  const [zoom,land,back]=controls.children;
+  survey={x:me.x,y:me.y,z:me.z,oldPitch:pitch,distance:110,controls};
+  pitch=1.12;
+  document.body.append(controls);
+  document.body.classList.add('survey');
+  zoom.onclick=()=>{
+    survey.distance=survey.distance===110?66:110;
+    zoom.textContent=survey.distance===110?'Zoom in':'Zoom out';
+  };
+  land.onclick=async()=>{
+    land.disabled=true;
+    try{await visit({x:survey.x,z:survey.z});}
+    catch(e){showPlazaToast(e.message);land.disabled=false;}
+  };
+  back.onclick=stopSurvey;
+  showPlazaToast(isLowDevice?'Use the joystick to fly. Drag to look.':'WASD to fly · Shift for speed · E to land · Esc to return');
+}
+addEventListener('keydown',e=>{
+  if(!survey||e.ctrlKey||e.metaKey||e.altKey||/^(Key[WASD]|Arrow|Shift)/.test(e.code))return;
+  e.stopImmediatePropagation();
+  if(e.code==='Escape')stopSurvey();
+  if(e.code==='KeyE'&&!e.repeat)survey.controls.children[1].click();
+},true);
 
 async function enter(){
   const joined=await chooseAccount(payload=>payload.demoAccount?post(`/join?account=${payload.demoAccount}`,{}):post('/join',payload));
   if(!joined?.token){status.textContent='Could not join. Reload to try again.';return false;}
   ({token,id:self}=joined);realtimeUrl=joined.realtimeUrl||'';realtimeToken=joined.realtimeToken||'';realtimeRoom=joined.room||'';
+  if(joined.owner===true)owner={destination:'sp',weather:null,visit,fly};
   updateMenu=createPilotMenu(token,open=>{menuOpen=open;reset();},nextSettings=>{
     settings=nextSettings;
     saveSettings(settings);
     applyRendererSettings();
-  },()=>positionProof);
+  },()=>positionProof,owner);
   campusUI=createCampusUI({
     getPlayer:()=>avatars.get(self)?{x:avatars.get(self).root.position.x,z:avatars.get(self).root.position.z}:null,
     getPeers:()=>[...realtimePlayers.values()].filter(p=>p.id!==self),
@@ -792,6 +846,7 @@ async function enter(){
     onBoardBuggy:idx=>{queued=`board:${idx}`;sendInput(true);},
     onAlightBuggy:()=>{queued='alight';sendInput(true);},
     onGoStop:stopId=>{queued=`stop:${stopId}`;sendInput(true);},
+    onVisit:owner?visitFromMap:null,
     onPause:open=>{menuOpen=open;if(open)reset();}
   });
   document.body.classList.add("joining");
@@ -815,6 +870,7 @@ function applyState(state,received=performance.now(),sent=received){
   }
   if(state.time<lastSnapshot)return;
   if(roomEpoch&&roomEpoch!==state.epoch){
+    stopSurvey();
     for(const a of avatars.values())disposeAvatar(a);
     avatars.clear();sentInputs.clear();clockOffset=Infinity;pendingAction=null;queued='';reset();renderClock=0;
   }
@@ -833,11 +889,12 @@ function applyState(state,received=performance.now(),sent=received){
       if(a&&a.shirt!==p.shirt){disposeAvatar(a);avatars.delete(p.id);a=null;}
       if(!a){a=avatar(p.shirt);a.shirt=p.shirt;avatars.set(p.id,a);a.root.position.set(p.x,p.y,p.z);}
       // Do not blend through walls on station transfers or on exit.
-      if((a.buggyId>=0&&!(p.buggyId>=0))||(!(p.buggyId>=0)&&a.root.position.distanceToSquared(p)>100)){
+      if(a.transfer!==p.transfer||(a.buggyId>=0&&!(p.buggyId>=0))||(!(p.buggyId>=0)&&a.root.position.distanceToSquared(p)>100)){
         a.samples=[];a.jumpArc=null;a.predicted=null;a.integratedAt=null;a.cameraY=p.y;
         a.root.position.set(p.x,p.y,p.z);a.errorX=a.errorZ=a.pendingX=a.pendingZ=0;
         if(p.id===self)sentInputs.clear();
       }
+      a.transfer=p.transfer;
       a.buggyId=p.buggyId??-1;a.buggySeat=p.buggySeat??-1;
       a.effect=p.effect;
       a.equipped=p.equipped||'none';
@@ -907,7 +964,8 @@ function applyState(state,received=performance.now(),sent=received){
   }
   if(!state.partial)for(const [id,a] of avatars)if(!realtimePlayers.has(id)){disposeAvatar(a);avatars.delete(id);}
   const selfName=realtimePlayers.get(self)?.name||'Student';
-  const summary=`${selfName} · ${state.room} · ${realtimePlayers.size}/16`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
+  const room=state.room==='studio'?'Solo':state.room+' · '+realtimePlayers.size+'/16';
+  const summary=`${selfName} · ${room}`+(state.nearShop?' · At Canteen':'')+` · ${weatherLabel}`;
   if(status.textContent!==summary)status.textContent=summary;
 }
 // A parked vehicle can arrive and leave during a single idle heartbeat.
@@ -956,6 +1014,7 @@ function sendInput(force=false){
     if(Math.hypot(dir.x-lastDirection.x,dir.z-lastDirection.z)<.18)return;
   }
   const frame={...inputFrame(),stamp:now,emote:pendingEmote},a=avatars.get(self);
+  if(survey){frame.x=0;frame.z=0;}
   // Start on the input edge, never on a retransmission of the same action.
   if(a&&ridingBuggyId<0&&frame.action==='jump'&&frame.actionId!==a.lastJumpId){
     a.lastJumpId=frame.actionId;
@@ -995,7 +1054,7 @@ addEventListener('plaza-realtime-refresh',event=>{
 
 addEventListener('pagehide',()=>{clearTimeout(reconnectTimer);realtime?.close();if(token)fetch('/leave',{method:'POST',headers:{'x-plaza':'1',authorization:token},keepalive:true}).catch(()=>{});});
 if(await enter())setInterval(()=>{
-  const moving=Math.hypot(stickX,stickY)>0.02||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k));
+  const moving=!survey&&(Math.hypot(stickX,stickY)>0.02||['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>keys.has(k)));
   const latest=avatars.get(self)?.samples?.at(-1);
   if(moving||latest?.moving||queued||pendingAction||avatars.get(self)?.samples?.at(-1)?.airborne||Date.now()-(window._lastRealtimeInput||0)>10000)sendInput();
 },25);
@@ -1024,8 +1083,18 @@ renderer.setAnimationLoop(time=>{
   const q=activeQuality();
 
   const localAvatar=avatars.get(self);
-  const anchorX=localAvatar?localAvatar.root.position.x:0;
-  const anchorZ=localAvatar?localAvatar.root.position.z:0;
+  if(survey){
+    const {x,z}=moveDirection();
+    const distance=dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?95:42)/Math.max(1,Math.hypot(x,z));
+    const nx=survey.x+x*distance,nz=survey.z+z*distance;
+    const y=campusHeight(nx,nz,true);
+    if(y!==null){
+      survey.x=nx;survey.z=nz;
+      survey.y=T.MathUtils.lerp(survey.y,y,blend);
+    }
+  }
+  const anchorX=survey?.x??localAvatar?.root.position.x??0;
+  const anchorZ=survey?.z??localAvatar?.root.position.z??0;
   const serverTimeSec=(Number.isFinite(clockOffset)?time-clockOffset:Date.now())/1000;
   buggies.update(dt,serverTimeSec,anchorX,anchorZ,q==='low');
   if(time>=nextBoardCheck&&localAvatar){
@@ -1036,7 +1105,7 @@ renderer.setAnimationLoop(time=>{
   landmarks.update(anchorX,anchorZ,time,q==='low');
   const activeRide=ridingBuggyId>=0?buggies.fleet[ridingBuggyId]?.state:null;
   campusUI?.tick(time,activeRide);
-  const wx=weather.update(dt,{anchorX,anchorZ,anchorY:localAvatar?.root.position.y??0,reducedMotion});
+  const wx=weather.update(dt,{anchorX,anchorZ,anchorY:localAvatar?.root.position.y??0,reducedMotion,preview:owner?.weather});
   weatherLabel=wx.label;
 
   const oc=wx.overcast;
@@ -1047,7 +1116,7 @@ renderer.setAnimationLoop(time=>{
   skyDome.material.uniforms.uTime.value=time*0.001;
   scene.fog.color.lerpColors(ATM.clearFog,ATM.stormFog,oc);
   scene.background.copy(scene.fog.color);
-  scene.fog.density=T.MathUtils.lerp(q==='low'?.008:.0054,q==='low'?.0102:.0088,oc);
+  scene.fog.density=survey?T.MathUtils.lerp(.003,.006,oc):T.MathUtils.lerp(q==='low'?.008:.0054,q==='low'?.0102:.0088,oc);
   hemi.color.lerpColors(ATM.clearHemiSky,ATM.stormHemiSky,oc);
   hemi.groundColor.lerpColors(ATM.clearHemiGnd,ATM.stormHemiGnd,oc);
   hemi.intensity=T.MathUtils.lerp(2.08,1.66,oc);
@@ -1124,7 +1193,7 @@ renderer.setAnimationLoop(time=>{
       pos.set(ride.x,ride.y,ride.z);a.airborne=false;a.jumpArc=null;
       a.root.rotation.y=ride.yaw;a.body.position.y=-.705;
       distance=0;
-    }else if(local&&!a.sitting&&!isAnyDialogOpen()){
+    }else if(local&&!survey&&!a.sitting&&!isAnyDialogOpen()){
       // Simulate independently from the displayed body and camera.
       const display=a.root.position;
       const pos=a.predicted??=display.clone();
@@ -1244,12 +1313,15 @@ renderer.setAnimationLoop(time=>{
     // Smooth takeoff and landing without adding lag to horizontal camera input.
     a.cameraY=T.MathUtils.lerp(a.cameraY??focus.y,focus.y,1-Math.exp(-23*dt));
     focus.y=a.cameraY+a.focusHeight;
+    if(survey){focus.copy(survey);pitch=Math.max(.89,pitch);}
     offset.set(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch));
     right.set(Math.cos(angle),0,-Math.sin(angle));up.crossVectors(offset,right);
     let limit=ridingBuggyId>=0?7.6:4.7;
 
     const probes=q==='low'?centerProbe:cameraProbes;
-    if(lastCampusVersion===campus.version&&lastProbes===probes&&lastAspect===camera.aspect&&lastFocus.distanceToSquared(focus)<1e-10&&lastOffset.equals(offset)){
+    if(survey){
+      limit=survey.distance;
+    }else if(lastCampusVersion===campus.version&&lastProbes===probes&&lastAspect===camera.aspect&&lastFocus.distanceToSquared(focus)<1e-10&&lastOffset.equals(offset)){
       limit=lastLimit;
     }else{
       collectRayCells(focus,offset,limit+.2,_localCells);
@@ -1262,7 +1334,7 @@ renderer.setAnimationLoop(time=>{
       }
       lastFocus.copy(focus);lastOffset.copy(offset);lastAspect=camera.aspect;lastProbes=probes;lastLimit=limit;
     }
-    boom=Math.min(limit,T.MathUtils.lerp(boom,limit,1-Math.exp(-5*dt)));
+    boom=survey?limit:Math.min(limit,T.MathUtils.lerp(boom,limit,1-Math.exp(-5*dt)));
     a.root.visible=boom>.48;
     if(a.nameLabel)a.nameLabel.visible=false;
     camera.position.copy(focus).addScaledVector(offset,boom);
