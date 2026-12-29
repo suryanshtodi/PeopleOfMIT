@@ -22,3 +22,9 @@ scripts/test-*.mjs
 .web-assets/
 !scripts/test-pilot.mjs
 !scripts/test-canteen.mjs
+
+# game world build
+world/.meta/
+__pycache__/
+!world/CONTRACT.md
+!tools/*.mjs
