@@ -1,4 +1,5 @@
 // Neutral clay-and-colour viewer for modellers. The game's own renderer lives in game/render.
+// real=1 adds the surface textures, the ground tiles and haze, for overview pictures.
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const q=new URLSearchParams(location.search);
@@ -34,6 +35,23 @@ for(const m of [M.solid,M.glass])m.onBeforeCompile=sh=>{ // faint 1 m grid to ju
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vM;').replace('#include <begin_vertex>','#include <begin_vertex>\nvM=uv/256.;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vM;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=pow(diffuseColor.rgb,vec3(2.2));vec2 gg=abs(fract(vM)-.5);diffuseColor.rgb*=mix(1.,.9,step(.485,max(gg.x,gg.y)));');
 };
+const real=q.has('real');
+if(real){
+  const info=await (await fetch('/public/world/textures/layers.json')).json(),MATS=Object.keys(info),px=512,N=33; // same order as kit.MATS
+  const data=new Uint8Array(px*px*4*N).fill(255),rep=new Float32Array(N).fill(32),cv=new OffscreenCanvas(px,px),cx=cv.getContext('2d',{willReadFrequently:true});
+  for(const [i,m] of MATS.entries()){rep[i]=info[m].repeat;
+    const b=await createImageBitmap(await (await fetch(`/public/world/textures/512/${m}_c.webp`)).blob(),{premultiplyAlpha:'none'});
+    cx.clearRect(0,0,px,px);cx.drawImage(b,0,0);const d=cx.getImageData(0,0,px,px).data;for(let k=3;k<d.length;k+=4)d[k]=255;data.set(d,i*px*px*4);}
+  const t=new T.DataArrayTexture(data,px,px,N);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;
+  M.solid.onBeforeCompile=sh=>{sh.uniforms.arr={value:t};sh.uniforms.rep={value:rep};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float layer;varying vec2 vM;flat varying float vL;').replace('#include <begin_vertex>','#include <begin_vertex>\nvM=uv/256.;vL=layer;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vM;flat varying float vL;uniform highp sampler2DArray arr;uniform float rep[33];')
+      .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=pow(diffuseColor.rgb,vec3(2.2))*texture(arr,vec3(vM/64.*rep[int(vL+.5)],floor(vL+.5))).rgb;');};
+  s.background=new T.Color(0xbfd6e6);s.fog=new T.Fog(0xbfd6e6,500,2600);
+  const g=await (await fetch('/public/world/ground.json')).json();
+  for(const o of [...g.tiles,...g.backdrop]){const m=await readMesh('/public/world/ground/'+o.lods[0].f+'?'+o.lods[0].h);
+    for(const [k,geo] of m.groups){const x=new T.Mesh(geo,M[k]);x.position.set(...m.o);x.scale.setScalar(m.s);x.receiveShadow=true;s.add(x);}}
+}
 const world=await (await fetch('/public/world/world.json')).json();
 const names=(q.get('p')||'').split(',').filter(Boolean),lod=+(q.get('lod')||0);
 const box=new T.Box3();let tris=0;
@@ -60,14 +78,15 @@ if(q.has('solids')){ // collision overlay: green floors, red solids
       for(const z of [z0,z1])s.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(P.map(a=>up([...a,z]))),new T.LineBasicMaterial({color:0xff2020})));}}
 }
 const c=box.getCenter(new T.Vector3()),R=box.getSize(new T.Vector3()).length()/2;
-if(!q.has('noground')){const g=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshStandardMaterial({color:0x7d8a63}));g.rotation.x=-Math.PI/2;g.position.y=num('gz',[box.min.y])[0]-.02;g.receiveShadow=true;s.add(g);}
+if(!real&&!q.has('noground')){const g=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshStandardMaterial({color:0x7d8a63}));g.rotation.x=-Math.PI/2;g.position.y=num('gz',[box.min.y])[0]-.02;g.receiveShadow=true;s.add(g);}
 const cam=new T.PerspectiveCamera(+(q.get('fov')||55),innerWidth/innerHeight,.1,5000);
 const to=q.has('to')?up(num('to')):c;
 if(q.has('from'))cam.position.copy(up(num('from')));
 else{const a=(+(q.get('az')||215))*Math.PI/180,el=(+(q.get('el')||25))*Math.PI/180,d=R*(+(q.get('d')||1.9));cam.position.set(to.x+d*Math.cos(el)*Math.cos(a),to.y+d*Math.sin(el),to.z-d*Math.cos(el)*Math.sin(a));}
 cam.lookAt(to);
 sun.position.copy(to).add(new T.Vector3(-.6,.9,.45).multiplyScalar(300));sun.target.position.copy(to);
-Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:1,far:900});sun.shadow.camera.updateProjectionMatrix();
-const ctl=new OrbitControls(cam,r.domElement);ctl.target.copy(to);
+const S=num('sr',[R])[0];sun.shadow.mapSize.setScalar(real?4096:2048);
+Object.assign(sun.shadow.camera,{left:-S,right:S,top:S,bottom:-S,near:1,far:900});sun.shadow.camera.updateProjectionMatrix();
+const ctl=new OrbitControls(cam,r.domElement);ctl.target.copy(to);ctl.update();
 const loop=()=>{r.render(s,cam);requestAnimationFrame(loop);};loop();
 document.title=tris+' triangles';window.ready=true;

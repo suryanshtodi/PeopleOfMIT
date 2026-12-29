@@ -6,7 +6,7 @@ Static files + Three.js 0.181 (WebGL2, plain ES modules, import map, no bundler)
 (`scripts/play.mjs`) and Cloudflare Durable Objects (`cloudflare/worker.mjs`).
 
 ## Ground rules for everyone
-- **No interiors for now.** Model and light only what is visible from outside, including open corridors, courtyards and canopies. Buildings are closed: solid doors, `p.block` over the footprint, and every interaction at an outside spot. This overrides any mention of interiors below.
+- **No new interiors for now.** Keep any interior work already done, working and enterable, but add nothing more indoors. Otherwise model and light only what is visible from outside, including open corridors, courtyards and canopies. Close parts that were never built: solid doors, `p.block` over the footprint, interactions at an outside spot. This overrides any mention of interiors below.
 - Several people work in this folder at once. Edit ONLY the files you own (your brief lists them). If you need a change elsewhere,
   put it in your final report. Never run git commands that change state (no commit, checkout, stash, reset, clean). Never delete files you did not create.
 - Do not touch `data/` (private accounts and keys), `.dev.vars*`, or anything on the live site. No deploys, no pushes.
