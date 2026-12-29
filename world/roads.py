@@ -8,6 +8,7 @@ from functools import lru_cache
 from math import atan2, ceil, cos, hypot, pi, radians, sin
 from pathlib import Path
 import json, os, sys
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')        # many small solves: threads only fight each other
 import numpy as np
 import shapely as sh
 import shapely.affinity, shapely.ops
@@ -42,9 +43,9 @@ road('Library road', 'main', 6.4, [(11.5, 516), (18.6, 505), (22.4, 492), (26.2,
      left=(1.6, RED), right=(1.8, RED), kerb='gw', paint='ce')
 road('AB4 link', 'lane', 5, [(-119.5, 558.1), (-87.1, 530.9), (-79.4, 503.8), (-75.6, 491), (-62, 480.5)], right=(1.5, RED), kerb='gw')
 road('AB4 west link', 'lane', 5, [(-75.6, 491), (-90, 489.5), (-121.9, 490.8)], kerb='gw')
-road('KEF road', 'lane', 5.4, [(11.5, 516), (40, 519), (55, 517.6), (59, 500), (61, 481), (68, 479), (95, 481.5), (125.3, 486), (126.5, 495), (123.6, 539.2), (122.4, 563), (117.5, 610), (111.2, 653.5), (109.6, 668.7), (99.7, 729.6), (91.3, 780.1), (87.6, 813.1)],
+road('KEF road', 'lane', 5.4, [(11.5, 516), (40, 519), (55, 517.6), (59, 500), (61, 481), (68, 479), (95, 481.5), (125.3, 486), (126.5, 495), (124.9, 539.5), (123.9, 563), (120.8, 611), (111.2, 653.5), (109.6, 668.7), (99.7, 729.6), (91.3, 780.1), (87.6, 813.1)],
      left=(1.5, GREY), kerb='gw')
-road('AB5 drive', 'lane', 5, [(91.3, 777), (62, 779), (24.8, 773), (-10, 750), (-49, 717.3), (-44, 703), (-30, 686), (-14, 672)], kerb='gw')
+road('AB5 drive', 'lane', 5, [(91.3, 777), (62, 779), (24.8, 773), (-10, 750), (-34.6, 733.4), (-49.5, 718), (-44, 703), (-30, 686), (-14, 672)], kerb='gw')
 road('Block 13 lane', 'lane', 4.6, [(-27.4, 148.7), (0, 154.7), (34, 162.5)], left=(1.3, GREY), kerb='plain')
 road('West road', 'main', 7, [(-35.3, 3.7), (-59.5, 5.1), (-85.4, 4.6), (-100.6, 0.5), (-117.6, -2.4), (-141.1, -1.2), (-162.6, -0.6), (-196.6, -4.4), (-208.7, -1.8), (-218.4, 0.2), (-244.9, 9.5), (-279.2, 36), (-303.3, 54.8), (-336, 73.5)],
      left=(1.8, RED), right=(1.8, RED), kerb='gw', paint='ce')
@@ -192,19 +193,24 @@ def levels(write=True):
         idx.append(np.arange(n0, n0+len(r['q']))); n0 += len(r['q'])
     P = np.concatenate([r['q'] for r in net])
     g = place.grounds(P, roads=False)
-    S, y, trust = np.zeros((n0, n0)), g.copy(), np.ones(n0)
+    y, trust = g.copy(), np.ones(n0)
+    beside = sh.distance(place.pads(), sh.points(P))-np.concatenate([np.full(len(r['q']), level_half(r)) for r in net])
+    firm = 60*np.clip(1-(beside-.6)/1.9, 0, 1)          # beside a building the road must meet its pad, not cut a trench
+    trust += 10*np.clip(1-(beside-1.4)/3, 0, 1)
     arc = [np.r_[0, np.cumsum(np.hypot(*np.diff(r['q'], axis=0).T))] for r in net]
+    bend = []                                      # stiffness of each road on its own
     for r, ix, s in zip(net, idx, arc):
+        S = np.zeros((len(ix), len(ix)))
         if r['name'] == 'Plaza ring':
             trust[ix], y[ix] = 1e5, 0
-            continue
-        lam = 150. if r['cls'] != 'path' else 40.
-        for k in range(1, len(ix)-1):              # second difference on uneven spacing
-            a, b = s[k]-s[k-1], s[k+1]-s[k]
-            c = np.array([2/(a*(a+b)), -2/(a*b), 2/(b*(a+b))])*16
-            j = ix[k-1:k+2]
-            S[np.ix_(j, j)] += lam*np.outer(c, c)
-    lines = [r['line'] for r in net]
+        else:
+            lam = 150. if r['cls'] != 'path' else 40.
+            for k in range(1, len(ix)-1):          # second difference on uneven spacing
+                a, b = s[k]-s[k-1], s[k+1]-s[k]
+                c = np.array([2/(a*(a+b)), -2/(a*b), 2/(b*(a+b))])*16
+                S[k-1:k+2, k-1:k+2] += lam*np.outer(c, c)
+        bend.append(S)
+    lines, ties = [r['line'] for r in net], []
     for i, (r, ix) in enumerate(zip(net, idx)):    # tie road ends to the road they meet
         for e in (0, -1):
             pt = Point(r['q'][e])
@@ -213,11 +219,25 @@ def levels(write=True):
                     d = np.hypot(*(other['q']-r['q'][e]).T)
                     k = np.argsort(d)[:2]
                     w = 1/np.maximum(d[k], .01); w /= w.sum()
-                    v = np.r_[[ix[e]], idx[j][k]]
-                    c = np.r_[1., -w]
-                    S[np.ix_(v, v)] += 400*np.outer(c, c)
-    for _ in range(12):                            # where the land is too steep, trust it less and let the road cut and fill
-        h = np.linalg.solve(S+np.diag(trust), trust*y)
+                    c = np.zeros(n0); c[ix[e]] = 1; c[idx[j][k]] -= w
+                    ties.append(c)
+    west, east = (next(i for i, r in enumerate(net) if r['name'] == 'Highway '+k) for k in ('west', 'east'))
+    for j, q in zip(idx[west], net[west]['q']):    # the two carriageways share one level across the median
+        d = np.hypot(*(net[east]['q']-q).T)
+        k = int(d.argmin())
+        if d[k] < 24:
+            c = np.zeros(n0); c[j], c[idx[east][k]] = 1, -1
+            ties.append(c)
+    U = np.array(ties).T
+
+    def solve(hold):
+        """(bend + hold + 400 ties) h = hold y, one small system per road joined through the ties."""
+        R = np.empty((n0, U.shape[1]+1))
+        for S, ix in zip(bend, idx):
+            R[ix] = np.linalg.solve(S+np.diag(hold[ix]), np.c_[U[ix], hold[ix]*y[ix]])
+        return R[:, -1]-R[:, :-1]@np.linalg.solve(np.eye(U.shape[1])/400+U.T@R[:, :-1], U.T@R[:, -1])
+    for _ in range(9):                             # where the land is too steep, trust it less and let the road cut and fill
+        h = solve(trust+firm)
         calm = True
         for r, ix, s in zip(net, idx, arc):
             steep = np.abs(np.diff(h[ix])/np.maximum(np.diff(s), .5)) > (.15 if r['cls'] in ('path', 'track') else .105)
@@ -225,7 +245,7 @@ def levels(write=True):
                 calm = False
                 mid = (s[1:]+s[:-1])[steep]/2
                 near = np.abs(s[:, None]-mid[None]).min(1) < 28
-                trust[ix[near]] *= .5
+                trust[ix[near]] *= .4
         if calm:
             break
     out = []
@@ -248,8 +268,11 @@ def paving():
     solid = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] > 0 and not k.startswith('Gate')])
     asphalt = sh.union_all([r['line'].buffer(r['w']/2, quad_segs=6, cap_style='round' if r['cls'] != 'town' else 'flat') for r in net if r['mat'] == 'asphalt'])
     plaza = Point(0, 0).buffer(RING_R-RING_W/2, quad_segs=32)
-    asphalt = asphalt.buffer(4.5, quad_segs=5).buffer(-4.5, quad_segs=5).union(asphalt).difference(plaza)
-    asphalt = asphalt.difference(solid.buffer(.5)).buffer(0)
+    mouths = sh.union_all([Point(r['q'][e]).buffer(16) for r in net for e in (0, -1) if r['mat'] == 'asphalt'
+                           and any(o is not r and o['line'].distance(Point(r['q'][e])) < 5 for o in net if o['mat'] == 'asphalt')])
+    corners = asphalt.buffer(6.5, quad_segs=6).buffer(-6.5, quad_segs=6).intersection(mouths)     # rounded junction corners
+    asphalt = asphalt.union(corners).difference(plaza)
+    asphalt = asphalt.difference(solid.buffer(.4)).buffer(0)
     out = {'asphalt': sh.set_precision(asphalt.simplify(.02), .001)}
     strips = {}
     for r in net:
@@ -356,6 +379,106 @@ def _inline(a, b):
     return x@y/np.hypot(*x)/np.hypot(*y) > .85
 
 
+# --- shuttle -----------------------------------------------------------------------------------
+# (road, start, end). Reading order along the road or against it follows from the two points. Traffic keeps left.
+ROUTE = [('Hostel ridge road', (47.8, -195.8), (402.5, -178.8)), ('Block 16 link', (402.5, -178.8), (367.8, -189)),
+         ('Hostel ridge road', (367.8, -189), (47.8, -195.8)), ('Hostel road', (47.8, -195.8), (58.8, -243)), ('Tech Shop road', (58.8, -243), (9.5, -292.5)),
+         ('Block 22 road', (9.5, -292.5), (-24.5, -26)), ('ring', 226, 94.7), ('Academic avenue', (-2.9, 35.3), (-69.7, 303)), ('West avenue', (-69.7, 303), (-145.2, 622)),
+         ('Gate 1 road', (-145.2, 622), (17.2, 604)), ('AB1 east road', (17.2, 604), (11.5, 516)), ('Library road', (11.5, 516), (-69.7, 303)),
+         ('Academic avenue', (-69.7, 303), (-2.9, 35.3)), ('ring', 94.7, -71.3), ('Hostel road', (11.1, -32.8), (47.8, -195.8))]
+STOPS = [('block16', 'Block 16 / FC2', 'B16, B19 & Food Court 2', (341, -143), 0), ('block17', 'Block 17', 'B17 & B20', (365.5, -243), 2),
+         ('techshop', 'Tech Shop', 'Tech Shop & workshops', (55.5, -232), 3), ('sports', 'Sports Park', 'Running track, football and hockey', (28, -299), 4),
+         ('sp', 'Student Plaza', 'Gate 2 & west colonnade', (-31, 17.5), 6), ('courts', 'Basketball Courts', 'Courts & Blocks 1-3', (-33.5, 176), 7),
+         ('ab5', 'AB1 / AB5', 'Main building & AB5 path', (-52, 663), 9), ('ab3', 'AB3 / Om Xerox', 'AB3, AB4 & NLH', (-36, 401.6), 11),
+         ('return', 'FC1 southbound', 'Food Court 1, Adithya & Block 16', (35.3, 4), 13), ('adithya', 'Adithya Mess', 'Blocks 5, 6, 7 & 22', (25.5, -98), 14)]
+
+
+def route():
+    """Closed lane, about 1.5 m between points, plus the lane index of every stop."""
+    legs, mids = [], []
+    for name, a, b in ROUTE:
+        if name == 'ring':
+            t = np.radians(np.linspace(a, b, max(3, int(abs(a-b)/4))))
+            q, w = np.c_[RING_R*np.cos(t), RING_R*np.sin(t)], RING_W
+        else:
+            r = next(r for r in network() if r['name'] == name)
+            s0, s1 = r['line'].project(Point(a)), r['line'].project(Point(b))
+            q = np.asarray(sh.ops.substring(r['line'], min(s0, s1), max(s0, s1)).segmentize(3).coords)
+            q, w = (q if s1 > s0 else q[::-1]), r['w']
+        d = np.gradient(q, axis=0)
+        d /= np.hypot(*d.T)[:, None]
+        q2 = q+np.c_[-d[:, 1], d[:, 0]]*(w/4-.05 if w > 5 else 0)      # one-way through the AB1 pinch, so run down its middle
+        legs.append(LineString(q2)); mids.append(q)
+    out, tags = [], []
+    n = len(legs)
+    ends = []
+    for i in range(n):
+        a, b = legs[i], legs[(i+1) % n]
+        u, v = np.subtract(*[a.coords[k] for k in (-1, -3)]), np.subtract(*[b.coords[k] for k in (2, 0)])
+        bend = (atan2(v[1], v[0])-atan2(u[1], u[0])+pi) % (2*pi)-pi
+        ends.append(min(3+abs(bend)*(4.6 if bend > 0 else 7.5), .4*min(a.length, b.length)))
+    for i in range(n):
+        a, b = legs[i], legs[(i+1) % n]
+        body = sh.ops.substring(a, ends[i-1], a.length-ends[i])
+        body = np.asarray(body.segmentize(1.5).coords)
+        c = np.asarray(sh.ops.substring(b, ends[i], ends[i]+2).coords)
+        p0, p3 = body[-1], c[0]
+        u, v = body[-1]-body[-3], c[-1]-c[0]
+        L = hypot(*(p3-p0))*.42
+        p1, p2 = p0+u/hypot(*u)*L, p3-v/hypot(*v)*L
+        t = np.linspace(0, 1, max(3, int(hypot(*(p3-p0))/1.4)))[1:-1, None]
+        turn = (1-t)**3*p0+3*t*(1-t)**2*p1+3*t*t*(1-t)*p2+t**3*p3
+        out += [body, turn]; tags += [np.full(len(body), i), np.full(len(turn), -1)]
+    p, tag = np.concatenate(out), np.concatenate(tags)
+    for _ in range(6):                             # settle the joints without drifting off the lane
+        p = p*.5+(np.roll(p, 1, 0)+np.roll(p, -1, 0))*.25
+    stops = [int(np.where(tag == leg, np.hypot(*(p-np.array(at)).T), 1e9).argmin()) for *_, at, leg in STOPS]
+    return p, stops, mids
+
+
+def write_drive():
+    p, stops, mids = route()
+    fmt = lambda q: '['+','.join(f'[{a:.2f},{b:.2f}]' for a, b in q)+']'
+    thin = lambda ids: np.asarray(LineString(np.concatenate([mids[i] for i in ids])).simplify(.6).coords)
+    js = ['// Generated by world/roads.py. Shuttle route in campus metres [east, north]. Traffic keeps left.',
+          '// lanes: the closed line every buggy follows. stopIndices[wpIndex] is the lane point of a stop, in driving order.',
+          'export const spine='+fmt(thin(range(6, 13)))+';', 'export const spur='+fmt(thin([14, 3, 4, 5]))+';', 'export const lanes='+fmt(p)+';', f'export const stopIndices={json.dumps(stops)};',
+          'const stop=(wpIndex,id,name,sub)=>({id,name,sub,x:lanes[stopIndices[wpIndex]][0],y:lanes[stopIndices[wpIndex]][1],wpIndex});', 'export const BUGGY_STOPS=[']
+    js += [f"  stop({i},{json.dumps(s[0])},{json.dumps(s[1])},{json.dumps(s[2])})," for i, s in enumerate(STOPS)]+['];', '']
+    f = place.ROOT/'shared/drive.mjs'
+    f.parent.mkdir(exist_ok=True)
+    f.with_suffix('.tmp').write_text('\n'.join(js), encoding='utf8'); os.replace(f.with_suffix('.tmp'), f)
+
+
+def check_drive():
+    """Every lane sample on asphalt with half a buggy to spare, clear of buildings, pads and the track, on the left, and drivable."""
+    p, stops, _ = route()
+    pts = sh.points(p)
+    road, solid = paving()['asphalt'], sh.union_all([b['poly'] for k, b in place.B.items() if not k.startswith('Gate') or k == 'Gate 2'])
+    sh.prepare(road)
+    room, gap = sh.distance(road.boundary, pts), sh.distance(solid, pts)
+    a, b = p-np.roll(p, 3, 0), np.roll(p, -3, 0)-p
+    turn = np.abs((np.arctan2(b[:, 1], b[:, 0])-np.arctan2(a[:, 1], a[:, 0])+pi) % (2*pi)-pi)
+    radius = (np.hypot(*a.T)+np.hypot(*b.T))/2/np.maximum(turn, 1e-6)
+    z = place.grounds(p)
+    step = np.hypot(*(np.roll(p, -1, 0)-p).T)
+    grade = np.abs(np.roll(z, -4)-z)/np.maximum(sum(np.roll(step, -k) for k in range(4)), .1)
+    side = []
+    for r in network():                            # signed offset from the centreline: positive is left of travel
+        if r['w'] > 5.5 and r['name'] != 'Plaza ring':
+            m = sh.distance(r['line'], pts) < r['w']/2-.6
+            s = sh.line_locate_point(r['line'], pts[m])
+            q0, q1 = (sh.get_coordinates(sh.line_interpolate_point(r['line'], np.clip(s+e, 0, r['line'].length))) for e in (-.5, .5))
+            d, o, t = q1-q0, p[m]-(q0+q1)/2, (np.roll(p, -1, 0)-p)[m]
+            along = (d*t).sum(1)/np.maximum(np.hypot(*d.T)*np.hypot(*t.T), 1e-9)
+            side.append(((d[:, 0]*o[:, 1]-d[:, 1]*o[:, 0])*np.sign(along))[np.abs(along) > .97])
+    side = np.concatenate(side)
+    ok = bool(sh.contains_xy(road, p[:, 0], p[:, 1]).all() and room.min() > .9 and gap.min() > 1 and radius.min() > 4.5 and np.diff(stops).min() > 0)
+    print(f"shuttle: {len(p)} points, {step.sum():.0f} m, edge room {room.min():.2f} m at {p[room.argmin()].round(1)}, building gap {gap.min():.2f} m at {p[gap.argmin()].round(1)}, "
+          f"tightest radius {radius.min():.1f} m at {p[radius.argmin()].round(1)}, steepest {grade.max()*100:.0f}%, keeps left {np.mean(side > 0)*100:.1f}%, largest step {step.max():.2f} m -> {'OK' if ok else 'FAILED'}")
+    return ok
+
+
 if __name__ == '__main__':
     net = levels()
     bad = 0
@@ -366,3 +489,5 @@ if __name__ == '__main__':
         grade = np.abs(np.diff(r['h'])/np.maximum(np.diff(s), .5)).max()
         flag = ' <<' if gap < .5 and not r['free'] or grade > .16 else ''
         print(f"{r['name']:22s} {r['w']:4.1f} m wide {r['line'].length:6.0f} m, clear {gap:5.1f} m, steepest {grade*100:4.0f}%, z {r['h'].min():6.1f}..{r['h'].max():5.1f}{flag}")
+    write_drive()
+    sys.exit(0 if check_drive() else 1)

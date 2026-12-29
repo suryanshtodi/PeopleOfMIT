@@ -1,9 +1,11 @@
 // What a server does with one player of the new game. The local Node server and the Durable Object both call this,
 // so walking, sitting, cycling and buggies follow the same rules in both places.
 import {campus} from './physics.mjs';
-import {TICK_MS, F_JUMP, active, newState, replay, step, validRun} from './movement-core.mjs';
+import {TICK_MS, active, newState, replay, step, validRun} from './movement-core.mjs';
 import {transit, updateRider} from './buggy.mjs';
 import {isSeat, spots} from './seats.mjs';
+import {place as campusPlace} from './places.mjs';
+export {validLook} from './look.mjs';
 
 export const PROTOCOL = 2, ROOM_SIZE = 16;
 export const SIT_REACH = 2.4, MOUNT_REACH = 3;
@@ -11,8 +13,6 @@ export const SIT_REACH = 2.4, MOUNT_REACH = 3;
 export const EMOTES = 32, LOOPED = 16;
 // A client may be this many ticks ahead of the clock: enough for a late packet, too little to outrun anybody.
 const START = 15, BANK = 60;
-
-export const validLook = v => typeof v === 'string' && /^[0-9a-z][0-9a-z.-]{0,39}$/.test(v) ? v : '';
 
 /** A loose ring on the plaza floor. Newcomers face the centre. */
 export function spawn(peers, count = peers.length) {
@@ -30,9 +30,20 @@ export function createPlayer(at, now) {
     seq: -1, action_ack: 0, transfer: 0, emote: 0, emoteEnd: 0, budget: START, at: now, sampled: now, origin: null};
 }
 
+/** Open ground for the owner's visit tool: destination is a place id or {x, z}. Null when nothing is free there. */
+export function landing(destination, peers) {
+  const known = typeof destination === 'string' ? campusPlace(destination) : null;
+  const x = known ? known.pos[0] : Number(destination?.x), z = known ? known.pos[1] : Number(destination?.z), world = campus();
+  if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 2000) return null;
+  const y = Number.isFinite(destination?.y) ? destination.y : world.terrain(x, z);
+  if (y === null) return null;
+  const spot = world.openSpot(x, z, y, known ? Math.max(40, known.r) : 12, (u, v) => peers.some(p => Math.abs(p.y - y) < 3 && Math.hypot(p.x - u, p.z - v) < 1), 3);
+  return spot && {...spot, yaw: Math.hypot(x - spot.x, z - spot.z) > .5 ? Math.atan2(x - spot.x, z - spot.z) : 0};
+}
+
 /** Put a player somewhere else. The transfer count tells every client to cut instead of gliding there. */
 export function place(p, at) {
-  Object.assign(p, {vx: 0, vy: 0, vz: 0, air: false, mode: 'walk', spot: '', buggyId: -1, buggySeat: -1, back: null}, at);
+  Object.assign(p, {vx: 0, vy: 0, vz: 0, air: false, grace: 0, mode: 'walk', spot: '', buggyId: -1, buggySeat: -1, back: null}, at);
   p.transfer++;
 }
 
@@ -97,12 +108,14 @@ export function applyInput(p, msg, now, peers, frozen = false) {
   p.seq = msg.seq;
   p.budget = Math.min(BANK, p.budget + Math.max(0, now - p.at) / TICK_MS);
   p.at = Math.max(p.at, now);
-  const trail = [];
+  const trail = [], from = [p.x, p.y, p.z];
   let ticks = 0;
   if (runs.length && !frozen && (p.mode === 'walk' || p.mode === 'cycle')) {
     const bodies = peers.filter(q => q.mode !== 'sit' && q.mode !== 'ride' && Math.abs(q.x - p.x) < 14 && Math.abs(q.z - p.z) < 14);
     ticks = replay(p, runs, Math.floor(p.budget), campus(), bodies, trail);
     p.budget -= ticks;
+    // Where the movement started, so that others do not see a slow slide across the pause before it.
+    if (ticks) trail.unshift([ticks, ...from]);
     if (p.emote >= LOOPED && runs.some(r => r[1] >= 0)) p.emoteEnd = 0;
   }
   if (Number.isInteger(msg.emote) && msg.emote >= 0 && msg.emote < EMOTES && !(p.emote < LOOPED && p.emoteEnd > now)) {
@@ -135,5 +148,4 @@ export function motion(p, id, exact = false) {
     spot: p.spot, buggyId: p.buggyId, buggySeat: p.buggySeat, emote: p.emote, emoteEnd: p.emoteEnd, transfer: p.transfer};
 }
 /** What a player's own client needs to continue its prediction. */
-export const ack = p => ({seq: p.seq, actionAck: p.action_ack});
-export {F_JUMP};
+export const ack = p => ({seq: p.seq, actionAck: p.action_ack, grace: p.grace});

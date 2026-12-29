@@ -2,6 +2,7 @@
 
   python tools/textures.py            build every layer that is missing
   python tools/textures.py brick ...  rebuild some layers
+  python tools/textures.py --leaves   rebuild the foliage cards
   python tools/textures.py --sheet    contact sheet of the packed layers in the work folder
 
 Output in public/world/textures/<px>/: `<layer>_c.webp` albedo, `<layer>_n.webp` grey sheet with four quadrants
@@ -260,7 +261,7 @@ def stone_wall():
     rock = lum(s['c']); rock = rock/blur(rock, 60)
     pits = np.clip(fbm(3, 5, 3)-.9, 0, 1)
     t = pick(ids, 4, 3)
-    base = hexlin('a4512f')*(1-t[..., :1]*.45)+hexlin('b9774a')*t[..., :1]*.45
+    base = hexlin('8f4a33')*(1-t[..., :1]*.45)+hexlin('a57350')*t[..., :1]*.45
     c = base*(.72+.5*t[..., 1:2])*np.clip(rock, .35, 1.8)[..., None]**.8*(1-.55*pits)[..., None]
     lichen = np.clip(fbm(15, 40, 6)-1.2, 0, 1)[..., None]
     c = c*(1-.6*lichen)+hexlin('4b4a3c')*.6*lichen
@@ -268,6 +269,19 @@ def stone_wall():
     c = c*(1-mortar)+hexlin('a89a86')*(.85+.12*fbm(5, 6))[..., None]*mortar
     h = np.clip(d/5, 0, 1)*4-pits*3
     return np.maximum(c, .004), normals(h, .9)+s['n']*.75*(1-mortar), np.clip(.88+.04*fbm(2, 9), 0, 1), cavity(h, 16, .12)*s['ao']
+
+
+def plaster_old():
+    """Nearly even weathered paint. The scan gives only its fine grain; marks are large, faint and shapeless.
+    Streaks, sills and ground damp are drawn by the shader, where they can follow the building."""
+    s = source('concrete_wall_003')
+    c = grade(s['c'], 'edede8', flat=1., contrast=.42, sat=.35, px=22)
+    cloud = .55*fbm(61, 150, 3)+.45*fbm(67, 75, 4)
+    c = c*(1+.030*cloud)[..., None]
+    warm = np.clip(fbm(83, 120, 4), -1.5, 1.5)[..., None]*.012
+    c = c*(1+warm*np.array([1., 0., -1.4], 'f4'))
+    r = np.clip(.86+.03*fbm(5, 40), 0, 1)
+    return c, normals(fbm(12, 26, 5), .30)+(s['n']-np.dstack([blur(s['n'][..., i], 30) for i in (0, 1)]))*.45, r, 1-(1-s['ao'])*.5
 
 
 def paver_grey():
@@ -302,9 +316,9 @@ def clay_tile():
 # layer: (builder, metres per repeat (64/n), hint: breakup 0 pattern / 1 stochastic, puddles, normal strength)
 L = {
     'plaster':      (lambda: scan('Plaster001', NEUTRAL, flat=.9, contrast=.55, sat=.3, bump=.75, rough=(.78, .95)), 32, 1, 0),
-    'plaster_old':  (lambda: scan('concrete_wall_003', 'ecece6', flat=.75, contrast=.62, sat=.55, bump=.9, rough=(.74, .95), px=140), 16, 1, 0),
-    'concrete':     (lambda: scan('Concrete036', 'e8e8e6', flat=.7, contrast=.75, sat=.5, bump=1., rough=(.66, .94)), 16, 1, .8),
-    'brick':        (lambda: scan('red_brick', '9c4a33', flat=.8, contrast=.92, sat=1.08, bump=1.1, rough=(.66, .93)), 46, 0, .15),
+    'plaster_old':  (plaster_old, 16, 1, 0),
+    'concrete':     (lambda: scan('Concrete036', 'e8e8e6', flat=.95, contrast=.5, sat=.45, bump=1., rough=(.66, .94), px=70), 16, 1, .8),
+    'brick':        (lambda: scan('red_brick', '99503b', flat=.8, contrast=.92, sat=.95, bump=1.1, rough=(.66, .93)), 46, 0, .15),
     'brick_dark':   (brick_dark, 32, 0, 0),
     'clay_tile':    (clay_tile, 32, 0, 0),
     'sheet_metal':  (sheet_metal, 32, 0, 0),
@@ -333,6 +347,205 @@ L = {
 }
 # 80/3 repeats of 2.4 m do not fit 64 m, so floor tiles use 0.64 m modules instead: 25 repeats of 2.56 m.
 L['floor_tile'] = (floor_tile, 25, 0, .8)
+
+
+# ---- foliage cards --------------------------------------------------------------------------------
+# One texture array for all plants: colour on the left half of each image, coverage on the right.
+CARDS = ['broad', 'round', 'glossy', 'pinnate', 'gulmohar', 'ashoka', 'needle', 'bamboo', 'coconut', 'areca', 'shrub', 'ixora', 'hibiscus',
+         'bougain', 'hedge', 'bark', 'palm']
+S = 1024            # working size; shipped at 512 and 256
+
+
+def leafset(name):
+    """Cut an ambientCG leaf atlas into single leaves with the stalk at the bottom."""
+    d = SRC/name
+    if not (d/'ok').exists():
+        d.mkdir(parents=True, exist_ok=True)
+        z = zipfile.ZipFile(io.BytesIO(fetch(f'https://ambientcg.com/get?file={name}_1K-JPG.zip')))
+        for n in z.namelist():
+            for key, want in (('_Color', 'c'), ('_Opacity', 'a')):
+                if key in n:
+                    (d/(want+'.jpg')).write_bytes(z.read(n))
+        (d/'ok').write_text(name)
+    credit(name)
+    c, a = Image.open(d/'c.jpg').convert('RGB'), Image.open(d/'a.jpg').convert('L')
+    small = np.asarray(a.resize((256, 256)))>60
+    lab, n = np.zeros((256, 256), int), 0
+    for y, x in zip(*np.nonzero(small)):
+        if lab[y, x]: continue
+        n += 1; stack = [(y, x)]; lab[y, x] = n
+        while stack:
+            j, i = stack.pop()
+            for q, p in ((j+1, i), (j-1, i), (j, i+1), (j, i-1)):
+                if 0 <= q < 256 and 0 <= p < 256 and small[q, p] and not lab[q, p]:
+                    lab[q, p] = n; stack.append((q, p))
+    out, f = [], c.width/256
+    for k in range(1, n+1):
+        ys, xs = np.nonzero(lab == k)
+        if len(ys) < 120: continue
+        box = [int((v)*f) for v in (max(xs.min()-1, 0), max(ys.min()-1, 0), min(xs.max()+2, 256), min(ys.max()+2, 256))]
+        im = c.crop(box).convert('RGBA'); im.putalpha(a.crop(box))
+        # stand the leaf upright, then cut the bare stalk so that the blade starts at the twig
+        yy, xx = np.nonzero(np.asarray(im)[..., 3] > 128); w, v = np.linalg.eigh(np.cov(np.stack([xx, yy])))
+        deg = np.degrees(np.arctan2(v[1, 1], v[0, 1])) % 180-90
+        im = im.rotate(deg, Image.BICUBIC, expand=True) if abs(deg) > 6 else im
+        m = np.asarray(im)[..., 3] > 128; wide = m.sum(1); rows = np.nonzero(wide > wide.max()*.16)[0]; cols = np.nonzero(m.any(0))[0]
+        out.append(im.crop((cols[0], rows[0], cols[-1]+1, min(rows[-1]+4, im.height))))
+    return out
+
+
+def tone(im, rgbmul, sat=1.):
+    v = np.asarray(im).astype('f4'); L = v[..., :3].mean(-1, keepdims=True)
+    v[..., :3] = np.clip((L+(v[..., :3]-L)*sat)*np.array(rgbmul, 'f4'), 0, 255)
+    return Image.fromarray(v.astype('u1'), 'RGBA')
+
+
+def level(leaves, want):
+    """Bring a leaf set to one mean colour so species keep their own green."""
+    m = np.concatenate([np.asarray(i)[np.asarray(i)[..., 3] > 128][:, :3] for i in leaves]).astype('f4').mean(0)
+    w = np.array([int(want[i:i+2], 16) for i in (0, 2, 4)], 'f4')
+    return [tone(i, w/m) for i in leaves]
+
+
+def stamp(cv, im, x, y, size, deg, shade=1., squash=1.):
+    """Paste a leaf whose stalk sits at (x, y) and which points along deg (90 is up)."""
+    k = size/im.height
+    im = im.resize((max(2, int(im.width*k*squash)), max(2, int(size))), Image.LANCZOS)
+    pad = Image.new('RGBA', (im.width, im.height*2)); pad.paste(im, (0, 0))
+    r = pad.rotate(deg-90, Image.BICUBIC, expand=True)
+    if shade != 1: r = tone(r, (shade, shade, shade*.92))
+    cv.alpha_composite(r, (max(0, int(x-r.width/2)), max(0, int(y-r.height/2)))) if -r.width/2 < x < cv.width and -r.height/2 < y < cv.height else None
+
+
+def blank(): return Image.new('RGBA', (S*2, S*2))
+def crop(cv): return cv.crop((S//2, S//2, S//2+S, S//2+S))
+
+
+def twig(rng, cv, leaves, x, y, deg, length, size, n, spread=55, droop=0., shade=(.5, 1.), stem='5a4a30', squash=1., alt=True, curl=14):
+    """A stem with leaves on both sides, drawn from the tip backwards so near leaves overlap far ones."""
+    d = ImageDraw.Draw(cv); pts = [(x, y)]; a = deg
+    for _ in range(n):
+        a += rng.normal(0, 4)-droop*np.cos(np.radians(a)); st = length/n
+        pts.append((pts[-1][0]+st*np.cos(np.radians(a)), pts[-1][1]-st*np.sin(np.radians(a))))
+    d.line(pts, fill=tuple(int(stem[i:i+2], 16) for i in (0, 2, 4))+(255,), width=max(2, int(size*.035)), joint='curve')
+    for k in range(n, 0, -1):
+        px_, py_ = pts[k]; aa = np.degrees(np.arctan2(pts[k-1][1]-py_, px_-pts[k-1][0]))
+        for side in ((-1, 1) if alt else (rng.choice([-1, 1]),)):
+            sh = rng.uniform(*shade)
+            stamp(cv, leaves[rng.integers(len(leaves))], px_, py_, size*rng.uniform(.72, 1.12)*(1-.25*(k/n)**3), aa+side*(spread+rng.normal(0, curl)), sh, squash*rng.uniform(.75, 1.))
+    stamp(cv, leaves[rng.integers(len(leaves))], *pts[-1], size, a, shade[1], squash)
+
+
+def cluster(seed, leaves, size, twigs=9, reach=.46, n=6, **kw):
+    """A round spray of twigs from the card centre: dark ones behind, bright ones in front."""
+    rng = np.random.default_rng(seed); cv = blank(); c = S
+    for t in range(twigs):
+        f = t/max(twigs-1, 1); a = 360*t*.381966+rng.uniform(-14, 14); r0 = rng.uniform(0, .10)*S
+        twig(rng, cv, leaves, c+r0*np.cos(np.radians(a+90)), c+r0*np.sin(np.radians(a+90)), a, S*reach*rng.uniform(.72, 1.), size, n, shade=(.42+.30*f, .66+.40*f), **kw)
+    return crop(cv)
+
+
+def frond(seed, leaflets, colour, width, droop, stem, curve=0., gap=1.):
+    """A palm leaf from the bottom centre to the top, leaflets drawn as tapered blades."""
+    rng = np.random.default_rng(seed); cv = Image.new('RGBA', (S*2, S*2)); d = ImageDraw.Draw(cv)
+    base = np.array([int(colour[i:i+2], 16) for i in (0, 2, 4)], 'f4'); st = tuple(int(stem[i:i+2], 16) for i in (0, 2, 4))+(255,)
+    P = lambda t: (S+curve*S*np.sin(t*np.pi)*.12, S*2*(1-t*.985)-6)
+    for k in range(leaflets):
+        t = .07+.92*(k+.5)/leaflets; x, y = P(t); L = width*S*np.clip(np.sin((t*.90+.09)*np.pi), 0, 1)**.62*rng.uniform(.88, 1.06)
+        for side in (-1, 1):
+            a = np.radians(72-52*t+rng.normal(0, 3)); ex, ey = x+side*L*np.sin(a), y-L*np.cos(a); mx, my = x+side*L*.55*np.sin(a+.08), y-L*.55*np.cos(a+.08)
+            ey += droop*L*.35; w = 15*gap*(1-.35*t); nx, ny = np.cos(a), side*np.sin(a); s = rng.uniform(.66, 1.12)*(.92 if side < 0 else 1.06)
+            col = tuple(int(v) for v in np.clip(base*s*(1.+.10*rng.normal(size=3)*np.array([1, .3, .4])), 0, 255))+(255,)
+            d.polygon([(x-nx*w*.5, y-ny*w*.5), (mx-nx*w*.62, my-ny*w*.62), (ex, ey), (mx+nx*w*.62, my+ny*w*.62), (x+nx*w*.5, y+ny*w*.5)], fill=col)
+            d.line([(x, y), (mx, my), (ex, ey)], fill=tuple(int(v*.8) for v in col[:3])+(255,), width=2)
+    d.line([P(t) for t in np.linspace(0, 1, 40)], fill=st, width=16); d.line([P(t) for t in np.linspace(0, .45, 20)], fill=st, width=26)
+    return cv.resize((S, S), Image.LANCZOS)
+
+
+def needles(seed):
+    """Casuarina: thin drooping grey-green wands."""
+    rng = np.random.default_rng(seed); cv = blank(); d = ImageDraw.Draw(cv)
+    for t in range(230):
+        f = t/229; a = rng.uniform(0, 2*np.pi); r = rng.uniform(0, .30)*S; x, y = S+r*np.cos(a), S+r*np.sin(a)-S*.10; h = a if rng.random() < .65 else rng.uniform(0, 2*np.pi)
+        L = S*rng.uniform(.10, .26); vx, vy = np.cos(h), np.sin(h); pts = [(x, y)]
+        for k in range(9):
+            vy += .16; n = np.hypot(vx, vy); pts.append((pts[-1][0]+vx/n*L/9, pts[-1][1]+vy/n*L/9))
+        g = (.52+.5*f)*rng.uniform(.85, 1.15); d.line(pts, fill=(int(98*g), int(120*g), int(74*g), 255), width=5, joint='curve')
+    return crop(cv)
+
+
+def petals(colour, n=5, heart='f2d24a', size=150, narrow=.62):
+    im = Image.new('RGBA', (size, size)); d = ImageDraw.Draw(im); c = size/2; b = [int(colour[i:i+2], 16) for i in (0, 2, 4)]
+    for k in range(n):
+        a = 2*np.pi*k/n
+        pts = [(c+r*c*np.cos(a+w*narrow), c+r*c*np.sin(a+w*narrow)) for r, w in ((.06, 0), (.55, -.72), (.93, -.42), (.98, 0), (.93, .42), (.55, .72))]
+        d.polygon(pts, fill=tuple(int(v*(.80+.2*(k % 2))) for v in b)+(255,)); d.line([(c, c), pts[3]], fill=tuple(int(v*.7) for v in b)+(255,), width=2)
+    d.ellipse([c-size*.07, c-size*.07, c+size*.07, c+size*.07], fill=tuple(int(heart[i:i+2], 16) for i in (0, 2, 4))+(255,))
+    return im
+
+
+def scatter(im, flower, count, seed, size, r=.40, shade=(.75, 1.15), clump=0):
+    rng = np.random.default_rng(seed); cv = blank(); cv.alpha_composite(im, (S//2, S//2)); f = np.asarray(im)[..., 3]
+    for _ in range(count):
+        a, q = rng.uniform(0, 2*np.pi), r*S*np.sqrt(rng.uniform()); x, y = S+q*np.cos(a), S+q*np.sin(a)
+        for _ in range(max(1, clump)):
+            u, v = (x+rng.normal(0, size*.42), y+rng.normal(0, size*.30)) if clump else (x, y)
+            if f[int(np.clip(v-S//2, 0, S-1)), int(np.clip(u-S//2, 0, S-1))] < 100: continue
+            s = size*rng.uniform(.7, 1.1); g = tone(flower.resize((int(s), int(s*rng.uniform(.6, 1.))), Image.LANCZOS).rotate(rng.uniform(0, 360), Image.BICUBIC, expand=True), (rng.uniform(*shade),)*3)
+            cv.alpha_composite(g, (int(u-g.width/2), int(v-g.height/2)))
+    return crop(cv)
+
+
+def bark(kind):
+    s = source('bark_brown_02' if kind == 'bark' else 'palm_tree_bark')
+    c = grade(s['c'], '76685a' if kind == 'bark' else '94897a', flat=.8, contrast=.95, sat=.55)
+    return Image.fromarray((np.dstack([srgb(c), np.ones((N, N))])*255).astype('u1'), 'RGBA')
+
+
+def card(name):
+    L = lambda n, col: level(leafset(n), col)
+    if name == 'broad': return cluster(1, L('LeafSet022', '4f7430'), 205, 13, n=6, squash=.95)
+    if name == 'round': return cluster(2, L('LeafSet024', '5b8238'), 165, 14, n=7)
+    if name == 'glossy': return cluster(3, L('LeafSet018', '38612a'), 205, 14, n=5, squash=1.05)
+    if name == 'pinnate': return cluster(4, L('LeafSet002', '56792f'), 185, 17, n=7, spread=48, squash=.95)
+    if name == 'gulmohar':
+        im = cluster(5, L('LeafSet002', '6b8d38'), 150, 18, n=8, spread=60, squash=.8)
+        return scatter(im, petals('d8421f', 5, 'f0b03a'), 9, 9, 70, clump=4)
+    if name == 'ashoka': return cluster(6, L('LeafSet013', '3f6a2c'), 300, 15, n=6, spread=38, droop=6, squash=1.25)
+    if name == 'needle': return needles(7)
+    if name == 'bamboo': return cluster(8, L('LeafSet013', '86a548'), 250, 17, n=7, spread=40, droop=5, squash=.95)
+    if name == 'coconut': return frond(9, 74, '6f8f3c', 1.0, .55, '9a8a4c')
+    if name == 'areca': return frond(10, 40, '70983f', 1.0, .25, 'a8a24a', gap=2.4)
+    if name == 'shrub': return cluster(11, L('LeafSet001', '5a8035'), 150, 16, n=6)
+    if name == 'ixora': return scatter(cluster(12, L('LeafSet022', '4c7430'), 170, 14, n=5), petals('e2502c', 4, 'f2a04a', narrow=.5), 13, 5, 46, clump=16)
+    if name == 'hibiscus': return scatter(cluster(13, L('LeafSet001', '4e7a33'), 185, 14, n=5), petals('cf2436', 5, 'f3d86a', narrow=.80), 6, 6, 170, r=.34)
+    if name == 'bougain': return scatter(cluster(14, L('LeafSet024', '577c38'), 125, 14, n=7), petals('c8327e', 3, 'f4efd8', narrow=1.), 30, 7, 62, r=.44, clump=9)
+    if name == 'hedge': return cluster(15, L('LeafSet024', '5c8a35'), 118, 26, n=8, reach=.52)
+    return bark(name)
+
+
+def leaves():
+    cards = []
+    for k in CARDS:
+        im = card(k); v = np.asarray(im).astype('f4')/255; a = v[..., 3]
+        # spread leaf colour into the gaps, so mip levels never pick up black
+        rgb_, w = v[..., :3]*a[..., None], a.copy(); fill = rgb_/np.maximum(w, 1e-3)[..., None]
+        for r in (3, 9, 30, 120):
+            m, b = blur(w, r), blur(rgb_, r); hole = np.clip(1-w*4, 0, 1)[..., None]
+            fill = fill*(1-hole)+np.clip(b/np.maximum(m, 1e-4)[..., None], 0, 1)*hole
+            rgb_, w = np.maximum(rgb_, 0), w
+            if r < 120: rgb_ = fill*np.maximum(a, m*1.0)[..., None]; w = np.maximum(a, m*1.0)
+        cards.append((Image.fromarray((np.clip(np.where(a[..., None] > .5, v[..., :3], fill), 0, 1)*255).astype('u1')), Image.fromarray((a*255).astype('u1'))))
+        print('card', k, f'cover {(a > .5).mean():.2f}', flush=True)
+    for px in (512, 256):
+        d = OUT/f'leaf{px}'; d.mkdir(parents=True, exist_ok=True); total = 0
+        for k, (c, a) in zip(CARDS, cards):
+            s = Image.new('RGB', (px*2, px)); s.paste(c.resize((px, px), Image.LANCZOS)); s.paste(a.resize((px, px), Image.LANCZOS).convert('RGB'), (px, 0))
+            s.save(d/(k+'.webp'), quality=78, method=6); total += (d/(k+'.webp')).stat().st_size
+        print('leaves', px, total//1024, 'kB')
+    sheet = Image.new('RGB', (6*300, 3*300), (150, 190, 230))
+    for i, (c, a) in enumerate(cards): sheet.paste(c.resize((296, 296)), (i % 6*300, i//6*300), a.resize((296, 296)))
+    sheet.save('E:/mitgame/tmp/gfx/leaves.jpg', quality=88)
 
 
 def save(name, sizes=(1024, 512, 256)):
@@ -373,12 +586,15 @@ def finish():
     CREDITS.write_text('\n'.join(lines)+mark+(old.split(mark)[1] if mark in old else '\n'), encoding='utf8')
 
 
-USED_BY = {'Plaster001', 'concrete_wall_003', 'Concrete036', 'red_brick', 'Granite005A', 'Granite002B', 'brick_pavement', 'brick_pavement_03',
+USED_BY = {'LeafSet001', 'LeafSet002', 'LeafSet013', 'LeafSet018', 'LeafSet022', 'LeafSet024', 'bark_brown_02', 'palm_tree_bark', 'Plaster001', 'concrete_wall_003', 'Concrete036', 'red_brick', 'Granite005A', 'Granite002B', 'brick_pavement', 'brick_pavement_03',
            'asphalt_04', 'cobblestone_floor_08', 'Grass004', 'red_laterite_soil_stones', 'forest_leaves_03', 'rubberized_track', 'wood_planks',
            'Fabric036', 'Marble012', 'sand_01', 'coral_fort_wall_01', 'clay_roof_tiles_03'}
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
+    if '--leaves' in sys.argv or not (OUT/'leaf256/palm.webp').exists():
+        leaves(); finish()
+        if '--leaves' in sys.argv: sys.exit()
     if '--sheet' not in sys.argv:
         for k in args or [k for k in L if not (OUT/'256'/(k+'_n.webp')).exists()]:
             save(k)

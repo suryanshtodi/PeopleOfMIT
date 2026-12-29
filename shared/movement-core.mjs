@@ -5,6 +5,8 @@ import {HEIGHT, STEP, TERRAIN} from './collision.mjs';
 
 export const TICK = .02, TICK_MS = 20;
 export const WALK = 3.8, SPRINT = 7.2, CYCLE = 9, JUMP = 5.4, GRAVITY = 18;
+/** Ticks after walking off a ledge in which a jump still counts. */
+const GRACE = 6;
 export const F_SPRINT = 1, F_JUMP = 2;              // bits 2 to 4 hold the stick: 0 full, 1 to 7 eighths
 const DIRS = 1024, TURN = Math.PI * 2;
 const SIN = Float64Array.from({length: DIRS}, (_, i) => Math.sin(i / DIRS * TURN));
@@ -27,9 +29,9 @@ export function quantise(x, z, sprint = false, jump = false) {
 export const validRun = r => Array.isArray(r) && r.length === 3 && Number.isInteger(r[0]) && r[0] > 0 && r[0] <= 250 &&
   Number.isInteger(r[1]) && r[1] >= -1 && r[1] < DIRS && Number.isInteger(r[2]) && r[2] >= 0 && r[2] < 32;
 
-export const newState = (x = 0, y = 0, z = 0, yaw = 0) => ({x, y, z, vx: 0, vy: 0, vz: 0, yaw, air: false, mode: 'walk'});
+export const newState = (x = 0, y = 0, z = 0, yaw = 0) => ({x, y, z, vx: 0, vy: 0, vz: 0, yaw, air: false, grace: 0, mode: 'walk'});
 export const copyState = (a, b) => {
-  b.x = a.x; b.y = a.y; b.z = a.z; b.vx = a.vx; b.vy = a.vy; b.vz = a.vz; b.yaw = a.yaw; b.air = a.air; b.mode = a.mode;
+  b.x = a.x; b.y = a.y; b.z = a.z; b.vx = a.vx; b.vy = a.vy; b.vz = a.vz; b.yaw = a.yaw; b.air = a.air; b.grace = a.grace ?? 0; b.mode = a.mode;
   return b;
 };
 /** Still moving on its own: falling, braking or rolling. The client keeps sending ticks until this is false. */
@@ -53,7 +55,7 @@ export function step(s, dir, flags, world, peers = null) {
     const dx = tx - s.vx, dz = tz - s.vz, d = Math.sqrt(dx * dx + dz * dz);
     if (d <= change) { s.vx = tx; s.vz = tz; } else if (!s.air || dir >= 0) { s.vx += dx / d * change; s.vz += dz / d * change; }
     if (dir >= 0) s.yaw = wrap(dir / DIRS * TURN);
-    if (flags & F_JUMP && m.jump && !s.air) { s.air = true; s.vy = JUMP; }
+    if (flags & F_JUMP && m.jump && (!s.air || s.grace > 0)) { s.air = true; s.vy = JUMP; s.grace = 0; }
   }
   let mx = s.vx * TICK, mz = s.vz * TICK;
   if (peers) for (let i = 0; i < peers.length; i++) {
@@ -63,17 +65,18 @@ export function step(s, dir, flags, world, peers = null) {
     d = Math.sqrt(d);
     if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
     dx /= d; dz /= d;
-    const overlap = d === 1 && dx === 1 ? .7 : .7 - d, into = mx * dx + mz * dz;
-    if (into < 0) { mx -= dx * into * overlap / .7; mz -= dz * into * overlap / .7; }
-    const push = Math.min(1.8, overlap * 6) * TICK;
+    // Pushing through somebody costs half the speed at most, so nobody can close a doorway by standing in it.
+    const overlap = d === 1 && dx === 1 ? .7 : .7 - d, into = (mx * dx + mz * dz) * overlap / 1.4;
+    if (into < 0) { mx -= dx * into; mz -= dz * into; }
+    const push = Math.min(1.2, overlap * 5) * TICK;
     mx += dx * push; mz += dz * push;
   }
   if (mx || mz) travel(s, mx, mz, world);
   if (!s.air) {
     // Steps and slopes follow the feet down; anything deeper is a ledge.
     const h = world.support(s.x, s.z, s.y);
-    if (h >= s.y - STEP) s.y = h; else { s.air = true; s.vy = 0; }
-  }
+    if (h >= s.y - STEP) s.y = h; else { s.air = true; s.vy = 0; s.grace = GRACE; }
+  } else if (s.grace > 0) s.grace--;
   return s.air ? fall(s, world) : 0;
 }
 

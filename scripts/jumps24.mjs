@@ -52,7 +52,7 @@ async function join(i){
    else window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}));
  },55);setTimeout(()=>{input(false);qa.stop=performance.now()},1140);
  },read:()=>[...avatars].map(([id,a])=>[id,a.root.position.x,a.root.position.z])};`})});
- await p.goto('http://127.0.0.1:4198/');await p.locator('[data-quick-test]').click();await p.waitForFunction(()=>window.qa?.count()>0);
+ await p.goto('http://127.0.0.1:4198/classic');await p.locator('[data-quick-test]').click();await p.waitForFunction(()=>window.qa?.count()>0);
 }
 for(let i=0;i<24;i+=4){await Promise.all(Array.from({length:4},(_,j)=>join(i+j)));console.log('joined',i+4)}
 const all=f=>Promise.all(pages.map(f));

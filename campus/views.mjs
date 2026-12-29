@@ -45,7 +45,7 @@ try{
       .replace('  if(sun.castShadow){','  if(window.eye){if(eye[1]>100)scene.fog.density=.0014;camera.position.set(...eye);focus.set(...aim);camera.lookAt(focus);camera.updateMatrixWorld();} if(sun.castShadow){');
     await route.fulfill({response,body:body+'\nwindow.inspectView=(e,a)=>{window.eye=e;window.aim=a;camera.near=e[1]>100?1:.1;settings.quality="high";settings.shadows=true;applyRendererSettings()};'});
   });
-  await page.goto('http://127.0.0.1:4195/');
+  await page.goto('http://127.0.0.1:4195/classic');
   await page.locator('[data-quick-test]').click();
   await page.waitForFunction(()=>window.inspectView);
   await page.addStyleTag({content:'body>*:not(canvas){display:none!important}'});

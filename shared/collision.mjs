@@ -4,7 +4,11 @@ export const RADIUS = .35, HEIGHT = 1.75, STEP = .36, RAMP_STEP = .45;
 export const TERRAIN = 0, FLOOR = 1, RAMP = 2, BLOCK = 3;
 const CELL = 4, EPS = 1e-3, NONE = -1e9;
 
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+function bytes(s) {
+  const text = atob(s), out = new Uint8Array(text.length);
+  for (let i = 0; i < out.length; i++) out[i] = text.charCodeAt(i);
+  return out.buffer;
+}
 const floats = v => typeof v === 'string' ? new Float32Array(bytes(v)) : v ?? [];
 
 /** Records from world/build.py: [0, n, (e, n, z) * n] is a floor, [1, n, z0, z1, (e, n) * n] a solid. */

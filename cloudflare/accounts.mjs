@@ -2,6 +2,9 @@ import {DurableObject} from 'cloudflare:workers';
 import {createStore} from '../scripts/accounts.mjs';
 import {partyService} from '../scripts/parties.mjs';
 import {signed,verify} from './tickets.mjs';
+import {withLook} from '../scripts/store-look.mjs';
+import {PROTOCOL} from '../shared/room.mjs';
+import {shopNear} from '../shared/seats.mjs';
 
 const reply=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const invalid=()=>reply({error:'Open your private invite link and confirm you are 18 or older.'},403);
@@ -24,7 +27,7 @@ export class PilotAccounts extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
     const db=database(ctx.storage);
-    this.store=createStore(db,fn=>ctx.storage.transactionSync(fn));
+    this.store=withLook(createStore(db,fn=>ctx.storage.transactionSync(fn)));
     this.passes=JSON.parse(env.PLAZA_PASSES);
     const {players=[],groups=[],invites=[]}=ctx.storage.kv.get('lobby')||{};
     this.players=new Map(players);
@@ -77,7 +80,7 @@ export class PilotAccounts extends DurableObject {
     const owner=hash===this.env.PLAZA_OWNER_HASH;
     const id=owner?ownerId:this.passes.findIndex(pass=>pass.hash===hash)+1;
     if(!id)return invalid();
-    const {saveAccount,validateRealName,SHIRT_PALETTE}=this.store;
+    const {saveAccount,validateRealName,SHIRT_PALETTE,setLook}=this.store;
     const fullName=validateRealName(body.fullName);
     const remove=[...this.players].filter(([,p])=>p.id===id);
     const room=owner?'studio':rooms.find(r=>[...this.players.values()].filter(p=>p.id!==id&&p.room===r).length<16);
@@ -90,6 +93,7 @@ export class PilotAccounts extends DurableObject {
     a.collegeVerified=!owner&&this.passes[id-1].student===true;
     a.name=fullName;
     if(SHIRT_PALETTE.includes(body.shirt))a.shirt=body.shirt;
+    if(body.look)setLook(a,body.look);
     saveAccount(a);
     const updates=remove.map(([key])=>this.drop(key));
     const token=crypto.randomUUID(),p={id,hash,room,epoch:crypto.randomUUID(),seen:Date.now(),x:0,z:0,y:.6};
@@ -133,7 +137,7 @@ export class PilotAccounts extends DurableObject {
         return reply({token:await this.ticket(p),room:p.room});
       }
       const current=proof?.uid===String(p.id)&&proof.room===p.room&&proof.epoch===p.epoch&&Math.abs(Date.now()-proof.iat)<10000;
-      const nearShop=current&&proof.y<2&&Math.hypot(proof.x-24.05*Math.cos(223*Math.PI/180),proof.z-24.05*Math.sin(223*Math.PI/180))<2.2;
+      const nearShop=current&&(proof.v===PROTOCOL?!!shopNear(proof):proof.y<2&&Math.hypot(proof.x-24.05*Math.cos(223*Math.PI/180),proof.z-24.05*Math.sin(223*Math.PI/180))<2.2);
       const owner=p.id===ownerId;
       const context={nearShop:owner||nearShop,room:p.room,epoch:p.epoch};
       const {getAccount,accountAction,settle,issueIntent,confirmIntent}=this.store;

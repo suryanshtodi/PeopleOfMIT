@@ -1,34 +1,79 @@
-// Assemble an explicit public file list. Never publish the repository root.
-import {readFile,writeFile,mkdir,readdir,lstat} from 'node:fs/promises';
+// Assemble the public file list of the hosted site. Never publish the repository root.
+import {readFile,writeFile,mkdir,readdir,lstat,rm} from 'node:fs/promises';
 import {resolve,dirname,relative,sep} from 'node:path';
 import {createHash} from 'node:crypto';
-import {assets} from './web-assets.mjs';
+import {assets,FOLDERS,HOSTED_GAME,isPublicFile} from './web-assets.mjs';
 
-const out=resolve('.web-assets');
+const out=resolve('.web-assets'),ledger='.wrangler/web-assets.json';
 const files=new Map();
-for(const [path,[source]] of assets){
-  const name=path==='/'?'play.html':path==='/home'?'index.html':path.slice(1);
-  files.set(name,source);
+const add=(name,source)=>files.set(name,source);
+const inNew=path=>path==='/home'||path==='/landing-scene.js'||path==='/weather.js'||path==='/plaza.glb'||path==='/profanity-filter.js'||path.startsWith('/fonts/');
+function* classicFiles(manifest){
+  const campus='public/models/campus/';
+  for(const name of ['manifest.json','facades.png',...manifest.zones.flatMap(z=>[z.near.file,z.far.file])]){
+    if(!/^(manifest\.json|facades\.png|zone-\d+-\d+(-far)?\.glb)$/.test(name))throw Error(name);
+    yield campus+name;
+  }
 }
-for(const file of ['build/three.core.js','build/three.module.js','examples/jsm/loaders/GLTFLoader.js','examples/jsm/utils/BufferGeometryUtils.js','LICENSE']){
-  files.set('three/'+file,'node_modules/three/'+file);
+// Everything an earlier build of the old game published. Files of ours may be removed again, unknown files stop the build.
+const known=new Set(['play.html','index.html','_headers','three/LICENSE','three/build/three.core.js','three/build/three.module.js','three/examples/jsm/loaders/GLTFLoader.js','three/examples/jsm/utils/BufferGeometryUtils.js']);
+const manifest=JSON.parse(await readFile('public/models/campus/manifest.json','utf8'));
+for(const [path] of assets)known.add(path.slice(1));
+for(const name of classicFiles(manifest))known.add(name);
+
+for(const [path,[source]] of assets){
+  if(HOSTED_GAME==='new'&&path!=='/'&&!inNew(path))continue;
+  add(path==='/'?'play.html':path==='/home'?'index.html':path.slice(1),path==='/'&&HOSTED_GAME==='new'?'game.html':source);
 }
 for(const family of ['bricolage-grotesque','plus-jakarta-sans']){
-  files.set('fonts/'+family+'-license.txt','node_modules/@fontsource-variable/'+family+'/LICENSE');
+  add('fonts/'+family+'-license.txt','node_modules/@fontsource-variable/'+family+'/LICENSE');
+  known.add('fonts/'+family+'-license.txt');
 }
-const campus='public/models/campus/';
-const manifest=JSON.parse(await readFile(campus+'manifest.json','utf8'));
-for(const name of ['manifest.json','facades.png',...manifest.zones.flatMap(z=>[z.near.file,z.far.file])]){
-  if(!/^(manifest\.json|facades\.png|zone-\d+-\d+(-far)?\.glb)$/.test(name))throw Error(name);
-  files.set(campus+name,campus+name);
+if(HOSTED_GAME==='new'){
+  const skipped=[];
+  async function folder(name){
+    const info=await lstat(name).catch(()=>null);
+    if(!info)return;
+    if(info.isSymbolicLink())throw Error('Link in a public folder: '+name);
+    if(info.isDirectory()){
+      if(name==='public/models/campus')return;          // only the old game reads it
+      for(const entry of (await readdir(name)).sort())await folder(name+'/'+entry);
+    }else if(isPublicFile(name))add(name,name);
+    else skipped.push(name);
+  }
+  for(const name of FOLDERS)await folder(name);
+  if(skipped.length)console.warn('Not published because of their name or type: '+skipped.join(', '));
+}else for(const name of classicFiles(manifest))add(name,name);
+
+// Three.js modules: exactly the ones the published scripts reach.
+const three=new Set(['build/three.module.js']),links=/(?:from\s*|import\s*\(?\s*)(['"])([^'"]+)\1/g;
+async function follow(source,base){
+  for(const [,,to] of (await readFile(source,'utf8')).matchAll(links)){
+    const path=to.startsWith('three/addons/')?'examples/jsm/'+to.slice(13):to.startsWith('/three/')?to.slice(7):base&&to.startsWith('.')?new URL(to,'file:///'+base).pathname.slice(1):null;
+    if(path&&!three.has(path)&&/^(build|examples\/jsm)\/[\w/.-]+\.js$/.test(path)){three.add(path);await follow('node_modules/three/'+path,path);}
+  }
 }
-files.set('_headers','cloudflare/headers.txt');
+for(const [name,source] of [...files])if(/\.(m?js|html)$/.test(name))await follow(source,'');
+await follow('node_modules/three/build/three.module.js','build/three.module.js');
+for(const name of [...three,'LICENSE'])add('three/'+name,'node_modules/three/'+name);
+add('_headers','cloudflare/headers.txt');
+
+for(const name of JSON.parse(await readFile(ledger,'utf8').catch(()=>'[]')))known.add(name);
 await mkdir(out,{recursive:true});
 if((await lstat(out)).isSymbolicLink())throw Error('Invalid asset directory');
+const stale=[];
 for(const entry of await readdir(out,{recursive:true,withFileTypes:true})){
   const name=relative(out,resolve(entry.parentPath,entry.name)).split(sep).join('/');
-  if(entry.isSymbolicLink()||(!entry.isDirectory()&&!files.has(name)))throw Error('Unexpected deployment file '+name);
+  if(entry.isSymbolicLink())throw Error('Unexpected deployment file '+name);
+  if(entry.isDirectory()||files.has(name))continue;
+  if(!known.has(name))throw Error('Unexpected deployment file '+name);
+  stale.push(name);
 }
+// Written before anything changes, so that an interrupted build can be cleaned up by the next one.
+await mkdir(dirname(ledger),{recursive:true});
+await writeFile(ledger,JSON.stringify([...new Set([...stale,...files.keys()])]));
+for(const name of stale)await rm(resolve(out,name));
+
 const hashes=new Set();
 let size=0;
 for(const [name,source] of files){
@@ -43,8 +88,10 @@ for(const [name,source] of files){
     }
   }
   if(name==='_headers')bytes=Buffer.from(bytes.toString().replace('SCRIPT_HASHES',[...hashes].join(' ')));
+  if(bytes.length>25*1048576)throw Error(name+' is larger than the 25 MiB the host accepts');
   await mkdir(dirname(path),{recursive:true});
   await writeFile(path,bytes);
   size+=bytes.length;
 }
-console.log(files.size+' public files, '+(size/1048576).toFixed(2)+' MiB including every terrain zone and detail level.');
+await writeFile(ledger,JSON.stringify([...files.keys()]));
+console.log(HOSTED_GAME+' game at /play: '+files.size+' public files, '+(size/1048576).toFixed(2)+' MiB, '+three.size+' Three.js modules'+(stale.length?', '+stale.length+' old files removed':'')+'.');

@@ -26,7 +26,7 @@ try{
          tiles:scene.children.filter(o=>o.name?.endsWith('.glb')&&o.visible).map(o=>o.name),calls:renderer.info.render.calls});
       `});
     });
-    await page.goto('http://127.0.0.1:4196/');
+    await page.goto('http://127.0.0.1:4196/classic');
     await page.locator('input[name=collegeId]').fill('23090510'+(1+i));
     await page.locator('input[name=fullName]').fill(i?'Diya Patel':'Aarav Sharma');
     await page.locator('dialog input[type=checkbox]').check();

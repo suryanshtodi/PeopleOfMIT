@@ -45,6 +45,7 @@ try{
     assert.equal(await page.evaluate(()=>window.plazaLanding.getState().mood),'morning');
     await page.locator('a.play-btn').first().click();
     await page.waitForURL(base+(edge?'/play':'/'));
+    if(!edge)await page.goto(base+'/classic');
     if(passes){
       if(i){
         await page.evaluate(code=>{location.hash='pass='+code;location.reload();},passes[i]);

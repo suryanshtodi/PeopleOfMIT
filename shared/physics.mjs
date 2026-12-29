@@ -10,9 +10,9 @@ const [ground, solids, trunks] = await Promise.all([
 ]);
 
 let world = null;
-export function campus() {
-  return world ??= createPhysics({...decodeGround(ground), ...decodeSolids(solids.solids), trunks: decodeTrunks(trunks.trunks)});
-}
+/** The decoded shapes themselves, for debug views: {vertices, triangles, bounds, floors, blocks, trunks}. */
+export const shapes = () => ({...decodeGround(ground), ...decodeSolids(solids.solids), trunks: decodeTrunks(trunks.trunks)});
+export const campus = () => world ??= createPhysics(shapes());
 /** Best standing height at (x, z) for a player whose feet are at y; null when blocked or off the map. */
 export const height = (x, z, y = 0) => campus().height(x, z, y);
 /** Is a body with its feet at y free of solids here? */

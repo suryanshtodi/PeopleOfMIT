@@ -23,7 +23,7 @@ for(const options of [{viewport:{width:1024,height:640}},{...devices['iPhone 13'
  await p.route('**/play.js',async r=>{const response=await r.fetch();await r.fulfill({response,body:await response.text()+`
  window.qa={face(d){angle=(-90-d)*Math.PI/180},frames:[],read(){return [...avatars].map(([id,a])=>[id===self,a.root.position.x,a.root.position.z,a.root.position.y,a.sitting])}};
  qa.shout=()=>[...avatars].some(([id,a])=>id!==self&&a.intent==='Hey Machaa!');function logFrame(t){qa.frames.push([t,qa.read()]);requestAnimationFrame(logFrame)}logFrame();`})});
- await p.goto('http://127.0.0.1:4196/');
+ await p.goto('http://127.0.0.1:4196/classic');
  await p.locator('[data-quick-test]').click();
  await p.waitForFunction(()=>window.qa?.read().length);
 }

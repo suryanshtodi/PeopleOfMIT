@@ -46,3 +46,8 @@ export const spotList = [
   {id: 'rack', kind: 'cycle', p: [8, 6, 0], deg: 0},
   {id: 'board-1', kind: 'info', p: [-6, 6, 0], deg: 0}
 ];
+
+// A round buggy route of 38 m radius with three stops.
+export const lanes = Array.from({length: 72}, (_, i) => [38 * Math.cos(i * Math.PI / 36), 38 * Math.sin(i * Math.PI / 36)]);
+export const spine = lanes, spur = [], stopIndices = [0, 24, 48];
+export const BUGGY_STOPS = ['east', 'north-west', 'south-west'].map((id, wpIndex) => ({id, name: id, wpIndex}));

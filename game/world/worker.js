@@ -1,6 +1,5 @@
 // Fetches and unpacks world meshes and textures away from the main thread.
-const quads=new Map();
-async function mesh(url){
+async function mesh(url,solid){
   const res=await fetch(url);if(!res.ok)throw Error(res.status+' '+url);
   const buf=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const v=new DataView(buf);if(v.getUint32(0,true)!==0x3154494d)throw Error('not a mesh: '+url);
@@ -9,7 +8,8 @@ async function mesh(url){
   for(const g of head.groups){const p=new Uint16Array(buf,at+g.off[0],g.nv*4),lo=[65535,65535,65535],hi=[0,0,0];
     for(let i=0;i<p.length;i+=4)for(let k=0;k<3;k++){const q=p[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q;}
     g.box=[...lo,...hi].map(q=>q/65535);g.off=g.off.map(o=>o+at);}
-  return [{head,buf},[buf]];
+  const cols=solid?columns(buf,head):null;
+  return [{head,buf,cols},cols?[buf,cols.v.buffer,cols.start.buffer,cols.list.buffer]:[buf]];
 }
 async function gunzip(url){
   const res=await fetch(url);if(!res.ok)throw Error(res.status+' '+url);
@@ -32,9 +32,15 @@ async function layer(base,px,half){
     b[i]=n.data[(o+x)*4];b[i+1]=n.data[(o+x+half)*4];b[i+2]=n.data[(q+x)*4];b[i+3]=n.data[(q+x+half)*4];}}
   return [{a,b},[a.buffer,b.buffer]];
 }
+/** Foliage card: colour from the left half, coverage from the right half, bottom row first. */
+async function leaf(url,px){
+  const m=await pixels(url),d=new Uint8Array(px*px*4),w=m.width;if(m.height!==px||w!==px*2)throw Error('card size '+url);
+  for(let y=0;y<px;y++)for(let x=0,o=(px-1-y)*w*4,q=y*px*4;x<px;x++,o+=4,q+=4){d[q]=m.data[o];d[q+1]=m.data[o+1];d[q+2]=m.data[o+2];d[q+3]=m.data[o+px*4];}
+  return [d,[d.buffer]];
+}
 /** Triangles of the near level in a coarse grid of vertical columns, for camera collision and dropping props. */
 function columns(buf,head){
-  const S=head.s,O=head.o,cell=2,tri=[],nx=Math.max(1,Math.ceil(S/cell));let n=0;
+  const S=head.s,O=head.o,cell=2,tri={},nx=Math.max(1,Math.ceil(S/cell));let n=0;
   for(const g of head.groups)if(g.g!=='glow')n+=g.ni/3;
   const v=new Float32Array(n*9);let t=0;
   for(const g of head.groups){if(g.g==='glow')continue;
@@ -52,10 +58,10 @@ onmessage=async e=>{
   const {id,op,args}=e.data;
   try{
     let out,move;
-    if(op==='mesh')[out,move]=await mesh(args[0]);
+    if(op==='mesh')[out,move]=await mesh(...args);
     else if(op==='layer')[out,move]=await layer(...args);
+    else if(op==='leaf')[out,move]=await leaf(...args);
     else if(op==='gunzip')[out,move]=await gunzip(args[0]);
-    else if(op==='columns'){out=columns(...args);move=[out.v.buffer,out.start.buffer,out.list.buffer];}
     postMessage({id,out},move);
   }catch(err){postMessage({id,err:String(err.message||err)});}
 };

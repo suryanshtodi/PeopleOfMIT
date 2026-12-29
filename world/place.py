@@ -53,6 +53,7 @@ edit('11th Block', floors=3, metres=10.)
 edit('12th Block', floors=3, metres=10.)
 edit('Block 7', metres=12.6)
 edit('Block 8', metres=12.6)
+edit('Gate 2', base=.35)                  # the hut stands on the paved strip between the two carriageways
 
 # Sports Park axes, measured from the contractor's drone photo. +x runs to the east side, +y to the north end.
 PARK_DEG = 22.5
@@ -85,15 +86,27 @@ def get(name):
 PLAZA_R, RING_OUT, PAD_DROP = 28.5, 39.9, .05
 LEVELS = ROOT/'world/road-levels.json'
 _names = list(B)
-_pads = np.array([B[k]['poly'] for k in _names])
+# A courtyard belongs to its pad: without its hole filled, the ground inside would bulge up to the elevation model.
+_pads = np.array([sh.union_all([Polygon(g.exterior) for g in sh.get_parts(B[k]['poly'])]) for k in _names])
 _rims = sh.boundary(_pads)
 _base = np.array([B[k]['base'] for k in _names])
 _firm = np.array([3e6 if B[k]['floors'] > 0 else 1e4 for k in _names])   # buildings win over open courts and gardens
 _tree = sh.STRtree(_pads)
 _ab1 = _names.index('AB1')
+# AB5's courtyard is one sloping lawn, fitted to its W, N and S corners (heights above the base).
+_court = Polygon(B['AB5']['poly'].interiors[0])
+_slope = np.linalg.solve([(-3., 716.7, 1), (27.7, 740.9, 1), (39., 663.8, 1)], [6.8, 5.3, 5.])
 _soft = GRID.copy()                     # the 30 m model contains roofs and tree tops: soften it
 _soft[1:-1, 1:-1] = sum(w*GRID[1+a:GRID.shape[0]-1+a, 1+b:GRID.shape[1]-1+b] for a, b, w in
                         [(0, 0, .25)]+[(a, b, .125) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))]+[(a, b, .0625) for a in (-1, 1) for b in (-1, 1)])
+
+
+@lru_cache(maxsize=1)
+def pads():
+    """Union of the level pads of real buildings."""
+    g = sh.union_all(_pads[_firm > 1e5])
+    sh.prepare(g)
+    return g
 
 
 def dems(x, y):
@@ -154,6 +167,9 @@ def grounds(p, roads=True):
         if five.any():                  # the uphill entrance is three storeys above the lower side
             along = .827*(x[i[five]]+8.17)+.562*(y[i[five]]-668.44)
             h[five] += 10.8*np.clip((78.-along)/64., 0, 1)
+            k = np.clip(1.1-sh.distance(_court, pts[i[five]])/4.5, 0, 1)      # step between court and pad hides under the wings
+            k = k*k*(3-2*k)
+            h[five] = h[five]*(1-k)+(B['AB5']['base']+_slope[0]*x[i[five]]+_slope[1]*y[i[five]]+_slope[2])*k
         if side.any():                  # these two share a narrow lane with AB1 and carry the grade up their plinths
             gap = np.maximum(0., sh.distance(_pads[_ab1], pts[i[side]])-.68)
             run = np.where(j[side] == _names.index('NLH'), 11., 18.)

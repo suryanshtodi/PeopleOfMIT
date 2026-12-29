@@ -24,7 +24,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
 
  });
- await Promise.all(pages.map(p=>p.goto('http://127.0.0.1:4192/',{waitUntil:'domcontentloaded'})));
+ await Promise.all(pages.map(p=>p.goto('http://127.0.0.1:4192/classic',{waitUntil:'domcontentloaded'})));
  for(let i=0;i<pages.length;i++){await pages[i].locator('input[name=collegeId]').fill(`23090510${i+1}`);await pages[i].locator('input[name=fullName]').fill(i===0?'Aarav Sharma':'Diya Patel');await pages[i].locator('dialog input[type=checkbox]').check();await pages[i].getByRole('button',{name:'Enter Student Plaza',exact:true}).click();}
  await Promise.all(pages.map(p=>p.getByText(/2\/16/).waitFor()));
  if(slow){

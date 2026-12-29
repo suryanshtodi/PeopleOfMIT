@@ -14,6 +14,7 @@ export const G={
   mShadow:{value:farDepth},mShMat:{value:new T.Matrix4()},mShC:{value:[v4(),v4(),v4(),v4()]},mShP:{value:v4(0,1,1.4,1)}, // cascades, atlas px, normal offset, rows
   mCover:{value:blank},mCoverP:{value:v4(0,0,1,0)},           // heights from above: centre x z, 1/size, on
   mGround:{value:blank},mGroundP:{value:v4(0,0,0,0)},         // terrain height and kind: x0 z0 1/w 1/h, w=0 means missing
+  mCanopy:{value:px(new Uint8Array(4))},                      // tree cover over the same area as mGround: density, underside height
   mLampG:{value:noLamp},mLampD:{value:blank},mLampP:{value:v4(0,0,1,0)}, // x0 z0 1/cell brightness
   mNoise:{value:blank},
   mSky:{value:blank},mFog:{value:v4(.00025,.02,0,.97)},mFogAdd:{value:new T.Vector3()},
@@ -21,6 +22,7 @@ export const G={
   mCloud:{value:v4(0,0,0,0)},                                 // drift x z, coverage, strength
   mAmb:{value:v4(1,.16,0,0)},                                 // ambient scale, floor under cover, sun bounce
   mPrev:{value:blank},mPrevVP:{value:new T.Matrix4()},mPrevCam:{value:new T.Vector3()},mPrevOn:{value:0},
+  mNight:{value:0},                                           // 0 day, 1 lamps on
   mWind:{value:v4(1,0,.3,0)}                                  // direction x z, strength, gust phase
 };
 
@@ -50,6 +52,7 @@ uniform highp sampler2DShadow mShadow;uniform mat4 mShMat;uniform vec4 mShC[4];u
 uniform highp sampler2D mCover;uniform vec4 mCoverP;
 uniform highp usampler2D mLampG;uniform highp sampler2D mLampD;uniform vec4 mLampP;
 uniform sampler2D mNoise;uniform vec4 mWet,mCloud,mAmb;
+uniform highp sampler2D mCanopy;uniform vec4 mGroundP;
 ${NOISE}
 float mPCF(vec2 uv,float z){
 #ifdef MIT_FAST
@@ -67,7 +70,7 @@ float mPCF(vec2 uv,float z){
 float mCascade(int i,vec3 wp,vec3 n,out float e){
   vec4 c=mShC[i];vec3 l=(mShMat*vec4(wp+n*c.w*mShP.z,1.)).xyz;vec2 u=(l.xy-c.xy)*c.z;e=max(abs(u.x),abs(u.y));
   if(e>.485)return 1.;
-  return mPCF((u+.5+vec2(i&1,i>>1))*vec2(.5,1./mShP.w),l.z-c.w*.0011);
+  return mPCF((u+.5+vec2(i&1,i>>1))*vec2(.5,1./mShP.w),l.z-c.w*.0005-.000012);
 }
 float mSunShadow(vec3 wp,vec3 n){
   int N=int(mShP.x);
@@ -99,6 +102,10 @@ float mSkyVis(vec3 wp,vec3 n){ // share of the sky seen from here, from heights 
     w+=1.;}
   return mix(1.-o/w,1.,smoothstep(.40,.49,edge));
 }
+float mUnder(vec3 wp){ // how much foliage hangs above this point
+  if(mGroundP.w<=0.)return 0.;vec2 u=(wp.xz-mGroundP.xy)*mGroundP.zw;if(any(greaterThan(abs(u-.5),vec2(.499))))return 0.;
+  vec2 c=textureLod(mCanopy,u,0.).rg;return c.x*smoothstep(c.y+1.5,c.y-1.5,wp.y);
+}
 float mAmbLum=0.;
 `;
 // ---- chunk surgery ------------------------------------------------------------------------------
@@ -128,15 +135,21 @@ if(!C.mitPatched){
     .replace('IncidentLight directLight;',`IncidentLight directLight;
 vec3 mWp=vRel+cameraPosition;
 vec3 mNw=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
-float mVis=mSkyVis(mWp,mNw);`)
+float mVis=mSkyVis(mWp,mNw);
+#ifndef MIT_CROWN
+  float mTree=mUnder(mWp);mVis*=1.-.60*mTree;
+#endif`)
     .replace('getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
 #if UNROLLED_LOOP_INDEX == 0
   float mSh=1.;
   #ifdef MIT_LEAF
-    mSh=mSunShadow(mWp,vec3(0.))*mCloudShade(mWp);
+    mSh=mSunShadow(mWp+inverseTransformDirection(directLight.direction,viewMatrix)*mLeafShift,mNw*(1.-step(.01,mLeafThin)))*mCloudShade(mWp);
   #else
     if(receiveShadow&&dot(mNw,inverseTransformDirection(directLight.direction,viewMatrix))>-.02)mSh=mSunShadow(mWp,mNw);
     mSh*=mCloudShade(mWp);
+  #endif
+  #ifndef MIT_CROWN // forest floor beyond the last shadow cascade
+    {float R=mShP.x>0.?.5/mShC[int(mShP.x)-1].z:1.;mSh*=1.-.8*mTree*smoothstep(.6*R,1.1*R,length(vRel));}
   #endif
   directLight.color*=mSh;
   #ifdef MIT_LEAF
@@ -153,7 +166,7 @@ if(mLampP.w>0.){
     for(int k=0;k<MIT_LAMPS;k++){
       uint id=texelFetch(mLampG,ivec2(mc.x*2+(k>>2),mc.y),0)[k&3];if(id==0u)break;
       vec4 la=texelFetch(mLampD,ivec2(0,int(id)),0),lb=texelFetch(mLampD,ivec2(1,int(id)),0);
-      vec3 l=la.xyz+vec3(mLampP.x,0.,mLampP.y)-mWp;float d2=dot(l,l),q=d2/(la.w*la.w);if(q>=1.)continue;
+      vec3 l=la.xyz-mWp;float d2=dot(l,l),q=d2/(la.w*la.w);if(q>=1.)continue;
       l*=inversesqrt(d2);q=1.-q*q;
       directLight.color=lb.rgb*(q*q*mLampP.w/(d2+.35))*mix(1.,smoothstep(-.05,.45,l.y),lb.w);
       directLight.direction=normalize((viewMatrix*vec4(l,0.)).xyz);
@@ -163,7 +176,7 @@ if(mLampP.w>0.){
 }
 #endif
 #if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )`);
-  C.lights_pars_begin+='\n#ifndef MIT_LAMPS\n#define MIT_LAMPS 8\n#endif\n#ifdef MIT_LEAF\nfloat mLeafThin=1.;\n#endif\n';
+  C.lights_pars_begin+='\n#ifndef MIT_LAMPS\n#define MIT_LAMPS 8\n#endif\n#ifdef MIT_LEAF\nfloat mLeafThin=1.,mLeafShift=0.;\n#endif\n';
   // Under cover the sky contributes less, but light still bounces in from the sunlit ground outside.
   C.lights_fragment_maps+=`
 #if defined( RE_IndirectDiffuse )

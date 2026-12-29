@@ -1,0 +1,100 @@
+// The renderer. `create(ctx)` returns gfx: update(dt, now) once per frame, then render(dt, now) instead of renderer.render.
+import * as T from 'three';
+import {G,setTierDefines,makeNoise} from './shared.js';
+import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner} from './quality.js';
+import {loadArrays,createMaterials} from './materials.js';
+import {createSky} from './sky.js';
+import {createShadows} from './shadows.js';
+import {createLamps} from './lamps.js';
+import {createPost} from './post.js';
+import {createStream} from '../world/stream.js';
+import {createGroundmap} from '../world/groundmap.js';
+
+const optional=async(path,name,...a)=>{try{return await (await import(path))[name](...a);}catch(e){console.warn(name+' unavailable: '+e.message);return null;}};
+const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
+
+export async function create(ctx){
+  const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);
+  const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
+  let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),q={...TIERS[tier]},scale=q.scale,busy=null;
+  const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
+  setTierDefines(q.defines);G.mNoise.value=makeNoise();
+  scene.fog=new T.FogExp2(0,.0001);scene.background=null;
+  const sun=new T.DirectionalLight(0xffffff,1);sun.name='key light';scene.add(sun,sun.target);sun.matrixAutoUpdate=true;
+  let tex=await loadArrays(tier,f=>say(f,'Painting walls and roads')),mats=createMaterials(tex);
+  const ground=await createGroundmap(),stream=await createStream(ctx,mats);
+  stream.range=q.range;stream.jobs=q.jobs;
+  let sky,shadows,post,lamps=createLamps(ctx,stream.world.lights,q);
+  const sizeOf=()=>{r.setPixelRatio(Math.min(devicePixelRatio||1,q.maxDpr));const c=r.domElement;r.setSize(ctx.width||innerWidth,ctx.height||innerHeight,false);return c;};
+  const build=()=>{sizeOf();sky=createSky(ctx,q);shadows=createShadows(ctx,q);post=createPost(ctx,q);post.setScale(scale);};
+  build();
+  const extra={},parts=[];
+  const gfx={sun,get tier(){return tier;},get auto(){return auto;},get sky(){return sky;},get post(){return post;},stream,ground,G,gpu,
+    /** Things that want to know when a piece level arrives: fn(name, lod, {g, tris}). */
+    onPieceLoaded(fn){stream.loaded.push(fn);return ()=>{const i=stream.loaded.indexOf(fn);if(i>=0)stream.loaded.splice(i,1);};},
+    groundKind:(x,z)=>ground.kind(x,z),groundHeight:(x,z)=>ground.height(x,z),
+    collectColliders:(p,rad,out=[])=>{stream.collectColliders(p,rad,out);return out;},raycast:stream.raycast,raycastDown:stream.raycastDown,
+    resize(w,h){ctx.width=w;ctx.height=h;sizeOf();},
+    async setQuality(name){auto=!TIERS[name];const t=auto?guess(gpu):name;if(auto)scale=TIERS[t].scale;await change(t);},
+    /** Depth of field for photo mode: {focus m, aperture 0..2} or null. */
+    photo(o){post.dof=o;},
+    stats:()=>({tier,auto,scale:+scale.toFixed(2),width:post.w,height:post.h,gpu,gpuMs:+timer.ms.toFixed(2),cpuMs:+cpu.toFixed(2),calls:info.calls,triangles:info.triangles,pieces:stream.shown.size,pending:stream.pending,meshMB:+(stream.bytes/1e6).toFixed(1),textures:r.info.memory.textures,geometries:r.info.memory.geometries,lamps:lamps.count,plants:extra.plants?.count||0}),
+    ready:()=>stream.pending===0&&!stream.fades.length&&(!extra.plants||extra.plants.ready!==false),
+    dispose(){for(const p of [sky,shadows,post,lamps,stream,...parts])p?.dispose?.();}};
+  let cpu=0;const info={calls:0,triangles:0};r.info.autoReset=false;
+  async function change(t){
+    if(busy)await busy;if(t===tier&&post.q===TIERS[t]){post.setScale(scale=Math.min(1,scale));return;}
+    busy=(async()=>{const old=tier;tier=t;q={...TIERS[t]};scale=q.scale;setTierDefines(q.defines);
+      const px={low:256,medium:512,high:1024,ultra:1024};if(px[old]!==px[t]){const next=await loadArrays(t);tex.albedo.dispose();tex.detail.dispose();tex=next;mats=createMaterials(tex);stream.setMaterials(mats);}
+      sky.dispose();shadows.dispose();post.dispose();build();shadows.force=true;first=true;stream.range=q.range;stream.jobs=q.jobs;
+      for(const p of parts)p.setQuality?.(q,t);
+      scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});
+      tuner.reset();})();
+    await busy;busy=null;bus?.emit('quality',{tier,auto});
+  }
+  const tuner=createTuner({get:()=>({scale,min:q.minScale,tier}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier);}});
+  for(const [name,path,fn] of [['plants','../world/plants.js','createPlants'],['grass','../world/grass.js','createGrass'],['signs','../world/signs.js','createSigns'],['weather','./weather.js','createWeather']]){
+    const p=await optional(path,fn,ctx,{q,tier,stream,ground,G,gfx});if(p){extra[name]=p;parts.push(p);gfx[name]=p;}
+  }
+  let first=true,time=0;const wx={rain:0,wet:0,cloud:.2,wind:.2,thunder:0};
+  gfx.update=(dt,now)=>{
+    if(busy)return;const t0=performance.now(),w=Object.assign(wx,clock.weather),hour=clock.hour;time+=dt;
+    G.mTime.value=time%3600;
+    const a=.7+Math.sin(time*.013)*.5,gust=.5+.5*Math.sin(time*.23)*Math.sin(time*.071+1.);
+    G.mWind.value.set(Math.cos(a),Math.sin(a),.12+.88*w.wind*(.65+.35*gust),time);
+    const flash=extra.weather?.flash||0;
+    if(first)gfx.weather?.snap?.();
+    sky.update(dt,now,hour,w,flash,first);
+    const lum=c=>c.r*.2126+c.g*.7152+c.b*.0722,E=lum(sky.keyColor)*Math.max(sky.key.y,0),am=sky.ambient,A=(am.x*.2126+am.y*.7152+am.z*.0722)*Math.PI;
+    sun.position.copy(sky.key).multiplyScalar(100);sun.color.copy(sky.keyColor);
+    if(flash>0){sun.color.r+=flash*5;sun.color.g+=flash*6;sun.color.b+=flash*8;}
+    const dark=ss(.075,-.045,sky.sun.y),lampsOn=Math.max(dark,.55*ss(.75,1,w.cloud)*ss(.4,.9,w.rain)*ss(.5,.2,sky.sun.y));
+    lamps.update(lampsOn);
+    G.mAmb.value.set(1.3,.24,E*.030+A*.02,A*.10+.002);
+    G.mFog.value.set(.00013+.00016*w.cloud+.0024*w.rain*w.rain+.0004*w.rain,.011,-5,.985);
+    const glow=dark*.0065;G.mFogAdd.value.set(glow*1.25,glow*.95,glow*.7);
+    G.mCloud.value.set(G.mWind.value.x*time*7,G.mWind.value.y*time*7,Math.min(1,w.cloud*1.05),sky.isMoon?.5:.86*ss(.02,.16,w.cloud)*(1-ss(.72,.95,w.cloud)));
+    G.mWet.value.set(w.wet,w.rain,flash,w.wind);
+    // eye: middle grey follows the light, a little darker at night so that night stays night
+    const L=.17*(E*1.05+A)/Math.PI+dark*.016,key=.205-.115*dark;post.expo.key=key;const e0=key/Math.max(L,1e-4);post.expo.lo=e0*.50;post.expo.hi=Math.min(e0*1.75,9);
+    post.shaft=(.0009+.0010*w.cloud+.002*w.rain)*(1-sky.over*.9)*(sky.isMoon?.6:1);
+    const gold=ss(.38,.02,sky.sun.y)*ss(-.12,.03,sky.sun.y)*(1-sky.over),g=post.grade;
+    g.sat=1.10+.05*gold-.05*w.rain-.10*dark;g.contrast=.16+.06*gold;g.tint.set(1+.030*gold-.012*w.rain,1-.004*gold,1-.045*gold+.02*w.rain);g.lift.set(.002*dark,.004*dark,.010*dark+.004*gold);
+    stream.update(dt,now);
+    for(const p of parts)p.update?.(dt,now,{sky,w,night:dark,first});
+    shadows.update(sky,stream.version+(extra.plants?.version||0),now);
+    cpu+=(performance.now()-t0-cpu)*.05;
+  };
+  gfx.render=(dt,now)=>{
+    if(busy)return;const t0=performance.now();
+    r.info.reset();timer.begin();post.snap=first;post.render(dt,sky);timer.end();info.calls=r.info.render.calls;info.triangles=r.info.render.triangles;
+    if(first){first=false;shadows.force=true;}
+    cpu+=(performance.now()-t0)*.05;
+    if(auto)tuner.update(dt,dt*1000,timer.ms);
+  };
+  gfx.snap=()=>{first=true;shadows.force=true;};
+  gfx.shadows=()=>shadows;
+  bus?.on?.('settings',({key,value})=>{if(key==='quality')gfx.setQuality(value);});
+  bus?.emit('quality',{tier,auto});
+  return gfx;
+}

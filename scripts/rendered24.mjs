@@ -46,7 +46,7 @@ async function join(i){
  const track=t=>{qa.frames.push([t,Math.hypot(pos.x,pos.z),renderer.info.render.frame,renderer.getContext().isContextLost(),renderer.info.render.calls,renderer.info.render.triangles,renderer.getPixelRatio(),...[...avatars.values()].map(a=>Math.hypot(a.root.position.x,a.root.position.z))]);if(!qa.stop||t<qa.stop+2500)requestAnimationFrame(track)};
  requestAnimationFrame(track);input(true);setTimeout(run,800);setTimeout(()=>{input(false);qa.stop=performance.now()},1750);
  },read:()=>[...avatars].map(([id,a])=>[id,a.root.position.x,a.root.position.z])};`})});
- await p.goto('http://127.0.0.1:4198/');await p.locator('[data-quick-test]').click();await p.waitForFunction(()=>window.qa?.count()>0);
+ await p.goto('http://127.0.0.1:4198/classic');await p.locator('[data-quick-test]').click();await p.waitForFunction(()=>window.qa?.count()>0);
 }
 if(paired){
  await join(0);await join(1);

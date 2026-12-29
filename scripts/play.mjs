@@ -1,11 +1,13 @@
-import {assets} from './web-assets.mjs';
+import {findAsset} from './web-assets.mjs';
 import {height,inputTime} from '../movement.mjs';
 import {transit,updateRider} from '../buggy.mjs';
+import {PROTOCOL,ack,applyInput,createPlayer,landing,motion,place,settle as settleBody,spawn} from '../shared/room.mjs';
+import {shopNear} from '../shared/seats.mjs';
 import http from 'node:http';
 import { randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId} from './pilot-store.mjs';
+import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId,setLook} from './pilot-store.mjs';
 import {partyService} from './parties.mjs';
 const adminKey=randomUUID();let pilotOpen=true;
 const realtimeSecret=process.env.PLAZA_REALTIME_SECRET||'';
@@ -27,7 +29,7 @@ function acceptPositionProof(value,player){
   const expected=createHmac('sha256',realtimeSecret).update(payload).digest();if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return false;
   let claims;try{claims=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));}catch{return false;}
   const age=Date.now()-Number(claims.iat);
-  if(claims.uid!==String(player.id)||claims.room!==player.room||claims.epoch!==player.epoch||!Number.isFinite(age)||age< -1000||age>10000||![claims.x,claims.y,claims.z].every(Number.isFinite)||height(claims.x,claims.z,claims.y)===null||claims.y< -80||claims.y>80)return false;
+  if(claims.uid!==String(player.id)||claims.room!==player.room||claims.epoch!==player.epoch||!Number.isFinite(age)||age< -1000||age>10000||![claims.x,claims.y,claims.z].every(Number.isFinite)||claims.v!==PROTOCOL&&height(claims.x,claims.z,claims.y)===null||claims.y< -80||claims.y>80)return false;
   player.x=claims.x;player.y=claims.y;player.z=claims.z;player.realtimeProofAt=claims.iat;return true;
 }
 async function notifyRealtimeControl(updates){
@@ -46,10 +48,11 @@ async function notifyRealtimeControl(updates){
 }
 // Kiosk is centred at 223° in bay 219–227°. The interaction pad is just in front of its counter.
 const SHOP_X=24.05*Math.cos(223*Math.PI/180),SHOP_Z=24.05*Math.sin(223*Math.PI/180);
-const nearShop=p=>Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<2.2&&p.y<2;
+const nearShop=p=>p.v===PROTOCOL?!!shopNear(p):Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)<2.2&&p.y<2;
 
 const players = new Map();
-const parties=partyService(players,{getAccount,blocked});
+const isNew=p=>p?.v===PROTOCOL;
+const parties=partyService(players,{getAccount,blocked,arrive:(p,others)=>{if(isNew(p))place(p,spawn(others.filter(isNew)));}});
 const seats = [8,258].flatMap(start => [0,1,2,3].flatMap(row=>Array.from({length:15},(_,i)=>{
   const angle=(start+3+i*2.4)*Math.PI/180;
   const radius=22.38+row*.65;
@@ -76,6 +79,7 @@ setInterval(()=>{
     }
     if(settle(account).napEnd>Date.now()){p.dx=p.dz=0;continue;}
     if(now-p.seen>180000){removePlayer(key);continue;}
+    if(isNew(p)){if(settleBody(p,now))broadcastNew(p);continue;}
     if(p.buggyId>=0){
       updateRider(p,now);
       p.simTime=now;
@@ -87,7 +91,8 @@ setInterval(()=>{
     advance(p,account,p.inputOrigin==null?now:now-110);
   }
 },25).unref();
-function roomPeers(p){return [...players.values()].filter(q=>q.room===p.room);}
+// Players of the old and the new game may share a room but stand in different worlds, so they never see each other.
+function roomPeers(p){return [...players.values()].filter(q=>q.room===p.room&&isNew(q)===isNew(p));}
 function advance(p,account,now){
   if(now<=p.simTime)return;
   const elapsed=Math.min(650,now-(p.simTime??now))/1000;
@@ -102,7 +107,7 @@ function advance(p,account,now){
     // Only players within one simulation step can block this sweep.
     const nearby=[];
     for(const q of players.values()){
-      if(q===p||q.room!==p.room||Math.abs(q.x-p.x)>.88+step||Math.abs(q.z-p.z)>.88+step)continue;
+      if(q===p||q.room!==p.room||isNew(q)||Math.abs(q.x-p.x)>.88+step||Math.abs(q.z-p.z)>.88+step)continue;
       if(!blocked(account,getAccount(q.id)))nearby.push(q);
     }
     for(let i=0;i<4;i++){
@@ -127,13 +132,13 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'){
       if(url.pathname==='/status')return reply(200,{open:pilotOpen,online:players.size});
       if(url.pathname==='/accounts')return reply(200,{accounts:roster(),open:pilotOpen,online:players.size});
-      let asset=assets.get(url.pathname);
-      if(/^\/public\/models\/campus\/(?:zone-\d+-\d+(?:-far)?\.glb|facades\.png|manifest\.json)$/.test(url.pathname)){
-        asset=[url.pathname.slice(1),url.pathname.endsWith('.glb')?'model/gltf-binary':url.pathname.endsWith('.png')?'image/png':'application/json'];
-      }
-      if(/^\/three\/(build|examples\/jsm)\/[\w/.-]+\.js$/.test(url.pathname)&&!url.pathname.includes('..'))asset=['node_modules'+url.pathname,'text/javascript'];
+      const asset=await findAsset(url.pathname);
       if(!asset)return reply(404,{});
-      const bytes=await readFile(new URL('../'+asset[0],import.meta.url));res.writeHead(200,{'Content-Type':asset[1]});return res.end(bytes);
+      const file=new URL('../'+asset[0],import.meta.url),info=await stat(file),etag='"'+info.size.toString(36)+'-'+Math.round(info.mtimeMs).toString(36)+'"';
+      // A name with its content hash (?h=1a2b3c4d or ?1a2b3c4d) never changes meaning; everything else is checked on every load.
+      const headers={'Content-Type':asset[1],'X-Content-Type-Options':'nosniff',ETag:etag,'Cache-Control':/^\?(h=)?[0-9a-f]{8,}$/.test(url.search)?'public, max-age=31536000, immutable':'no-cache'};
+      if(req.headers['if-none-match']===etag){res.writeHead(304,headers);return res.end();}
+      const bytes=await readFile(file);res.writeHead(200,headers);return res.end(bytes);
     }
     const originHost=req.headers.origin?new URL(req.headers.origin).host:'';
     const forwardedHost=String(req.headers['x-forwarded-host']||'').split(',')[0].trim();
@@ -150,7 +155,9 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/join'){
       if(!pilotOpen)return reply(403,{error:'Pilot paused by moderator'});
-      let account=null;
+      let account=null,body={};
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}
+      try{body=JSON.parse(raw||'{}')||{};}catch{return reply(400,{error:'Invalid request'});}
       if(url.searchParams.has('account')){
         if(process.env.PLAZA_ORIGIN_KEY)return reply(403,{error:'Demo accounts are local only'});
         const requested=url.searchParams.get('account');
@@ -158,10 +165,10 @@ const server=http.createServer(async(req,res)=>{
         account=getAccount(id);
         if(!account||account.status!=='active')return reply(403,{error:'Choose an active test account'});
       }else{
-        let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}
-        try{account=signInWithCollegeId(JSON.parse(raw||'{}'));}
+        try{account=signInWithCollegeId(body);}
         catch(e){return reply(e.message.includes('suspended')?403:400,{error:e.message});}
       }
+      if(body.look)account=setLook(account,body.look);
       for(const [key,q] of players)if(q.id===account.id)removePlayer(key);
       const room=['plaza-1','plaza-2','plaza-3'].find(rm=>[...players.values()].filter(q=>q.room===rm).length<16);
       if(!room)return reply(403,{error:'All plaza rooms are full right now'});
@@ -181,24 +188,26 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/session-heartbeat'){p.seen=Date.now();return reply(200,{});}
     if(url.pathname==='/realtime-token')return reply(200,{token:realtimeToken(getAccount(p.id),p),room:p.room});
-    if(['/account','/intent','/confirm','/party'].includes(url.pathname)){
+    if(['/account','/intent','/confirm','/party','/owner'].includes(url.pathname)){
       let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}const body=JSON.parse(raw||'{}');
       if(players.get(req.headers.authorization)!==p||!pilotOpen||getAccount(p.id).status!=='active')return reply(401,{error:'Session changed; sign in again'});
       const positionVerified=acceptPositionProof(req.headers['x-plaza-position']||'',p);
       if(process.env.REALTIME_WS_URL&&!positionVerified&&(['intent','confirm'].includes(url.pathname)||['purchase','use','refill'].includes(body.type)))return reply(403,{error:'Reconnect to the plaza before completing this action'});
       try{const context={nearShop:nearShop(p),room:p.room,epoch:p.epoch};let result,controlUpdates=[];
-      if(url.pathname==='/intent')result=issueIntent(p.id,body,context);
+      if(url.pathname==='/owner')result=testTool(p,body);
+      else if(url.pathname==='/intent')result=issueIntent(p.id,body,context);
       else if(url.pathname==='/confirm')result=confirmIntent(p.id,body.intent,context);
       else if(url.pathname==='/party'){
         if(body.type){const rooms=new Map([...players.values()].map(q=>[q,q.room]));result=parties.action(p.id,body);for(const [q,oldRoom] of rooms)if(q.room!==oldRoom){moveSockets(q,oldRoom);if(process.env.REALTIME_WS_URL)controlUpdates.push({uid:q.id,fromRoom:oldRoom,toRoom:q.room,token:realtimeToken(getAccount(q.id),q)});}}
         else result=parties.state(p.id);
       }
       else {if(['purchase','use','refill'].includes(body.type))throw Error('Request a confirmation first');result=body.type?accountAction(p.id,body,nearShop(p)):settle(getAccount(p.id));}
-      if(body.type==='block'){parties.onBlock(p.id,Number(body.target));p.x=0;p.z=0;p.y=.6;p.seat=-1;p.dx=p.dz=0;p.epoch=randomUUID();}
+      if(body.type==='block'){parties.onBlock(p.id,Number(body.target));if(isNew(p))place(p,spawn(roomPeers(p).filter(q=>q!==p)));else{p.x=0;p.z=0;p.y=.6;p.seat=-1;p.dx=p.dz=0;}p.epoch=randomUUID();}
       const refresh=process.env.REALTIME_WS_URL&&(url.pathname==='/confirm'||!!body.type)?realtimeToken(getAccount(p.id),p):'';
       if(body.type==='block'&&refresh)controlUpdates.push({uid:p.id,fromRoom:p.room,toRoom:p.room,token:refresh});
       await notifyRealtimeControl(controlUpdates);
       if(body.type==='block'&&!process.env.REALTIME_WS_URL)for(const peer of sockets.get(p.room)||[])peer.send(snapshotFor(peer.player));
+      else if(isNew(p)&&body.type&&url.pathname!=='/party'&&url.pathname!=='/intent')announce(p.room);
       return reply(200,refresh?{...result,realtimeToken:refresh,realtimeRoom:p.room}:result);}catch(e){return reply(400,{error:e.message});}
     }
     if(url.pathname==='/leave'){removePlayer(req.headers.authorization);return reply(200,{});}
@@ -223,7 +232,7 @@ const server=http.createServer(async(req,res)=>{
     if(act==='sit'&&p.seat<0&&!(p.buggyId>=0)&&!p.vy){const i=nearest(p);if(i>=0){const s=seats[i];Object.assign(p,{seat:i,x:s.x,z:s.z,y:height(s.x,s.z),vy:0,dx:0,dz:0,yaw:Math.atan2(-s.x,-s.z)});}}
     if(act)transit(p,act,Date.now(),roomPeers(p));
     }
-    const viewer=getAccount(p.id),visible=[...players.values()].filter(q=>q.room===p.room&&!blocked(viewer,getAccount(q.id)));
+    const viewer=getAccount(p.id),visible=roomPeers(p).filter(q=>!blocked(viewer,getAccount(q.id)));
     const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
     reply(200,{time:Date.now(),room:p.room,epoch:p.epoch,actionAck:p.actionAck??0,tier:seats[nearest(p)]?.row,nearShop:nearShop(p),shopDistance:Math.round(Math.hypot(p.x-SHOP_X,p.z-SHOP_Z)),players:visible.map(q=>{const a=settle(getAccount(q.id));return {id:q.id,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,buggySeat:q.buggySeat??-1,vy:q.vy||0,airborne:!!q.vy||!(q.buggyId>=0)&&q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};})});
   }catch{if(!res.headersSent)reply(404,{});}
@@ -263,6 +272,7 @@ function broadcastMotion(player){
     return cache.get(id);
   }
   for(const peer of sockets.get(player.room)||[]){
+    if(isNew(peer.player))continue;
     const state=snapshotFor(peer.player,player,account);
     if(peer.player===player||!state.players.length){peer.send(state);continue;}
     // Group concurrent movement into one socket write per observer per frame.
@@ -277,8 +287,57 @@ function broadcastMotion(player){
     queue.set(player.id,{...state.players[0],sampleTime:state.time});
   }
 }
+// New game: everything about everybody on arrival and departure, only movement in between.
+function snapshotNew(p){
+  const viewer=getAccount(p.id),rows=roomPeers(p).filter(q=>q===p||!blocked(viewer,getAccount(q.id)));
+  const recent=[...new Set([...viewer.recent,...rows.filter(q=>q!==p).map(q=>q.id)])];
+  if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
+  return {type:'state',v:PROTOCOL,time:nextStateTime(),room:p.room,epoch:p.epoch,interval:100,partial:false,players:rows.map(q=>{
+    const a=settle(getAccount(q.id)),effect=viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0};
+    return {...publicProfile(a),equipped:a.equipped||'none',effect,...motion(q,q.id,q===p),...(q===p?ack(q):{})};
+  })};
+}
+function broadcastNew(p,trail){
+  const own=getAccount(p.id),time=nextStateTime(),others={type:'state',time,partial:true,players:[{...motion(p,p.id),trail}]};
+  for(const peer of sockets.get(p.room)||[]){
+    if(!isNew(peer.player))continue;
+    if(peer.player===p)peer.send({type:'state',time,partial:true,players:[{...motion(p,p.id,true),...ack(p)}]});
+    else if(!blocked(own,getAccount(peer.player.id)))peer.send(others);
+  }
+}
+const waiting=new Set();
+/** Names, looks or effects changed. Several changes at once become one message. */
+function announce(room){
+  if(waiting.has(room))return;
+  waiting.add(room);
+  setTimeout(()=>{waiting.delete(room);for(const peer of sockets.get(room)||[])if(isNew(peer.player))peer.send(snapshotNew(peer.player));},60).unref();
+}
+// Teleport and restock for test accounts, only while the server answers this computer alone.
+function testTool(p,body){
+  if(host!=='127.0.0.1'||!isNew(p)||p.id>16)throw Error('Owner pass required');
+  if(body.type==='visit'){
+    const spot=landing(body.destination,roomPeers(p).filter(q=>q!==p));
+    if(!spot)throw Error('No clear landing here. Try another spot.');
+    place(p,spot);broadcastNew(p);
+    return spot;
+  }
+  const a=settle(getAccount(p.id));
+  if(body.type==='kit'){a.balance=Math.max(1000,a.balance);for(const item of ['chai','noodles'])a.inventory[item]=Math.max(10,a.inventory[item]);a.inventory.umbrella=1;}
+  else if(body.type==='recover')Object.assign(a,{meters:{chai:0,noodles:0},napEnd:0,lockEnd:0,decay:0,useStart:0,useEnd:0,lastUsed:''});
+  else throw Error('Unknown owner action');
+  saveAccount(a);
+  return {ok:true};
+}
+function inputNew(p,msg){
+  const now=Date.now(),account=getAccount(p.id),peers=roomPeers(p).filter(q=>q!==p&&!blocked(account,getAccount(q.id)));
+  const result=applyInput(p,msg,now,peers,settle(account).napEnd>now);
+  if(!result)return;
+  p.seen=now;
+  broadcastNew(p,result.trail);
+}
 function snapshotFor(p,changed=null,account=getAccount){
-  const viewer=account(p.id),visible=(changed?[changed]:[...players.values()]).filter(q=>q.room===p.room&&!blocked(viewer,account(q.id)));
+  if(isNew(p))return snapshotNew(p);
+  const viewer=account(p.id),visible=(changed?[changed]:[...players.values()]).filter(q=>q.room===p.room&&!isNew(q)&&!blocked(viewer,account(q.id)));
   const encountered=visible.filter(q=>q.id!==p.id).map(q=>q.id),recent=[...new Set([...viewer.recent,...encountered])];
   if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
   const profile=q=>{const a=settle(account(q.id));return {id:q.id,emote:q.emote,emoteEnd:q.emoteEnd,seq:q.wsSeq,dx:q.dx,dz:q.dz,sprint:q.sprint,x:q.x,y:q.y,z:q.z,yaw:q.yaw,seat:q.seat,buggyId:q.buggyId??-1,buggySeat:q.buggySeat??-1,vy:q.vy||0,airborne:!!q.vy||!(q.buggyId>=0)&&q.y>(height(q.x,q.z,q.y)??.6)+.03,...publicProfile(a),equipped:a.equipped||'none',umbrella:a.equipped==='umbrella',effect:viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0}};};
@@ -310,7 +369,13 @@ server.on('upgrade',(req,socket)=>{
   const connection={player:null,send(value){if(!value.partial)this.motion?.clear();if(!closed&&socket.writable)socket.write(wsFrame(value));},close};
   socket.on('data',chunk=>{input=Buffer.concat([input,chunk]);input=readFrames(input,raw=>{
     let msg;try{msg=JSON.parse(raw);}catch{close(1007);return;}
-    if(!player){if(msg.type!=='join'||typeof msg.token!=='string'){close(1008);return;}player=players.get(msg.token);if(!player||!pilotOpen||getAccount(player.id).status!=='active'){close(1008);return;}connection.player=player;const set=sockets.get(player.room)||new Set();set.add(connection);sockets.set(player.room,set);connection.send(snapshotFor(player));for(const peer of set)if(peer!==connection)peer.send(snapshotFor(peer.player,player));return;}
+    if(!msg||typeof msg!=='object'){close(1007);return;}
+    if(!player){if(msg.type!=='join'||typeof msg.token!=='string'){close(1008);return;}player=players.get(msg.token);if(!player||!pilotOpen||getAccount(player.id).status!=='active'){close(1008);return;}connection.player=player;
+      if(msg.v===PROTOCOL&&!isNew(player))Object.assign(player,createPlayer(spawn(roomPeers({...player,v:PROTOCOL}).filter(q=>q!==player)),Date.now()),{v:PROTOCOL});
+      const set=sockets.get(player.room)||new Set();set.add(connection);sockets.set(player.room,set);
+      if(isNew(player)){for(const peer of set)if(isNew(peer.player))peer.send(snapshotNew(peer.player));return;}
+      connection.send(snapshotFor(player));for(const peer of set)if(peer!==connection)peer.send(snapshotFor(peer.player,player));return;}
+    if(isNew(player)){if(msg?.type==='input')inputNew(player,msg);return;}
     if(msg.type!=='input'||!Number.isSafeInteger(msg.seq)||msg.seq<=(player.wsSeq??-1))return;
     const x=Number(msg.x),z=Number(msg.z);if(!Number.isFinite(x)||!Number.isFinite(z))return;
     const received=Date.now();

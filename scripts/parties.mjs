@@ -1,5 +1,6 @@
 const randomUUID=()=>crypto.randomUUID();
-export function partyService(players,{getAccount,blocked},groups=new Map(),invitations=new Map()){
+// arrive(player,others) places a player of the new game; the old one keeps its fixed grid below.
+export function partyService(players,{getAccount,blocked,arrive=()=>{}},groups=new Map(),invitations=new Map()){
  const player=id=>[...players.values()].find(p=>p.id===id);
  const group=id=>[...groups.values()].find(g=>g.members.includes(id));
  function leave(id){const g=group(id);if(!g)return;g.members=g.members.filter(x=>x!==id);if(!g.members.length)groups.delete(g.id);else if(g.leader===id)g.leader=g.members[0];}
@@ -11,6 +12,7 @@ export function partyService(players,{getAccount,blocked},groups=new Map(),invit
   const positions=[];for(let i=0;i<100&&positions.length<active.length;i++){const pos={x:(i%10)*1.2-5.4,z:Math.floor(i/10)*1.2-5.4};if([...occupants,...positions].every(p=>Math.hypot(p.x-pos.x,p.z-pos.z)>=1))positions.push(pos);}
   if(positions.length!==active.length)throw Error('No safe arrival space; nobody was moved');
   active.forEach((p,i)=>Object.assign(p,{room,epoch:randomUUID(),...positions[i],y:.6,seat:-1,dx:0,dz:0,vy:0}));
+  active.forEach((p,i)=>arrive(p,[...occupants,...active.slice(0,i)]));
  }
  function state(id){const g=group(id);return {party:g||null,invitations:[...invitations.values()].filter(i=>i.target===id&&i.expires>Date.now()&&!blocked(getAccount(id),getAccount(i.from))),rooms:['plaza-1','plaza-2','plaza-3'].map(room=>({room,count:[...players.values()].filter(p=>p.room===room).length}))};}
  function action(id,b){

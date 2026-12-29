@@ -2,11 +2,13 @@ import {forward} from './gateway.mjs';
 import {transit,updateRider} from '../buggy.mjs';
 import {height,inputTime} from '../movement.mjs';
 import {landing} from './landing.mjs';
+import {PROTOCOL,ack,applyInput,createPlayer,landing as openLanding,motion,place,settle,spawn} from '../shared/room.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
 import {signed,verify,unb64url} from './tickets.mjs';
 export {PilotAccounts} from './accounts.mjs';
 const encoder=new TextEncoder();
+const deadline=180000;
 async function verifySignature(signature,raw,secret){
   if(!signature||typeof signature!=='string')return false;
   try{
@@ -130,7 +132,15 @@ export class PlazaRoom extends DurableObject {
     });
     if(!ws)return null;
     const data=ws.deserializeAttachment();
-    const spot=landing(destination,this.activePlayers().filter(row=>row.claims.uid!==uid).map(row=>row.player));
+    if(data.v===PROTOCOL){
+      const spot=openLanding(destination,this.rowsNew().filter(row=>row.data.claims.uid!==uid).map(row=>row.data.player));
+      if(!spot)return null;
+      place(data.player,spot);
+      ws.serializeAttachment(data);
+      this.sendMotion(data);
+      return spot;
+    }
+    const spot=landing(destination,this.activePlayers().filter(row=>row.claims.uid!==uid&&row.v!==PROTOCOL).map(row=>row.player));
     if(!spot)return null;
     Object.assign(data.player,spot,{dx:0,dz:0,vy:0,buggyId:-1,buggySeat:-1,seat:-1,sprint:false,updated_ms:Date.now(),transfer:(data.player.transfer||0)+1});
     ws.serializeAttachment(data);
@@ -149,13 +159,15 @@ export class PlazaRoom extends DurableObject {
       const claims=await verify(msg.token,this.env.PLAZA_REALTIME_SECRET);
       if(!claims||claims.room!==attachment.room||!await this.authorized(claims)){ws.close(1008,'Session expired');return;}
       const sockets=this.ctx.getWebSockets();
+      let resumed=null;
       for(const other of sockets){
         if(other===ws)continue;
         const data=other.deserializeAttachment()||{};
-        if(data.claims?.uid===claims.uid){other.close(4001,'Session replaced');}
+        if(data.claims?.uid===claims.uid){if(data.v===PROTOCOL&&data.claims.epoch===claims.epoch)resumed=data.player;other.close(4001,'Session replaced');}
       }
       const active=this.activePlayers().filter(row=>row.claims.uid!==claims.uid);
       if(active.length>=16){ws.close(4003,'Room full');return;}
+      if(msg.v===PROTOCOL){this.enterNew(ws,attachment,claims,active,resumed);return;}
       const spawn=this.spawnPoint(active.length),now=Date.now();
       const data={tag:attachment.tag,room:attachment.room,claims,seq:-1,lastInput:now,lastFrameAt:0,player:{x:spawn.x,y:.6,z:spawn.z,yaw:0,dx:0,dz:0,sprint:false,seat:-1,vy:0,seq:-1,action_ack:0,updated_ms:now}};
       ws.serializeAttachment(data);
@@ -170,6 +182,7 @@ export class PlazaRoom extends DurableObject {
       current.claims=next;ws.serializeAttachment(current);
       await this.broadcast();return;
     }
+    if(attachment.v===PROTOCOL){await this.messageNew(ws,attachment,msg);return;}
     if(msg.type!=='input'||!Number.isSafeInteger(msg.seq)||msg.seq<=attachment.seq)return;
     const x=Number(msg.x),z=Number(msg.z);
     if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>2||Math.abs(z)>2)return;
@@ -184,7 +197,7 @@ export class PlazaRoom extends DurableObject {
     const fresh=Number.isSafeInteger(msg.actionId)&&msg.actionId>player.action_ack;
     if(player.seat<0&&!(player.buggyId>=0)){
       const mag=Math.max(1,Math.hypot(player.dx,player.dz)),speed=player.sprint?7.6:3.8;
-      const count=Math.ceil(elapsed/.02), peers=this.activePlayers();
+      const count=Math.ceil(elapsed/.02), peers=this.activePlayers().filter(row=>row.v!==PROTOCOL);
       for(let i=0;i<count;i++){
         const dt=elapsed/count;
         const safe=this.clampMove(px+player.dx/mag*speed*dt,pz+player.dz/mag*speed*dt,px,pz,py,claims.uid,peers);
@@ -204,13 +217,67 @@ export class PlazaRoom extends DurableObject {
     if(fresh&&msg.action==='sit'&&seat<0&&!(player.buggyId>=0)&&!vy){const nearest=this.nearestSeat(px,pz);if(nearest&&nearest.distance<2.4){seat=nearest.index;px=nearest.x;pz=nearest.z;py=nearest.y;vy=0;yaw=Math.atan2(-px,-pz);}}
     const ack=Number.isSafeInteger(msg.actionId)?Math.max(player.action_ack,msg.actionId):player.action_ack;
     attachment.player={...player,x:px,y:py,z:pz,yaw,dx:x,dz:z,sprint:msg.sprint===true,seat,vy,seq:msg.seq,action_ack:ack,updated_ms:simTime};
-    if(fresh&&msg.action)transit(attachment.player,msg.action,now,this.activePlayers().filter(r=>r.claims.uid!==claims.uid).map(r=>r.player));
+    if(fresh&&msg.action)transit(attachment.player,msg.action,now,this.activePlayers().filter(r=>r.claims.uid!==claims.uid&&r.v!==PROTOCOL).map(r=>r.player));
     updateRider(attachment.player,now);
     ws.serializeAttachment(attachment);
     await this.broadcast(claims.uid);
   }
 
+  // The new game (protocol 2). Movement, seats and vehicles live in shared/room.mjs; this part only stores and sends.
+  rowsNew(){
+    return this.ctx.getWebSockets().filter(ws=>ws.readyState===WebSocket.OPEN).map(ws=>({ws,data:ws.deserializeAttachment()}))
+      .filter(row=>row.data?.v===PROTOCOL&&row.data.claims&&row.data.player);
+  }
+  sees(a,b){return a.uid===b.uid||!a.blockedIds?.includes(b.uid)&&!b.blockedIds?.includes(a.uid);}
+  enterNew(ws,attachment,claims,active,resumed){
+    const now=Date.now(),peers=active.filter(row=>row.v===PROTOCOL).map(row=>row.player),kv=this.ctx.storage.kv;
+    // A lost connection comes back to the same place for a few minutes. Older notes are removed on the way.
+    for(const [key,saved] of [...kv.list({prefix:'pos:'})]){
+      if(key==='pos:'+claims.uid&&saved.epoch===claims.epoch&&now-saved.at<deadline)resumed??=saved.player;
+      if(key==='pos:'+claims.uid||now-saved.at>=deadline)kv.delete(key);
+    }
+    const player=createPlayer(spawn(peers),now);
+    if(resumed&&!(resumed.spot&&peers.some(q=>q.spot===resumed.spot)))Object.assign(player,resumed,{at:now,sampled:now,origin:null,budget:player.budget});
+    ws.serializeAttachment({tag:attachment.tag,room:attachment.room,v:PROTOCOL,claims,credit:8,lastFrameAt:now,player});
+    this.sendFull();
+  }
+  async messageNew(ws,data,msg){
+    if(msg.type!=='input'&&msg.type!=='proof')return;
+    const now=Date.now(),{claims,player}=data;
+    const credit=Math.min(8,data.credit+(now-data.lastFrameAt)/250);
+    if(credit<1)return;
+    data.credit=credit-1;data.lastFrameAt=now;
+    if(msg.type==='proof'){
+      ws.serializeAttachment(data);
+      const {x,y,z}=player;
+      ws.send(JSON.stringify({type:'proof',positionProof:await signed({kind:'position',v:PROTOCOL,exp:now+10000,iat:now,uid:claims.uid,room:claims.room,epoch:claims.epoch,x,y,z},this.env.PLAZA_REALTIME_SECRET)}));
+      return;
+    }
+    const others=this.rowsNew().filter(row=>row.data.claims.uid!==claims.uid);
+    const result=applyInput(player,msg,now,others.filter(row=>this.sees(claims,row.data.claims)).map(row=>row.data.player),claims.effect?.napEnd>now);
+    ws.serializeAttachment(data);
+    if(result)this.sendMotion(data,result.trail);
+    // Hibernation leaves no timers, so whoever is active also lands players who fell silent in mid-air.
+    for(const row of others)if(settle(row.data.player,now)){row.ws.serializeAttachment(row.data);this.sendMotion(row.data);}
+  }
+  sendMotion(data,trail){
+    const {claims,player}=data,id=Number(claims.uid),time=this.nextSnapshotTime();
+    const others=JSON.stringify({type:'state',time,partial:true,players:[{...motion(player,id),trail}]});
+    for(const row of this.rowsNew()){
+      if(row.data.claims.uid===claims.uid)row.ws.send(JSON.stringify({type:'state',time,partial:true,players:[{...motion(player,id,true),...ack(player)}]}));
+      else if(this.sees(claims,row.data.claims))row.ws.send(others);
+    }
+  }
+  sendFull(){
+    const rows=this.rowsNew(),time=this.nextSnapshotTime();
+    for(const {ws,data:{claims}} of rows)ws.send(JSON.stringify({type:'state',v:PROTOCOL,time,room:claims.room,epoch:claims.epoch,interval:333,partial:false,
+      players:rows.filter(row=>this.sees(claims,row.data.claims)).map(({data:{claims:c,player}})=>({...c.profile,equipped:c.equipped||'none',effect:c.effect||{chai:0,noodles:0},
+        ...motion(player,Number(c.uid),c.uid===claims.uid),...(c.uid===claims.uid?ack(player):{})}))}));
+  }
+
   async webSocketClose(ws,code,reason){
+    const data=ws.deserializeAttachment();
+    if(data?.v===PROTOCOL&&data.player&&![4000,4001,4003].includes(code))this.ctx.storage.kv.put('pos:'+data.claims.uid,{epoch:data.claims.epoch,at:Date.now(),player:data.player});
     if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close();
     await this.broadcast();
   }
@@ -233,11 +300,12 @@ export class PlazaRoom extends DurableObject {
     return best;
   }
   async broadcast(changedUid=null){
-    const rows=this.activePlayers();
+    if(!changedUid)this.sendFull();
+    const rows=this.activePlayers().filter(row=>row.v!==PROTOCOL);
     const now=this.nextSnapshotTime();
     for(const ws of this.ctx.getWebSockets()){
       if(ws.readyState!==WebSocket.OPEN)continue;
-      const data=ws.deserializeAttachment()||{},self=data.claims;if(!data.player)continue;
+      const data=ws.deserializeAttachment()||{},self=data.claims;if(!data.player||data.v===PROTOCOL)continue;
       const roomRows=rows.filter(row=>{
         const claim=row.claims;
         return !self.blockedIds?.includes(claim.uid)&&!claim.blockedIds?.includes(self.uid);

@@ -13,6 +13,7 @@ from math import cos, hypot, pi, sin
 from pathlib import Path
 from types import SimpleNamespace
 import base64, gzip, json, os, pickle, sys, time
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 import numpy as np
 import shapely as sh
 import shapely.affinity, shapely.ops
@@ -65,6 +66,17 @@ LAWNS = [sh.make_valid(Polygon(p)) for p in (
     [(-292, -262), (-272, -230), (-252, -240), (-272, -282)], [(-210, -10), (-130, -8), (-130, -50), (-205, -56)])]
 
 
+def areas(g):
+    """Polygons of any geometry, valid and on the 1 mm grid."""
+    if g.is_empty:
+        return Polygon()
+    return sh.union_all([q for q in sh.get_parts(sh.get_parts(sh.make_valid(g))) if q.geom_type == 'Polygon' and q.area > 1e-4] or [Polygon()], grid_size=.001)
+
+
+def coarse(g, lod):
+    return sh.union_all([q for q in sh.get_parts(g) if q.area > 60] or [Polygon()]) if lod == 2 else g
+
+
 def smoothnoise(x, y, scale, seed=0):
     """Hashed value noise in 0..1."""
     u, v = np.asarray(x)/scale+seed*17.3, np.asarray(y)/scale+seed*9.7
@@ -79,17 +91,37 @@ def blobs(region, n, r0, r1, seed):
     """Irregular natural patches scattered in a region."""
     rng = np.random.default_rng(seed)
     x0, y0, x1, y1 = region.bounds
+    sh.prepare(region)
     out = []
     while len(out) < n:
         x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
         if region.contains(Point(x, y)):
             r, ph = rng.uniform(r0, r1), rng.uniform(0, 6.28, 3)
-            out.append(Polygon([(x+r*(1+.28*sin(2*t+ph[0])+.16*sin(3*t+ph[1])+.08*sin(5*t+ph[2]))*cos(t)*1.3, y+r*(1+.28*sin(2*t+ph[0])+.16*sin(3*t+ph[1]))*sin(t)) for t in np.linspace(0, 2*pi, 15)[:-1]]).buffer(0))
+            out.append(Polygon([(x+r*(1+.28*sin(2*t+ph[0])+.16*sin(3*t+ph[1])+.08*sin(5*t+ph[2]))*cos(t)*1.3, y+r*(1+.28*sin(2*t+ph[0])+.16*sin(3*t+ph[1]))*sin(t)) for t in np.linspace(0, 2*pi, 23)[:-1]]).buffer(0))
     return sh.union_all(out)
 
 
+def wiggle(g, amp, scale, seed):
+    """Push an outline about by smooth noise, so natural edges are never ruled lines."""
+    def move(p):
+        n = [smoothnoise(p[:, 0], p[:, 1], scale, seed+k)-.5+.45*(smoothnoise(p[:, 0], p[:, 1], scale/3.3, seed+k+2)-.5) for k in (0, 1)]
+        return p+2*amp*np.c_[n[0], n[1]]
+    return areas(sh.transform(sh.segmentize(sh.make_valid(g), scale/4), move))
+
+
+# Different soils meet in one shared earth colour and return to their own over `width` metres on either side.
+EARTH = np.array([92., 84, 49])
+MEAN = {'grass': (94, 121, 51), 'forest_floor': (104, 84, 63), 'laterite': (150, 84, 58)}      # average texture colours
+
+
+def wild(x, y):
+    """Canopy green of the land beyond the campus, shared by the outer tiles and the backdrop."""
+    a = (smoothnoise(x, y, 150, 1)*.7+smoothnoise(x, y, 45, 6)*.3)[..., None]
+    return np.array([92, 120, 70])*(1-a)+np.array([136, 158, 96])*a
+
+
 def covers():
-    """Land cover, top layer first: (name, material, tint, variation, kind, geometry, lods)."""
+    """Land cover, top layer first: (name, material, tint, variation, kind, geometry, lods); and the soil edges to soften."""
     P, ink, B = roads.paving(), roads.paint(), place.B
     site = box(E0, N0, E1, N1)
     solid = {k: b['poly'] for k, b in B.items() if b['floors'] > 0 and not k.startswith('Gate')}
@@ -100,7 +132,7 @@ def covers():
     out = []
 
     def add(name, mat, tint, var, kind, geo, lods=(0, 1, 2)):
-        geo = sh.make_valid(geo)
+        geo = areas(geo)
         if not geo.is_empty:
             out.append((name, mat, rgb(tint), var, K[kind], geo, lods))
     # paint and roads
@@ -109,7 +141,7 @@ def covers():
     add('dust', 'asphalt', 'e3cbb0', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.5)).difference(kerbed), (0,))
     add('gutter', 'asphalt', 'cfc8bd', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.22)).intersection(kerbed), (0,))
     quiet = sh.union_all([r['line'].buffer(r['w']/2) for r in net if r['cls'] == 'lane'])
-    add('old asphalt', 'asphalt', 'efe6da', .16, 'asphalt', asphalt.intersection(quiet))
+    add('old asphalt', 'asphalt', 'efe6da', .16, 'asphalt', asphalt.intersection(quiet), (0, 1))
     add('asphalt', 'asphalt', 'ffffff', .12, 'asphalt', asphalt)
     # footpaths
     hostel = next(r['line'] for r in net if r['name'] == 'Hostel road')
@@ -117,18 +149,18 @@ def covers():
     add('stripe dark', 'paver_grey', '4c4d50', .10, 'paver', P['stripe'].intersection(bands), (0, 1))
     add('stripe', 'paver_grey', 'f6ecd4', .08, 'paver', P['stripe'])
     add('red path', 'paver_red', 'f4ece8', .12, 'paver', P['paver_red'])
-    add('grey path', 'paver_grey', 'eee9e0', .10, 'paver', P['paver_grey'])
-    add('cobble', 'cobble', 'f2ebdf', .08, 'paver', P['cobble'])
+    add('grey path', 'paver_grey', 'eee9e0', .10, 'paver', P['paver_grey'], (0, 1))
+    add('cobble', 'cobble', 'f2ebdf', .08, 'paver', P['cobble'], (0, 1))
     add('temple run', 'paver_grey', 'efd2c6', .14, 'paver', P['paver_temple'])
-    add('track road', 'laterite', 'f4e6da', .14, 'laterite', P['laterite'].buffer(.4))
+    add('track road', 'laterite', 'd2f2ea', .14, 'laterite', P['laterite'].buffer(.4))
     # under and round the buildings
     add('floor', 'concrete', 'b9b3a6', .05, 'building', walls.buffer(-.05))
     big = sh.union_all([p for k, p in solid.items() if p.area > 60])
-    add('apron', 'concrete', 'b7b1a2', .16, 'paver', big.buffer(1., join_style='mitre', mitre_limit=2).difference(walls))
+    add('apron', 'concrete', 'b7b1a2', .16, 'paver', big.buffer(1., join_style='mitre', mitre_limit=2).difference(walls), (0, 1))
     disc = lambda r: Point(0, 0).buffer(r, quad_segs=32)
     inner = roads.RING_R-roads.RING_W/2
     add('plaza bed', 'plaza_stone', 'f2ead8', .05, 'stone', disc(place.PLAZA_R))
-    add('plaza skirt', 'paver_red', 'c98f88', .10, 'paver', disc(inner+.05).difference(disc(place.PLAZA_R)))
+    add('plaza skirt', 'paver_red', 'c98f88', .10, 'paver', disc(inner+.05).difference(disc(place.PLAZA_R)), (0, 1))
     # sports pads: neutral base under whatever the sports modeller lays on top
     track = LineString([(-0, -42.2), (0, 42.2)]).buffer(46.2, quad_segs=16)
     turn = lambda g, e, n: sh.affinity.translate(sh.affinity.rotate(g, place.PARK_DEG, origin=(0, 0)), e, n)
@@ -141,43 +173,49 @@ def covers():
     # forecourts
     poly = lambda *p: Polygon(p).buffer(0)
     add('ab plaza', 'paver_red', 'f2e4d8', .10, 'paver', poly((-67, 399), (-12, 403), (-12, 421), (-28, 440), (-26, 476), (-18, 486), (6, 500), (10, 506), (5, 510), (-62, 485), (-74, 489), (-72, 478), (-60, 462)))
-    add('library bay', 'asphalt', 'f2ece2', .16, 'asphalt', poly((7, 412), (20, 412), (25, 458), (14, 459), (8, 450)))
+    add('library bay', 'asphalt', 'f2ece2', .16, 'asphalt', poly((7, 412), (20, 412), (25, 458), (14, 459), (8, 450)), (0, 1))
     add('ab1 front', 'paver_red', 'f4e8e0', .10, 'paver', poly((-76, 634), (-70, 655), (-50, 659.5), (-42, 653), (-44, 628), (-60, 624)))
-    add('ab1 walk', 'paver_red', 'ecdcd4', .10, 'paver', LineString([(-52, 612), (-40.5, 542)]).buffer(1.6, cap_style='flat'))
+    add('ab1 walk', 'paver_red', 'ecdcd4', .10, 'paver', LineString([(-52, 612), (-40.5, 542)]).buffer(1.6, cap_style='flat'), (0, 1))
     add('ab5 court', 'asphalt', 'efe8dc', .14, 'asphalt', Point(-17, 668).buffer(9.5))
-    add('fc1 lawn strip', 'grass', 'e4f4c8', .10, 'lawn_short', Polygon([(r*cos(a), r*sin(a)) for r, a in [(39, t) for t in np.linspace(-.3, .92, 12)]+[(44.5, t) for t in np.linspace(.92, -.3, 12)]]))
+    add('fc1 lawn strip', 'grass', 'e4f4c8', .10, 'lawn_short', Polygon([(r*cos(a), r*sin(a)) for r, a in [(39, t) for t in np.linspace(-.3, .92, 12)]+[(44.5, t) for t in np.linspace(.92, -.3, 12)]]), (0, 1))
     add('fc1 forecourt', 'paver_red', 'f2dcd2', .10, 'paver', poly((44, -15), (57, -13), (58, -7), (45, 46.5), (36, 42), (33, 33), (44, 8)))
     add('fc1 south', 'paver_red', 'eeddd4', .10, 'paver', poly((56, -13.5), (112, -2.5), (115, 6), (56, -7)))
-    add('gate 2 strip', 'paver_red', 'e8c8bc', .12, 'paver', poly((-27, 33), (-6, 37), (-9.5, 56), (-22, 56)))
-    add('plot', 'laterite', 'f2e2d2', .12, 'laterite', poly((-97, 12), (-62, 9), (-44, 22), (-56, 62), (-98, 84), (-101, 40)))
+    add('gate 2 strip', 'paver_red', 'e8c8bc', .12, 'paver', poly((-27, 33), (-6, 37), (-9.5, 56), (-22, 56)), (0, 1))
+    add('plot', 'laterite', 'bef6ee', .12, 'laterite', poly((-97, 12), (-62, 9), (-44, 22), (-56, 62), (-98, 84), (-101, 40)))
     add('techshop court', 'cobble', 'f4ecdf', .08, 'paver', poly((32, -243), (54.5, -226), (57.5, -243), (62, -258), (59, -262)))
-    add('techshop rear', 'paver_grey', 'eee6d8', .10, 'paver', poly((13, -279), (33, -243), (28, -240), (8, -254), (4, -270), (10, -288)))
+    add('techshop rear', 'paver_grey', 'eee6d8', .10, 'paver', poly((13, -279), (33, -243), (28, -240), (8, -254), (4, -270), (10, -288)), (0, 1))
     add('workshop yard', 'concrete', 'b3a998', .18, 'paver', poly((-46, 298), (44, 300), (43, 398), (-48, 396)))
     add('fc2 deck', 'paver_grey', 'efe6da', .10, 'paver', poly((364, -172), (361, -165), (347, -153), (341, -152), (306, -181), (320, -196), (318, -222), (364, -226), (369, -205)))
     ridge = sh.union_all([solid[k] for k in ('14th Block', '15th Block', '16th Block', '17th Block', 'Block 18', 'Block 19', 'Block 20', 'Block 22', 'Block 21 N', 'Block 21 S', '9th Block', '10th Block', 'Block 13')])
-    add('hostel apron', 'paver_grey', 'e8e0d4', .12, 'paver', ridge.buffer(3.4, join_style='mitre', mitre_limit=2))
+    add('hostel apron', 'paver_grey', 'e8e0d4', .12, 'paver', ridge.buffer(3.4, join_style='mitre', mitre_limit=2), (0, 1))
     add('gate 3 plot', 'asphalt', 'efe8dc', .14, 'asphalt', poly((-214, -8), (-203, -10), (-206, -55), (-216, -58)))
     add('ab5 parking', 'asphalt', 'efe8dc', .14, 'asphalt', poly((48, 772), (88, 766), (96, 725), (86, 728), (66, 752), (50, 764)))
     add('temple court', 'plaza_stone', 'f4ecda', .06, 'stone', place.rect(-227, -258, 22, 18, -26.7))
     add('pool water', 'paint', '4fb4cf', .04, 'water', place.rect(-112, -23, 34, 14, 1))
-    add('pool deck', 'floor_tile', 'c9a797', .08, 'stone', place.rect(-112, -28, 47, 37, 1))
+    add('pool deck', 'floor_tile', 'c9a797', .08, 'stone', place.rect(-112, -28, 47, 37, 1), (0, 1))
     add('garden', 'grass', 'd9ebc4', .10, 'lawn_short', B['Temple garden']['poly'])
     add('temple yard', 'plaza_stone', 'e6dcc6', .08, 'stone', B['Temple']['poly'].buffer(1.5))
     # soft ground
-    verge = asphalt.buffer(1.1).difference(kerbed)
-    rough = sh.union_all([verge, blobs(verge, 500, .9, 1.9, 5).intersection(asphalt.buffer(2.6))])
-    add('verge', 'laterite', 'eedccb', .18, 'laterite', rough)
-    woods = sh.union_all(WOODS)
-    open_land = box(E0, N0, E1, N1).difference(FENCE.buffer(4))
+    verge = asphalt.buffer(.75).difference(kerbed)
+    verge = sh.union_all([verge, blobs(verge, 420, .7, 1.5, 5).intersection(asphalt.buffer(2.1))]).difference(kerbed)
+    beyond = site.difference(FENCE.buffer(4))
     houses = Polygon([(-240, -70), (-40, -60), (-14, -150), (0, -285), (-60, -285), (-140, -262), (-155, -340), (-70, -345), (-120, -500), (-200, -560), (-285, -500), (-285, -260)])
     waste = Polygon([(-255, 380), (-172, 385), (-164, 300), (-172, 240), (-240, 230), (-250, 300)])
-    bare = sh.union_all([blobs(houses, 46, 3, 8, 11), blobs(waste, 12, 12, 24, 12), blobs(FENCE, 90, 2, 5, 13), blobs(place.B['Sports Park cricket']['poly'].buffer(14).difference(place.B['Sports Park cricket']['poly']), 22, 4, 8, 14),
-                         blobs(Polygon([(130, 100), (420, 100), (400, 400), (150, 400)]), 26, 8, 20, 15)])
-    add('bare', 'laterite', 'f6e6d8', .16, 'laterite', bare.difference(woods))
-    add('lawn', 'grass', 'f0f8e0', .14, 'lawn_short', sh.union_all(LAWNS).difference(woods))
-    add('woods', 'forest_floor', 'f4efe4', .18, 'forest', sh.union_all([woods, open_land]))
-    add('grass', 'grass', 'f2f2dc', .18, 'grass', site)
-    return out
+    oval = place.B['Sports Park cricket']['poly']
+    woods = sh.union_all([wiggle(sh.union_all(WOODS), 4, 24, 20), wiggle(beyond.intersection(FENCE.buffer(36)), 15, 48, 30),
+                          blobs(beyond.difference(FENCE.buffer(40)), 46, 5, 17, 17)])
+    bare = sh.union_all([blobs(houses, 40, 1.3, 3.6, 11), blobs(waste, 12, 4, 9, 12), blobs(FENCE, 80, .9, 2.4, 13), blobs(oval.buffer(12).difference(oval), 16, 1.5, 4, 14)]).difference(woods)
+    court = sh.offset_curve(LineString([(27.7, 740.9), (69.8, 687.9)]), -5.5)          # worn path along the north-east side of AB5's courtyard
+    soil = areas(sh.union_all([verge, bare, wiggle(court.buffer(2.3), .7, 9, 40)]))
+    far = areas(beyond.difference(woods))
+    lawns = wiggle(sh.union_all(LAWNS), 1.5, 14, 50)
+    edges = [(areas(g).simplify(.15).boundary.difference(site.boundary.buffer(.5)), w) for g, w in ((soil, 1.3), (woods, 3.2), (far, 11.))]
+    rims = areas(sh.union_all([g.buffer(w, quad_segs=2).simplify(.12*w) for g, w in edges]))
+    for name, mat, tint, var, kind, geo in (('soil', 'laterite', 'bcf6f0', .16, 'laterite', soil), ('woods', 'forest_floor', 'f6f2e6', .18, 'forest', woods), ('wild', 'grass', 'ffffff', .10, 'forest', far),
+                                            ('lawn', 'grass', 'f0f8e0', .14, 'lawn_short', lawns), ('grass', 'grass', 'f2f2dc', .18, 'grass', site)):
+        add(name+' rim', mat, tint, var, kind, geo.intersection(rims), (0, 1))
+        add(name, mat, tint, var, kind, geo, (0, 1) if name == 'soil' else (0, 1, 2))
+    return out, [(sh.segmentize(g, 40), w) for g, w in edges]
 
 
 # --- adaptive mesh -----------------------------------------------------------------------------
@@ -198,7 +236,7 @@ def _play():
 
 @lru_cache(maxsize=1)
 def _near_built():
-    g = sh.union_all([r['line'].buffer(roads.level_half(r)+.3, quad_segs=2) for r in roads.network()]).intersection(FENCE.buffer(6)).simplify(.3)
+    g = sh.union_all([r['line'].buffer(roads.level_half(r)+.3, quad_segs=2) for r in roads.network()]).intersection(FENCE.buffer(45)).simplify(.3)
     sh.prepare(g)
     return g
 
@@ -206,9 +244,10 @@ def _near_built():
 @lru_cache(maxsize=1)
 def skeleton():
     """Points the mesh must have: pad rims and the edges of every road bed."""
-    rows, fence = [], _play()
-    for k, b in place.B.items():
-        rim = b['poly'].buffer(1.4, quad_segs=1).simplify(.12).segmentize(11)
+    rows, fence = [], FENCE.buffer(45)
+    sh.prepare(fence)
+    for (k, b), pad in zip(place.B.items(), place._pads):
+        rim = (b['poly'] if k == 'AB5' else pad).buffer(1.4, quad_segs=1).simplify(.12).segmentize(11)
         c = sh.get_coordinates(rim)
         rows.append(np.c_[c, np.full(len(c), 2 if b['poly'].area > 100 else 1)])
     for r in roads.network():
@@ -275,8 +314,6 @@ def mesh_tile(c, r, rim, lod):
     g = np.arange(3 if lod == 0 else 5, SIZE-1, (6, 12, 24)[lod]) if lod else np.arange(2, SIZE-1, 3.)
     gx, gy = np.meshgrid(x0+g, y0+g)
     cand = np.c_[gx.ravel(), gy.ravel()]
-    if lod == 0:                         # crossfall between close pads needs finer candidates
-        cand = np.r_[cand, sk[m, :2]+[.0, .0]]
     czs, tol = place.grounds(cand), tolerance(cand, lod)
     pts = np.concatenate([rim]+p)
     q = np.unique(np.floor(pts[len(rim):]/.6).astype(int), axis=0, return_index=True)[1]
@@ -319,13 +356,10 @@ def cut(pts, tri, layers, tile):
     for n, layer in enumerate(layers):
         if left.is_empty:
             break
-        geo = layer.intersection(left) if layer is not None else left
+        geo = areas(sh.intersection(layer, left, grid_size=.001))
         if geo.is_empty:
             continue
-        geo = sh.union_all([g for g in sh.get_parts(sh.make_valid(geo)) if g.geom_type == 'Polygon' and g.area > 1e-4] or [Polygon()])
-        if geo.is_empty:
-            continue
-        left = left.difference(geo)
+        left = areas(sh.difference(left, geo, grid_size=.001))
         for part in sh.get_parts(geo):
             sh.prepare(part)
             ids = tree.query(part, predicate='intersects')
@@ -361,20 +395,22 @@ def normals(p):
     return n/np.linalg.norm(n, axis=1)[:, None]
 
 
-def dress(xy, z, bary_n, face_n, cover, moss):
+def dress(xy, z, bary_n, face_n, cover, moss, earth=None):
     """Vertex rows for pack(): position, normal, uv and tinted colour. xy, z are (n, 3) corners per triangle."""
     name, mat, tint, var, kind = cover
     n = len(xy)
     flat = np.einsum('ij,ikj->ik', face_n, bary_n).min(1) < .82
     nor = np.where(flat[:, None, None], face_n[:, None], bary_n)
     x, y = xy[..., 0], xy[..., 1]
-    wall = (face_n[:, 2] < .74) & (KINDS[kind] in ('grass', 'forest', 'laterite', 'lawn_short', 'paver'))
-    layer = np.where(wall, LAYER['stone_wall'], LAYER[mat])
+    soft = KINDS[kind] in ('grass', 'forest', 'laterite', 'lawn_short')
+    wall = (face_n[:, 2] < (.6 if soft else .74)) & (soft or KINDS[kind] == 'paver')       # cut banks show soil, paved edges get a retaining wall
+    layer = np.where(wall, LAYER['laterite' if soft else 'stone_wall'], LAYER[mat])
     h = np.hypot(face_n[:, 0], face_n[:, 1])+1e-9
     tx, ty = -face_n[:, 1]/h, face_n[:, 0]/h
     steep = face_n[:, 2] < .8
     u = np.where(steep[:, None], x*tx[:, None]+y*ty[:, None], x)
     v = np.where(steep[:, None], z/h[:, None], y)
+    u, v = (a-64*np.round(a.mean(1)/64)[:, None] for a in (u, v))      # every texture repeats at 64 m, packed uvs span 128 m
     fade = 1+var*((smoothnoise(x, y, 31)-.5)*1.1+(smoothnoise(x, y, 8, 3)-.5)*.9)
     col = np.array(tint)[None, None]*fade[..., None]
     if KINDS[kind] in ('asphalt', 'paver'):          # grime and moss in shade
@@ -383,7 +419,18 @@ def dress(xy, z, bary_n, face_n, cover, moss):
     if KINDS[kind] in ('grass', 'lawn_short'):       # drier, yellower swells
         g = np.clip(smoothnoise(x, y, 44, 5)*1.5-.75, 0, .5)[..., None]
         col = col*(1-g)+np.array([238, 222, 168])*g
-    col = np.where(wall[:, None, None], np.array([214, 206, 194])*fade[..., None], col)
+    if KINDS[kind] == 'forest':                      # leaf litter with green undergrowth coming through
+        if mat == 'forest_floor':
+            g = np.clip(smoothnoise(x, y, 23, 9)*1.7-.45, 0, .85)[..., None]
+            col = col*(1-g)+np.array([176, 236, 150])*fade[..., None]*g
+        else:
+            col = wild(x, y)
+    if soft:                                         # steep banks wear through to earth
+        g = np.clip((.86-bary_n[..., 2])/.2, 0, 1)
+        earth = np.maximum(g, 0 if earth is None else earth)
+    if earth is not None and mat in MEAN:
+        col = col*(1-earth[..., None])+EARTH/MEAN[mat]*255*earth[..., None]
+    col = np.where(wall[:, None, None], np.array([168, 240, 214] if soft else [190, 214, 206])*fade[..., None], col)
     rows = np.empty((n*3, 8), 'f4')
     rows[:, 0], rows[:, 1], rows[:, 2] = x.ravel(), y.ravel(), z.ravel()
     rows[:, 3:6] = nor.reshape(-1, 3)
@@ -401,7 +448,17 @@ _state = {}
 def state():
     if not _state:
         _state.update(pickle.loads(CACHE.read_bytes()))
+        _state['edges'] = [(sh.STRtree(np.concatenate([sh.get_parts(sh.multilinestrings([sh.linestrings(np.stack([c[:-1], c[1:]], 1))])) for c in (sh.get_coordinates(q) for q in sh.get_parts(g)) if len(c) > 1])), w) for g, w in _state['edges']]
     return _state
+
+
+def earthy(xy, lod):
+    """0..1 closeness of each corner to an edge between soils."""
+    p, t = sh.points(xy.reshape(-1, 2)), np.zeros(xy.size//2)
+    for tree, width in state()['edges'][1 if lod == 2 else 0:]:
+        (i, _), d = tree.query_nearest(p, max_distance=width, return_distance=True, all_matches=False)
+        t[i] = np.maximum(t[i], 1-d/width)
+    return (t*t*(3-2*t)).reshape(xy.shape[:2])
 
 
 def tile(job):
@@ -423,8 +480,7 @@ def tile(job):
         layers = []
         for cv in names:
             g = sh.clip_by_rect(cv[5], x0, y0, x0+SIZE, y0+SIZE)
-            g = g if g.is_valid else g.buffer(0)
-            layers.append(g.simplify((0, .12, .5)[lod]).buffer(0) if lod else g)
+            layers.append(coarse(areas(g.simplify((0, .15, 1.)[lod]) if lod else g), lod))
         rows, cols = [], []
         for n, xy, tid in cut(pts, tri, layers, here):
             cv = names[n]
@@ -434,7 +490,7 @@ def tile(job):
             nn = (nor[tri[t3]]*w[..., None]).sum(1)
             nn = (nn/np.linalg.norm(nn, axis=1)[:, None]).reshape(-1, 3, 3)
             shade = sh.contains_xy(st['shade'], xy[..., 0], xy[..., 1])*.8+.12 if cv[4] in (1, 2) else 0.
-            a, b = dress(xy, zz, nn, fn[tid], cv[:5], shade)
+            a, b = dress(xy, zz, nn, fn[tid], cv[:5], shade, earthy(xy, lod) if cv[1] in MEAN else None)
             rows.append(a); cols.append(b)
         rows, cols = np.concatenate(rows), np.concatenate(cols)
         lo, hi = rows[:, :3].min(0), rows[:, :3].max(0)
@@ -524,21 +580,19 @@ def backdrop(rims):
     for j in range(3):
         np.add.at(nor, tri[:, j], f)
     nor /= np.linalg.norm(nor, axis=1)[:, None]
-    a = smoothnoise(p[:, 0], p[:, 1], 150, 1)[:, None]*.7+smoothnoise(p[:, 0], p[:, 1], 45, 6)[:, None]*.3
-    green = np.array([92, 120, 70])*(1-a)+np.array([136, 158, 96])*a
+    green = wild(p[:, 0], p[:, 1])
     col = green*(1-town[:, None])+np.array([196, 178, 156])*town[:, None]
     col = np.where(sea[:, None], np.array([120, 150, 168]), col)
-    col[d < 12] = [226, 228, 200]
     out_info = []
     zones = {'near': out(cen[out(cen) > .01]) <= 420, 'far': out(cen[out(cen) > .01]) > 420}
     for name, m in zones.items():
         t = tri[m]
         ix = t.ravel()
         o = p[ix].min(0)
-        rows = np.c_[p[ix]-o, z[ix]+100, nor[ix], np.mod(p[ix], 64) if name == 'far' else p[ix]-o-64*np.floor((p[ix]-o)/64), ].astype('f4')
-        tr = np.repeat(rows.reshape(-1, 3, 8)[:, :1, 6:8], 3, 1).reshape(-1, 2)                     # keep each triangle's uv continuous
-        base = np.repeat(p[t][:, :1], 3, 1).reshape(-1, 2)
-        rows[:, 6:8] = np.clip(tr+(p[ix]-base)*(1 if name == 'near' else .08), -127, 127)
+        k = 1 if name == 'near' else .08
+        uv = (p[ix]*k).reshape(-1, 3, 2)
+        uv = np.clip(uv-64*np.round(uv.mean(1)/64)[:, None], -127, 127).reshape(-1, 2)
+        rows = np.c_[p[ix]-o, z[ix]+100, nor[ix], uv].astype('f4')
         lay = np.where(sea[ix], LAYER['paint'], LAYER['grass'])
         cols = np.c_[lay, np.clip(col[ix], 0, 255), np.full(len(ix), 255)].astype('u1')
         q = SimpleNamespace(origin=(float(o[0]), float(o[1]), -100.), v={'solid': rows.tobytes()}, c={'solid': cols.tobytes()}, i={'solid': np.arange(len(ix), dtype='u4').tobytes()})
@@ -579,14 +633,14 @@ def build_ground(pool):
     t0 = time.time()
     OUT.mkdir(parents=True, exist_ok=True); CACHE.parent.mkdir(exist_ok=True)
     roads.levels(); roads.network.cache_clear(); roads.paving.cache_clear(); roads.paint.cache_clear()
-    cov = covers()
+    cov, edges = covers()
     print(f'  land cover {time.time()-t0:.1f}s', flush=True)
     vert = {(c, r): border(N0+r*SIZE, N0+(r+1)*SIZE, 1, E0+c*SIZE) for c in range(NC+1) for r in range(NR)}
     hori = {(c, r): border(E0+c*SIZE, E0+(c+1)*SIZE, 0, N0+r*SIZE) for c in range(NC) for r in range(NR+1)}
     rims = {(c, r): np.unique(np.round(np.concatenate([vert[c, r], vert[c+1, r], hori[c, r], hori[c, r+1]]), 3), axis=0) for c in range(NC) for r in range(NR)}
     shade = sh.union_all(WOODS+[p.buffer(5) for p in [b['poly'] for k, b in place.B.items() if b['floors'] > 1]]).simplify(.5)
     sh.prepare(shade)
-    write(CACHE, pickle.dumps(dict(covers=cov, rims=rims, shade=shade, fence=FENCE)))
+    write(CACHE, pickle.dumps(dict(covers=cov, rims=rims, shade=shade, fence=FENCE, edges=edges)))
     jobs = [(c, r) for r in range(NR) for c in range(NC)]
     kinds, high = np.zeros((SIZE*NR, SIZE*NC), 'u1'), np.zeros((SIZE*NR, SIZE*NC), '<i2')
     tiles, phys = [], []
