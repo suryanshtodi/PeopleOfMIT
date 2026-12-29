@@ -6,6 +6,7 @@ Static files + Three.js 0.181 (WebGL2, plain ES modules, import map, no bundler)
 (`scripts/play.mjs`) and Cloudflare Durable Objects (`cloudflare/worker.mjs`).
 
 ## Ground rules for everyone
+- **No interiors for now.** Model and light only what is visible from outside, including open corridors, courtyards and canopies. Buildings are closed: solid doors, `p.block` over the footprint, and every interaction at an outside spot. This overrides any mention of interiors below.
 - Several people work in this folder at once. Edit ONLY the files you own (your brief lists them). If you need a change elsewhere,
   put it in your final report. Never run git commands that change state (no commit, checkout, stash, reset, clean). Never delete files you did not create.
 - Do not touch `data/` (private accounts and keys), `.dev.vars*`, or anything on the live site. No deploys, no pushes.
@@ -68,10 +69,18 @@ Emits ground tiles in the same `.mesh` format to `public/world/ground/`, listed 
 `public/world/groundmap.bin` (gzip, 1 m cells: uint8 kind + int16 height in cm) for grass, footsteps and puddles; `public/world/plants.json` (planting instances) and `public/world/minimap.json` (vector map layers for the UI).
 Plant species ids: rain_tree, broadleaf_a, broadleaf_b, jackfruit, gulmohar, banyan, ashoka, coconut, areca, casuarina, bamboo, shrub, ixora, hibiscus, bougainvillea, fern, hedge.
 
+Formats core loads (modelling frame, little-endian, base64):
+`shared/ground-data.mjs`: `export const vertices` (Float32 e,n,z per vertex), `triangles` (Uint32 indices), `bounds=[minE,minN,maxE,maxN]`.
+`shared/trunks-data.mjs`: `export const trunks` (Float32 e,n,z,radius per trunk).
+`shared/drive.mjs` (terrain writes it): the new buggy route, exporting `spine, spur, lanes, stopIndices, BUGGY_STOPS` in campus east/north metres.
+The root `drive.mjs` and `buggy.mjs` belong to the old game. Nobody edits them or imports them from new code.
+
 ## Shared simulation (`shared/`, owner: core)
 Zero Three.js. `shared/physics.mjs`: `height(x, z, y)` returns the best standing height at that point for a player whose feet are at y (or null if blocked), combining terrain, floors, solids and trunks.
 `shared/clock.mjs`: `gameTime(epochMs)` gives hour 0-24 (one game day = 48 real minutes, night runs faster) and `weather(epochMs)` gives {rain 0-1, wet 0-1, cloud 0-1, wind, thunder} so every player sees the same sky.
 Both servers and the client import these files.
+
+Buggies: `shared/buggy.mjs` exports `sampleBuggy, passenger, getBuggySchedule, BUGGY_STOP_WORLD, BUGGY_COUNT` in the game frame and reads `shared/drive.mjs`.
 
 ## Client (`game/`)
 `game/main.js` (core) boots, owns the frame loop and builds `ctx`:
@@ -87,3 +96,6 @@ Each subsystem exports `async create(ctx)` returning an object with `update(dt, 
 - `game/play/` missions and mini-games on top of `shared/missions.mjs`. `game/audio/` sound.
 Served files: every file under `game/`, `shared/`, `public/world/`, `public/models/`, `public/audio/` is public. Nothing else is, except the listed pages.
 CSP: scripts from 'self' only, no eval, no wasm, no external requests at runtime.
+
+Players: every player, local and remote, is in `ctx.net.players`, a Map id -> `{id, self, info:{name, look, shirt, equipped, effect, ...}, pos: Vector3, yaw, speed, vy, air,
+mode: 'walk'|'cycle'|'ride'|'sit'|'drive', spot, buggyId, buggySeat, emote, emoteEnd}`. `pos` is already interpolated for the frame before `chars.update(dt, now)` runs.

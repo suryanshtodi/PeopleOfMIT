@@ -251,7 +251,7 @@ class Piece:
         if self.lod == 0 or fill == 'void':
             for p, q in zip(rim, rim[1:]+rim[:1]):
                 if hypot(p[0]-q[0], p[1]-q[1]) > 1e-5:
-                    self.face([(p[0], 0, p[1]), (p[0], d, p[1]), (q[0], d, q[1]), (q[0], 0, q[1])], mat, reveal)
+                    self.face([(q[0], 0, q[1]), (q[0], d, q[1]), (p[0], d, p[1]), (p[0], 0, p[1])], mat, reveal)
         if fill == 'void':
             return
         y = d if self.lod == 0 else -.015

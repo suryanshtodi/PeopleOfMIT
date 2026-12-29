@@ -80,48 +80,107 @@ def get(name):
 
 
 # --- one continuous ground surface -------------------------------------------------------------
-PLAZA_R = 32.
+# Blend of building pads, road levels (road-levels.json, solved by roads.py) and the elevation model.
+# Every pad finishes PAD_DROP below its base, so floors, aprons and steps modelled at local z = 0 never fight the ground.
+PLAZA_R, RING_OUT, PAD_DROP = 28.5, 39.9, .05
+LEVELS = ROOT/'world/road-levels.json'
 _names = list(B)
-_pads = [B[k]['poly'] for k in _names]
+_pads = np.array([B[k]['poly'] for k in _names])
+_rims = sh.boundary(_pads)
+_base = np.array([B[k]['base'] for k in _names])
+_firm = np.array([3e6 if B[k]['floors'] > 0 else 1e4 for k in _names])   # buildings win over open courts and gardens
 _tree = sh.STRtree(_pads)
 _ab1 = _names.index('AB1')
+_soft = GRID.copy()                     # the 30 m model contains roofs and tree tops: soften it
+_soft[1:-1, 1:-1] = sum(w*GRID[1+a:GRID.shape[0]-1+a, 1+b:GRID.shape[1]-1+b] for a, b, w in
+                        [(0, 0, .25)]+[(a, b, .125) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))]+[(a, b, .0625) for a in (-1, 1) for b in (-1, 1)])
+
+
+def dems(x, y):
+    u, v = (np.clip(x, -355, 505)+360)/15, (np.clip(y, -850, 830)+855)/15
+    c, r = np.minimum(u.astype(int), GRID.shape[1]-2), np.minimum(v.astype(int), GRID.shape[0]-2)
+    u, v = u-c, v-r
+    u, v = u*u*(3-2*u), v*v*(3-2*v)
+    return (_soft[r, c]*(1-u)+_soft[r, c+1]*u)*(1-v)+(_soft[r+1, c]*(1-u)+_soft[r+1, c+1]*u)*v
 
 
 def dem(x, y):
-    u, v = (min(max(x, -355), 505)+360)/15, (min(max(y, -850), 830)+855)/15
-    c, r = min(int(u), GRID.shape[1]-2), min(int(v), GRID.shape[0]-2)
-    return float(sum(GRID[r+j, c+i]*(1-abs(c+i-u))*(1-abs(r+j-v)) for i in (0, 1) for j in (0, 1)))
+    return float(dems(np.array([x], float), np.array([y], float))[0])
 
 
-def _pad_height(i, pt, x, y):
-    name, z = _names[i], B[_names[i]]['base']
-    if name == 'AB5':     # the uphill entrance is three storeys above the lower side
-        along = .827*(x+8.17)+.562*(y-668.44)
-        return z+10.8*max(0., min(1., (78.-along)/64.))
-    if name in ('NLH', 'AB2'):
-        gap = max(0., _pads[_ab1].distance(pt)-.68)
-        return z+(B['AB1']['base']-z)*max(0., 1.-gap/(11. if name == 'NLH' else 18.))
-    return z
+@lru_cache(maxsize=1)
+def _road_levels():
+    if not LEVELS.exists():
+        return None
+    rows = json.loads(LEVELS.read_text())
+    q = [np.array(p) for _, p in rows]
+    lines = np.array([sh.linestrings(p[:, :2]) for p in q])
+    return dict(half=np.array([h for h, _ in rows]), lines=lines, tree=sh.STRtree(lines), h=[p[:, 2] for p in q],
+                s=[np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))] for p in q])
+
+
+def reload_roads():
+    _road_levels.cache_clear(); ground.cache_clear()
+
+
+def _bumps(x, y):
+    """Gentle natural unevenness, about +-0.3 m."""
+    return .13*np.sin(x*.21+1.3*np.sin(y*.11))+.11*np.sin(y*.24+1.1*np.sin(x*.13+2))+.09*np.sin((x+y)*.37+.9*np.sin((x-y)*.19))
+
+
+def grounds(p, roads=True):
+    """Vectorised ground(): p is (n, 2) east, north."""
+    p = np.asarray(p, float).reshape(-1, 2)
+    x, y, pts = p[:, 0], p[:, 1], sh.points(p)
+    n, r = len(p), np.hypot(p[:, 0], p[:, 1])
+    natural = 1/65.
+    total, weight = dems(x, y)*natural, np.full(n, natural)
+
+    def add(i, w, h):
+        nonlocal total, weight
+        total = total+np.bincount(i, w*h, n)
+        weight = weight+np.bincount(i, w, n)
+    d = r-RING_OUT
+    k = np.nonzero(d < 62)[0]
+    add(k, np.where(d[k] <= 0, 1e7, (1-np.maximum(d[k], 0)/62)**2/np.maximum(d[k], 1e-4)), 0.)
+    i, j = _tree.query(pts, predicate='dwithin', distance=62.)
+    if len(i):
+        dist = sh.distance(_pads[j], pts[i])
+        inside = dist <= 0
+        dist[inside] = -sh.distance(_rims[j[inside]], pts[i[inside]])
+        dist -= 1.4
+        h = _base[j]-PAD_DROP
+        five, side = j == _names.index('AB5'), np.isin(j, [_names.index('NLH'), _names.index('AB2')])
+        if five.any():                  # the uphill entrance is three storeys above the lower side
+            along = .827*(x[i[five]]+8.17)+.562*(y[i[five]]-668.44)
+            h[five] += 10.8*np.clip((78.-along)/64., 0, 1)
+        if side.any():                  # these two share a narrow lane with AB1 and carry the grade up their plinths
+            gap = np.maximum(0., sh.distance(_pads[_ab1], pts[i[side]])-.68)
+            run = np.where(j[side] == _names.index('NLH'), 11., 18.)
+            h[side] += (_base[_ab1]-_base[j[side]])*np.maximum(0., 1.-gap/run)
+        w = np.where(dist <= 0, _firm[j]*(1+np.clip(-dist, 0, 4)*4), (1.-np.clip(dist, 0, 62)/62.)**2/np.maximum(dist, 1e-4))
+        add(i, w, h)
+    lv = _road_levels() if roads else None
+    if lv:
+        reach = 30.
+        i, j = lv['tree'].query(pts, predicate='dwithin', distance=reach+8)
+        if len(i):
+            dist = sh.distance(lv['lines'][j], pts[i])-lv['half'][j]
+            ok = dist < reach
+            i, j, dist = i[ok], j[ok], dist[ok]
+            s = sh.line_locate_point(lv['lines'][j], pts[i])
+            h = np.empty(len(i))
+            for k in np.unique(j):
+                m = j == k
+                h[m] = np.interp(s[m], lv['s'][k], lv['h'][k])
+            w = np.where(dist <= 0, 20*(1+np.clip(-dist, 0, 3)*3), (1.-np.clip(dist, 0, reach)/reach)**2/np.maximum(dist, .05))
+            add(i, w, h)
+    share = natural/weight
+    z = total/weight+_bumps(x, y)*np.clip(share*1.6-.12, 0, 1)
+    return np.where(r <= PLAZA_R, -PAD_DROP, np.where(r <= RING_OUT, 0., z))
 
 
 @lru_cache(maxsize=400000)
 def ground(x, y):
-    """Finished ground level. Flat under every registered footprint, smooth in between."""
-    r = hypot(x, y)
-    pt = Point(x, y)
-    total, weight = dem(x, y)/65., 1/65.
-    if r <= PLAZA_R:
-        return 0.
-    d = r-PLAZA_R
-    if d < 62:
-        w = (1-d/62)**2/d
-        weight += w
-    for i in _tree.query(pt, predicate='dwithin', distance=62.):
-        dist = _pads[i].distance(pt)-1.4
-        h = _pad_height(i, pt, x, y)
-        if dist <= 0:
-            return h
-        w = (1.-dist/62.)**2/dist
-        total += w*h
-        weight += w
-    return float(total/weight)
+    """Finished ground level: flat (base - 0.05) under every registered footprint, level across roads, smooth in between."""
+    return float(grounds([(x, y)])[0])
