@@ -24,6 +24,16 @@ export function guess(name){
   return /nvidia|geforce|radeon|apple m/i.test(name)?'high':'medium';
 }
 
+/** three asks for the unpack state before every partial texture update, and the browser answers only after the GPU has caught up.
+ *  All writes to that state pass through here, so the answer is known without asking. */
+export function rememberUnpack(gl){
+  const known=new Map(),reset=()=>{for(const k of [gl.UNPACK_ROW_LENGTH,gl.UNPACK_SKIP_PIXELS,gl.UNPACK_SKIP_ROWS,gl.UNPACK_SKIP_IMAGES,gl.UNPACK_IMAGE_HEIGHT])known.set(k,gl.getParameter(k));};
+  const get=gl.getParameter,put=gl.pixelStorei;reset();
+  gl.pixelStorei=(k,v)=>{put.call(gl,k,v);if(known.has(k))known.set(k,v);};
+  gl.getParameter=k=>known.has(k)?known.get(k):get.call(gl,k);
+  gl.canvas.addEventListener('webglcontextrestored',()=>{for(const k of known.keys())known.set(k,0);});
+}
+
 /** GPU time of whole frames where the driver answers; `ms` is 0 while it does not. Some drivers stop answering, so old questions are dropped. */
 export function gpuTimer(r){
   const gl=r.getContext(),e=gl.getExtension('EXT_disjoint_timer_query_webgl2'),open=[];let cur=null,frame=0,heard=0;const t={ms:0,ok:!!e};

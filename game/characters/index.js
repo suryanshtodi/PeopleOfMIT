@@ -73,8 +73,8 @@ export async function create(ctx) {
       d.set(UMBRELLAS[Math.floor(this.figure.seed * 997) % UMBRELLAS.length], 60);
     }
     /** What the right hand shows: 'cup', 'parcels:3', 'umbrella' … */
-    async hold(item) {
-      if (item === this.item || !this.ready) return;
+    hold(item) { if (item !== this.item && this.ready) this.take(item); }
+    async take(item) {
       this.item = item;
       const o = this.ready, [name, n = 1] = item.split(':'), all = name && await items(o.sex), part = name === 'sticks' ? all.stick : all[name];
       if (this.item === item && this.ready === o && this.slot) this.slot.wear = part ? [...o.wear, [part, Number(n) - 1, 0, 0], ...name === 'sticks' ? [[all.stickL, 0, 0, 0]] : []] : o.wear;
@@ -114,7 +114,7 @@ export async function create(ctx) {
   ctx.bus.on('player:leave', ({player}) => drop(player.id));
 
   let showcase = null, stage = null, frame = 0;
-  const all = () => [...players.values(), ...actors, ...stage ? [stage] : []];
+  const everyone = [], WAVING = new Set(['wave', 'cheer', 'stumble']);
   /** The nearest other person in front, to look at. */
   function company(a, list) {
     let best = null, near = 3.6;
@@ -170,7 +170,7 @@ export async function create(ctx) {
         a.place(api.pos.x, api.pos.y, api.pos.z);
         s.yaw = api.yaw; s.speed = api.speed; s.mode = a.anim === 'sit' ? 'sit' : a.anim === 'drive' || a.anim === 'ride' ? a.anim : 'walk'; s.steer = api.steer || 0; s.pitch = api.pitch || 0;
         s.phone = a.anim === 'phone' ? 'call' : null; s.talk = a.anim === 'talk';
-        s.emote = ['wave', 'cheer', 'stumble'].includes(a.anim) ? {name: a.anim, t: a.animAt, loop: a.anim !== 'stumble'} : a.anim in GESTURES ? {name: a.anim, t: a.animAt % (GESTURES[a.anim].length + (GESTURES[a.anim].loop ? 0 : 1)), loop: false, item: GESTURES[a.anim].item} : null;
+        s.emote = WAVING.has(a.anim) ? {name: a.anim, t: a.animAt, loop: a.anim !== 'stumble'} : a.anim in GESTURES ? {name: a.anim, t: a.animAt % (GESTURES[a.anim].length + (GESTURES[a.anim].loop ? 0 : 1)), loop: false, item: GESTURES[a.anim].item} : null;
         a.hands(a.load, dt);
         a.slot && (a.slot.on = !!a.ready);
       }
@@ -183,10 +183,11 @@ export async function create(ctx) {
         stage.slot.on = !!stage.ready;
       } else if (stage) { stage.remove(); stage = null; }
       people.sort();
-      const list = crowd ? [...all(), ...crowd.close] : all();
-      list.forEach((a, i) => { if (a !== stage && (frame + i) % 6 === 0) a.s.target = a.slot?.near < 25 ? company(a, list) : null; });
-      for (const a of all()) a.update(dt, frame);
-      if (crowd) for (const m of crowd.members.values()) m.update(dt, frame);
+      everyone.length = 0; for (const a of players.values()) everyone.push(a); for (const a of actors) everyone.push(a);
+      const own = everyone.length; if (crowd) for (const a of crowd.close) everyone.push(a);
+      for (let i = frame % 6; i < everyone.length; i += 6) { const a = everyone[i]; a.s.target = a.slot?.near < 25 ? company(a, everyone) : null; }
+      for (let i = 0; i < own; i++) everyone[i].update(dt, frame);
+      stage?.update(dt, frame); crowd?.update(dt, frame);
       people.draw();
     }
   };

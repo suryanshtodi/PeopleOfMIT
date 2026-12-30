@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {HANGOUTS, HOMES, LEAD, MISSIONS, book, judge, lapLength, openRun, starsFor, trackAt, trackRun} from '../shared/missions.mjs';
 import {act, applyInput, createPlayer, settle} from '../shared/room.mjs';
 import {campus} from '../shared/physics.mjs';
-import {driveCode} from '../shared/movement-core.mjs';
+import {driveCode, newState, step} from '../shared/movement-core.mjs';
 import {allItems, menuFor, sells} from '../shared/menus.mjs';
 import {spots} from '../shared/seats.mjs';
 const world = campus(), T = 1.8e12;
@@ -52,6 +52,19 @@ test('a buggy accelerates, steers, brakes and stops at walls', () => {
   assert.ok(world.height(p.x, p.z, p.y) !== null, 'on the ground');
   now += 5000; go(0, 1, .4); settle(p, now + 4000);
   assert.ok(Math.hypot(p.vx, p.vz) < .01, 'a silent driver rolls to a stop');
+});
+
+test('a buggy wedged against posts gets free again', () => {
+  let tried = 0;
+  // Two real posts beside the road at the plaza, touched from all sides.
+  for (let i = 0; i < 24; i++) {
+    const yaw = i * Math.PI / 12, x = 19.2 - Math.sin(yaw) * 1.35, z = 45 - Math.cos(yaw) * 1.35, y = world.terrain(x, z), s = Object.assign(newState(x, y, z, yaw), {mode: 'drive'});
+    for (let t = 0; t < 100; t++) step(s, driveCode(0, -1), 0, world);
+    for (let t = 0; t < 100; t++) step(s, driveCode(.6, 1), 0, world);
+    assert.ok([s.x, s.y, s.z].every(Number.isFinite));
+    if (Math.hypot(s.x - x, s.z - z) > .5) tried++;
+  }
+  assert.ok(tried >= 22, tried + ' of 24 came free');
 });
 
 test('a run counts only when it was started, finished and possible', () => {

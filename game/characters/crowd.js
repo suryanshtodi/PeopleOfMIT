@@ -5,12 +5,12 @@ import {DAY_MS} from '../../shared/clock.mjs';
 import {nearestPlace, place} from '../../shared/places.mjs';
 import {spots} from '../../shared/seats.mjs';
 import {Figure} from './figure.js';
-import {hash} from './looks.js';
+import {decode, encode, hash} from './looks.js';
 import {U} from './materials.js';
 import {url} from './people.js';
 import {ROW} from './rig.js';
 
-const LIMIT = {low: 24, medium: 55, high: 110, ultra: 150}, REACH = {low: 45, medium: 75, high: 110, ultra: 140}, FULL = {low: 2, medium: 5, high: 8, ultra: 14};
+const LIMIT = {low: 24, medium: 55, high: 110, ultra: 150}, REACH = {low: 45, medium: 75, high: 110, ultra: 140}, FULL = {low: 2, medium: 4, high: 6, ultra: 12};
 const SPACING = 15, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = t => t * t * (3 - 2 * t), mod = (a, n) => (a % n + n) % n;
 const chance = (...a) => hash(a.join(':')) % 9973 / 9973;
 // how busy each kind of place is, hour by hour from 0 to 23
@@ -21,6 +21,10 @@ const DAY = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, v.split(' ').map(n => n / 100)]));
 DAY.sight = DAY.shop; DAY.gate = DAY.shop;
 const busy = (cat, hour) => { const h = mod(hour, 24), t = DAY[cat] ?? DAY.shop, i = Math.floor(h); return t[i] + (t[(i + 1) % 24] - t[i]) * (h % 1); };
+
+/** The crowd wears a small part of the wardrobe: every piece more is one more draw call at every level of detail. */
+const WEARS = {m: {hair: '0236', bottom: '013', shoes: '01', glasses: '01'}, f: {hair: '479d', bottom: '16', shoes: '01', glasses: '01'}};
+function plain(code) { const k = decode(code); for (const [g, list] of Object.entries(WEARS[k.body])) if (!list.includes(k[g])) k[g] = list[hash(code + g) % list.length]; return encode(k); }
 
 /** Poses of the whole crowd in one texture: {name: {row, n, length (s) or stride (m)}} per body. */
 async function bake(kit) {
@@ -72,7 +76,9 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
   const seats = spots.kind('seat').map((s, i) => ({...s, i, cat: (p => p ? p.id === 'sp' || p.id === 'fc1' || p.id === 'fc2' ? 'hub' : p.cat : 'shop')(nearestPlace(s.x, s.z, 200))}));
 
   class Member extends Avatar {
-    constructor(id, plan) { super(id); if (this.slot) this.slot.crowd = true; Object.assign(this, {id, plan, dx: 0, dz: 0, lag: 0, hint: {}, near: false, due: 0, h: null, blink: this.figure.seed * 5}); this.wear(random(hash(plan.look ?? id) % 400)); }
+    constructor(id, plan) { super(id); if (this.slot) this.slot.crowd = true; Object.assign(this, {id, plan, dx: 0, dz: 0, lag: 0, hint: {}, near: false, due: 0, glid: 0, h: null, blink: this.figure.seed * 5}); this.wear(plain(random(hash(plan.look ?? id) % 400))); this.stand = 'stand' + Math.floor(this.figure.seed * 4); }
+    /** Straight on between two looks at the plan. */
+    glide(dt) { const s = this.s; if (!this.vx && !this.vz) return; this.place(s.x + this.vx * dt, s.y + this.vy * dt, s.z + this.vz * dt); this.walked += s.speed * dt; this.glid += dt; }
     /** Where the plan puts this person now. */
     follow(dt, now, player) {
       const {plan, s} = this;
@@ -87,7 +93,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
         // step aside for the player and for others who come the other way
         let px = 0, pz = 0, slow = 0;
         const meet = (ox, oz, r) => { const ex = x + this.dx - ox, ez = z + this.dz - oz, d = Math.hypot(ex, ez); if (d > r || d < .01) return; const ahead = -(ex * ux + ez * uz) / d, k = (r - d) / r; px += (ex / d + uz * .6) * k; pz += (ez / d - ux * .6) * k; if (ahead > .8 && d < 1.1) slow = 1; };
-        if (this.slot?.near < 22) { for (const p of player) meet(p.pos.x, p.pos.z, 1.7); for (const b of buggies) if (Math.abs(b.x - x) + Math.abs(b.z - z) < 14) for (const f of [-1.2, 1.2, 4]) meet(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, 2.5); if (this.near) for (const o of close) if (o !== this && !(o.plan.pair && o.plan.pair === plan.pair)) meet(o.s.x, o.s.z, .95); }
+        if (this.slot?.near < 22) { for (const p of player.values()) meet(p.pos.x, p.pos.z, 1.7); for (const b of buggies) if (Math.abs(b.x - x) + Math.abs(b.z - z) < 14) for (const f of [-1.2, 1.2, 4]) meet(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, 2.5); if (this.near) for (const o of close) if (o !== this && !(o.plan.pair && o.plan.pair === plan.pair)) meet(o.s.x, o.s.z, .95); }
         const k = 1 - Math.exp(-dt * 3.5), limit = Math.max(.3, Q.room - .4 - Math.abs(this.free)); px = clamp(px * 1.3, -limit, limit); pz = clamp(pz * 1.3, -limit, limit);
         const ox = this.dx, oz = this.dz; this.dx += (px - this.dx) * k; this.dz += (pz - this.dz) * k;
         this.lag = slow ? this.lag + plan.speed * dt * .85 : Math.max(0, this.lag - dt * .18);
@@ -95,7 +101,8 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
         s.speed = slow ? .15 : plan.speed; s.yaw = this.h === null ? yaw : s.yaw + Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * (1 - Math.exp(-dt * 6));
         const X = x + this.dx, Z = z + this.dz, g = this.slot?.near < 45 ? ctx.world.height(X, Z, Q.y + .7) : null, y = g !== null && Math.abs(g - Q.y) < 1 ? g : Q.y;
         this.h = this.h === null || Math.abs(y - this.h) > 1.2 ? y : this.h + (y - this.h) * (1 - Math.exp(-dt * 11));
-        this.place(X, this.h, Z); this.walked = (this.walked ?? this.figure.seed * 3) + (slow ? .15 : 1) * plan.speed * dt;
+        const old = this.due > 0 && this.vx !== undefined ? 1 / this.due : 0; this.vx = (X - this.ex) * old || 0; this.vy = (this.h - this.ey) * old || 0; this.vz = (Z - this.ez) * old || 0; this.ex = X; this.ey = this.h; this.ez = Z;
+        this.place(X, this.h, Z); this.walked = (this.walked ?? this.figure.seed * 3) + s.speed * (dt - this.glid); this.glid = 0;
         s.mode = 'walk';
       } else {
         this.place(plan.x, this.h = plan.y, plan.z); s.yaw = plan.yaw; s.speed = 0; s.mode = plan.sit ? 'sit' : 'walk';
@@ -109,7 +116,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
       if (slot.pose >= 0) { slot.dropPose(); f.first = true; }
       if (!slot.seen && !slot.casts) return;
       const d = slot.d, T = poses[ready.sex], umbrella = s.load === 'umbrella', plan = this.plan;
-      const p = plan.way ? T[umbrella ? 'walkU' : 'walk'] : plan.sit ? T[plan.sit + (s.talk ? 'Talk' : '')] : s.talk ? T.talk : umbrella ? T.idleU : T['stand' + Math.floor(f.seed * 4)];
+      const p = plan.way ? T[umbrella ? 'walkU' : 'walk'] : plan.sit ? T[plan.sit + (s.talk ? 'Talk' : '')] : s.talk ? T.talk : umbrella ? T.idleU : T[this.stand];
       const at = plan.way ? this.walked / s.scale / p.length : ctx.clock.now() / 1000 / p.length + f.seed * 7, t = mod(at, 1) * p.n, i = Math.floor(t) % p.n;
       if (plan.way) f.phase = mod(at, 1);
       d[8] = p.row + i; d[9] = p.row + (i + 1) % p.n; d[10] = t % 1; d[11] = 1;
@@ -118,12 +125,13 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
       d[15] = d[58] = this.wet += ((ctx.clock.weather.rain > .1 && !this.dry ? 1 : 0) - this.wet) * Math.min(1, dt * .05);
     }
   }
-  let buggies = [], close = [], next = 0, filling = 4, level = 1, tick = 0; const was = {x: 0, z: 0};
+  let buggies = [], close = [], next = 0, filling = 4, level = 1, tick = 0, search = null; const was = {x: 0, z: 0};
 
   /** Everybody who should be around (x, z) now: Map of id -> plan. */
-  function wanted(x, z, reach, now, crowd) {
+  function* wanted(x, z, reach, now, crowd) {
     const h = ctx.clock.hour, rain = ctx.clock.weather.rain, out = [], put = (id, d, plan) => out.push([d, id, plan]), dry = rain > .12 ? .45 : 1, m = h % 1, change = h > 7.5 && h < 17.3 ? Math.max(0, 1 - Math.min(m, 1 - m) * 60 / 13) : 0;
     for (const r of routes) {
+      if (r.i % 9 === 8) yield;
       let lo = 1e9, hi = -1; for (let i = 0; i < r.n - 1; i++) { const a = i * 4, bx = r.p[a + 4] - r.p[a], bz = r.p[a + 6] - r.p[a + 2], l = bx * bx + bz * bz || 1, t = clamp(((x - r.p[a]) * bx + (z - r.p[a + 2]) * bz) / l, 0, 1), d = Math.hypot(r.p[a] + bx * t - x, r.p[a + 2] + bz * t - z); if (d > reach) continue; const half = Math.sqrt(reach * reach - d * d), c = r.s[i] + Math.sqrt(l) * t; lo = Math.min(lo, Math.max(r.s[i], c - half)); hi = Math.max(hi, Math.min(r.s[i + 1], c + half)); }
       if (hi < 0) continue;
       for (const back of [0, 1]) {
@@ -138,6 +146,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
         }
       }
     }
+    yield;
     const spell = (key, length) => Math.floor(now / length + chance(key));
     for (const s of seats) {
       const d = Math.hypot(s.x - x, s.z - z); if (d > reach) continue;
@@ -162,32 +171,40 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
     set level(v) { level = v; if (!v) this.clear(); }, get level() { return level; },
     count: () => members.size,
     plan(dt) {
-      const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', max = LIMIT[tier] ?? 120, reach = REACH[tier] ?? 115, real = [...ctx.net.players.values()];
-      if (Math.hypot(c.x - was.x, c.z - was.z) > 40) { filling = 3; next = 0; }     // after a jump across the campus people may simply be there
+      const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', max = LIMIT[tier] ?? 120, reach = REACH[tier] ?? 115, real = ctx.net.players;
+      if (Math.hypot(c.x - was.x, c.z - was.z) > 40) { filling = 3; next = 0; search = null; }     // after a jump across the campus people may simply be there
       was.x = c.x; was.z = c.z; filling -= dt;
-      if ((next -= dt) < 0) {
-        next = 1;
-        const list = wanted(c.x, c.z, reach, now, level), keep = new Set(); let made = 0;
+      if (!search && (next -= dt) < 0) { next = 1; search = wanted(c.x, c.z, reach, now, level); }
+      let found = search?.next(); while (found && !found.done && filling > 0) found = search.next();      // a few ways per frame, all at once only after a jump
+      if (found?.done) {
+        search = null; const list = found.value, keep = new Set(); let made = 0;
         for (const [d, id, plan] of list) {
           if (keep.size >= max) break;
-          if (!plan.way && real.some(p => Math.abs(p.pos.y - plan.y) < 1.5 && Math.hypot(p.pos.x - plan.x, p.pos.z - plan.z) < .7)) continue;
+          if (!plan.way && taken(plan)) continue;
           keep.add(id); if (members.has(id)) continue;
           // nobody appears in plain view close by
           if (filling < 0 && (made > 12 || d < 40 && !plan.way && inView(plan))) { keep.delete(id); continue; }
           const m = new Member(id, plan); if (!m.slot) break; members.set(id, m); made++;
         }
-        for (const [id, m] of members) if (!keep.has(id) && (!m.slot?.seen || m.slot.near > 45 || m.over || m.plan.sit && real.some(p => Math.hypot(p.pos.x - m.s.x, p.pos.z - m.s.z) < .7))) { m.remove(); members.delete(id); }
+        for (const [id, m] of members) if (!keep.has(id) && (!m.slot?.seen || m.slot.near > 45 || m.over || m.plan.sit && taken(m.plan))) { m.remove(); members.delete(id); }
       }
-      if (++tick % 4 === 0) buggies = [...Array(BUGGY_COUNT).keys()].map(i => sampleBuggy(i, now / 1000));
+      if (++tick % 6 === 0) for (let i = 0; i < BUGGY_COUNT; i++) buggies[i] = sampleBuggy(i, now / 1000);
       for (const m of members.values()) {                                          // who is far away or out of view moves in fewer, longer steps
         const p = m.slot, turn = tick + p.row; m.due += dt;
-        if (m.h !== null && turn % (p.near < 14 ? 1 : p.seen ? p.near > 40 ? 2 : 1 : 8)) continue;
+        if (m.h !== null && turn % (m.near ? 1 : !p.seen ? 8 : p.near < 12 ? 2 : 4)) { if (p.seen) m.glide(dt); continue; }
         m.follow(m.due, now, real); m.due = 0; p.on = !!m.ready && !m.over;
         if (!m.held || turn % 16 === 0) { m.held = true; m.hands(null, dt * 16); }
       }
-      if (tick % 12 === 0) { close = [...members.values()].filter(m => m.slot.on && m.slot.near < 17).sort((a, b) => a.slot.near - b.slot.near).slice(0, FULL[tier] ?? 8); for (const m of members.values()) m.near = false; for (const m of close) m.near = true; }
+      if (tick % 12 === 0) {
+        for (const m of close) m.near = false; close.length = 0;
+        for (const m of members.values()) if (m.slot.on && m.slot.seen && m.slot.near < 17) close.push(m);
+        close.sort((a, b) => a.slot.near - b.slot.near); close.length = Math.min(close.length, FULL[tier] ?? 6); for (const m of close) m.near = true;
+      }
     },
-    clear() { for (const m of members.values()) m.remove(); members.clear(); filling = 3; next = 0; }
+    update(dt, frame) { for (const m of members.values()) m.update(dt, frame); },
+    clear() { close.length = 0; for (const m of members.values()) m.remove(); members.clear(); filling = 3; next = 0; search = null; }
   };
+  /** A player stands or sits there. */
+  function taken(plan) { for (const p of ctx.net.players.values()) if (Math.abs(p.pos.y - plan.y) < 1.5 && Math.hypot(p.pos.x - plan.x, p.pos.z - plan.z) < .7) return true; return false; }
   function inView(p) { const e = ctx.camera.matrixWorld.elements, dx = p.x - e[12], dz = p.z - e[14], l = Math.hypot(dx, dz) || 1; return (dx * -e[8] + dz * -e[10]) / l > .45; }
 }

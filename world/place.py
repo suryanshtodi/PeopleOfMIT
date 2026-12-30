@@ -55,6 +55,9 @@ edit('12th Block', floors=3, metres=10.)
 edit('Block 7', metres=12.6)
 edit('Block 8', metres=12.6)
 edit('Gate 2', base=.35)                  # the hut stands on the paved strip between the two carriageways
+# Gates 1 and 5 moved to the places measured in the April 2025 aerial, (-190, 619) and (-270, -508): the booths of gates.py
+edit('Gate 1', poly=rect(-188.2, 626.1, 2.5, 2.5, 5.2), base=.93)
+edit('Gate 5', poly=rect(-268.3, -507.8, 3.1, 3.1, -23.3), base=4.6)
 
 # Sports Park axes, measured from the contractor's drone photo. +x runs to the east side, +y to the north end.
 PARK_DEG = 22.5

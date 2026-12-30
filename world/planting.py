@@ -96,17 +96,19 @@ def forbidden():
     courts = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] == 0 and k != 'Temple garden'])
     hard = [g for name, _, _, _, kind, g, _ in terrain.state()['covers'] if name.startswith('yard') or name in ('ab1 parking', 'chemical court', 'ab plaza', 'library bay', 'ab1 front', 'ab1 walk', 'ab5 court', 'fc1 forecourt', 'fc1 south', 'gate 2 strip',
             'techshop court', 'techshop rear', 'fc2 deck', 'gate 3 plot', 'ab5 parking', 'park walk', 'bay paving')]
-    steps = []
+    steps, doors = [], []
     for f in (place.ROOT/'world/.meta').glob('*.json'):
         m = json.loads(f.read_text(encoding='utf8'))
         steps += [Polygon([q[:2] for q in w]).buffer(0) for w in m.get('walks', ()) if len(w) > 2]
         steps += [Polygon(b['p']).buffer(0) for b in m.get('blocks', ()) if len(b['p']) > 2]
+        doors += [Point(q['p'][:2]) for q in m.get('spots', ()) if q['kind'] == 'door']
     steps = sh.union_all(steps) if steps else Polygon()
+    doors = sh.union_all(doors) if doors else Point(0, 0)
     ring = Point(0, 0).buffer(place.RING_OUT)
     garden = sh.union_all([place.GARDEN.buffer(1), place.POOL.buffer(9), LineString([place.garden_at(-8), place.garden_at(92)]).buffer(11.5, cap_style='flat'),      # laid out by hand below
                            LineString([(-235, -273), place.garden_at(0)]).buffer(8, cap_style='flat')])      # nothing in front of the temple
     core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(1.2), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7), place.PARK_LOW, Polygon([place.park(*w) for w in ((-111, 6.5), (-111, 29), (-93, 29), (-93, 6.5))])]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
-    out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d)]) for a, b, c, d in ((1., 3.2, 1.3, 2.2), (.55, 2.6, .5, 1.5), (.18, 2.6, .25, 1.2))]
+    out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d), doors.buffer(e)]) for a, b, c, d, e in ((1., 3.2, 1.3, 2.2, 6), (.55, 2.6, .5, 1.5, 2.6), (.18, 2.6, .25, 1.2, 2.6))]      # doors stay open to the view
     for g in out:
         sh.prepare(g)
     return out, solid, paved
@@ -145,7 +147,7 @@ def build():
             f.put('hedge', *place.garden_at(s, o), .6, 'low', scale=1., yaw=degrees(atan2(.8991, .43774)))
         for s in np.arange(3.6, 79, 1.5):
             f.put(f.pick(dict(ixora=5, shrub=3, hibiscus=2)), *place.garden_at(s+rng.uniform(-.4, .4), rng.uniform(6., 7.7)*(1 if o > 0 else -1)), .7, 'low', scale=float(rng.uniform(.6, .9)))
-    for sp, q in (('coconut', ((-250, -262), (-252, -270.1), (-250, -279), (-222, -287.1), (-214, -280))), ('broadleaf_a', ((-259, -283), (-211, -256), (-203.5, -259), (-207, -277)))):
+    for sp, q in (('coconut', ((-250, -262), (-252, -270.1), (-250, -279), (-222, -287.1), (-214, -280))), ('broadleaf_a', ((-259, -283), (-211, -256), (-203.5, -259), (-201, -277)))):
         for x, y in q:
             f.put(sp, x, y, 6)
     for x, y in place.TREE_PITS:

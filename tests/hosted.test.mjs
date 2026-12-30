@@ -71,6 +71,27 @@ test('the counter needs a signed position from the room', async () => {
   assert.equal(intent.status, 200, JSON.stringify(intent.body));
   assert.equal((await b.post('/confirm', {intent: intent.body.id}, {'x-plaza-position': proof})).body.inventory.chai, 1);
 });
+test('a mission is booked only with the run the room has signed', async () => {
+  assert.deepEqual(a.full.can.slice().sort(), ['missions', 'say']);
+  const proof = async bot => { bot.proof = ''; bot.ws.send(JSON.stringify({type: 'proof'})); return until(() => bot.proof, 'a proof'); };
+  const claim = async (bot, signed, more) => bot.post('/mission', {type: 'finish', id: 'perm-time', variant: '16.sp', time: 12.5, score: 800, ...more}, signed ? {'x-plaza-position': signed} : {});
+  const started = Date.now();
+  await a.act('mission:perm-time.16.sp');
+  assert.match((await claim(a, await proof(a))).body.error, /did not reach/);
+  await wait(Math.max(0, 12600 - (Date.now() - started)));
+  assert.ok(await a.walkTo(-23, 7.5, .6), `way home, at ${a.me.x}, ${a.me.z}`);
+  await until(() => a.me.run.done, 'the arrival');
+  const time = (a.me.run.done - a.me.run.at) / 1000 - 3, signed = await proof(a);
+  assert.equal((await claim(a, '', {time})).status, 400, 'nothing without a proof');
+  assert.equal((await claim(b, signed, {time})).status, 400, 'the run of somebody else');
+  const won = await claim(a, signed, {time});
+  assert.equal(won.status, 200, JSON.stringify(won.body));
+  assert.deepEqual([won.body.best, won.body.stars], [800, 2]);
+  assert.deepEqual((await claim(a, signed, {time})).body, won.body, 'booked once');
+  const [row] = (await b.post('/mission', {type: 'records', id: 'perm-time'})).body.records;
+  assert.deepEqual([row.value, row.stars, row.self, row.rank], [800, 2, false, 1]);
+  await a.act('mission:end');
+});
 test('looks travel, seats are taken once', async () => {
   assert.equal((await a.post('/account', {type: 'look', look: 'z.7'})).status, 200);
   await until(() => b.sees(a).look === 'z.7', 'the new look');

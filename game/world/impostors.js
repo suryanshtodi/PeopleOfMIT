@@ -12,11 +12,12 @@ precision highp float;precision highp sampler2DArray;uniform sampler2DArray uLea
 void main(){vec4 t=texture(uLeaf,vec3(tu,kd.x));if(kd.y>.5&&t.a<.32)discard;
   if(pass<.5)o=vec4(sqrt(clamp(t.rgb*tn.rgb*2.,0.,1.)),1.);else o=vec4(normalize(no)*.5+.5,tn.a);}`;
 
-export async function createImpostors(ctx,{kinds,group,q,tier,msaa,tex,warm}){
+export async function createImpostors(ctx,{kinds,group,q,tier,msaa,tex,warm,flat}){
   const r=ctx.renderer,px={low:64,medium:96,high:128,ultra:160}[tier],rows=Math.ceil(kinds.length/2)*3,W=COLS*px,H=rows*px;
   const rt=()=>new T.WebGLRenderTarget(W,H,{type:T.UnsignedByteType,format:T.RGBAFormat,generateMipmaps:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,anisotropy:1});
   const col=rt(),nor=rt(),mat=new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:BAKE_V,fragmentShader:BAKE_F,uniforms:{uLeaf:{value:tex},pass:{value:0}},side:T.DoubleSide,fog:false,toneMapped:false});
   const scene=new T.Scene(),mesh=new T.Mesh(kinds[0].lod[0].g,mat),cam=new T.OrthographicCamera();mesh.frustumCulled=false;scene.add(mesh);
+  await flat?.(mat);
   const boxes=[],cc=new T.Color(),oldC=new T.Color(),wait=()=>new Promise(f=>setTimeout(f,0));
   for(let s=0;s<kinds.length;s++){
     const k=kinds[s],g=k.lod[0].g;g.computeBoundingBox();const b=g.boundingBox,R=Math.max(-b.min.x,b.max.x,-b.min.z,b.max.z)*1.03,h=(b.max.y+.2)/2,cy=h-.2,half=Math.max(R,h);

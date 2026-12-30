@@ -40,10 +40,11 @@ class Mesh{
       if(prev!==null)for(let k=0;k<sides;k++)this.quad(prev+k,prev+k+1,first+k+1,first+k);prev=first;
     });}
   /** Leaf card facing `face`, with the picture's top towards `up`, shaded with normal `n`. */
-  card(c,face,up,w,h,layer,n,tone,ao,phase,flex,anchor=.5){
+  card(c,face,up,w,h,layer,n,tone,ao,phase,flex,anchor=.5,dome=0){
     const f=norm(face),x=norm(cross(up,f)),y=cross(f,x),o=[];
-    for(const [a,b] of [[-.5,-anchor],[.5,-anchor],[.5,1-anchor],[-.5,1-anchor]]){const p=add(add(c,x,a*w),y,b*h);o.push(this.v(p,norm(add(n,add(mul(x,a),y,b),.35)),a+.5,b+anchor,tone,ao,layer,phase,1,flex));}
-    this.quad(...o);}
+    for(const [a,b] of [[-.5,-anchor],[.5,-anchor],[.5,1-anchor],[-.5,1-anchor]]){const p=add(add(c,x,a*w),y,b*h);o.push(this.v(p,norm(add(n,add(mul(x,a),y,b),.35)),a+.5,b+anchor,tone,ao*(dome?.86:1),layer,phase,1,flex));}
+    if(!dome)return this.quad(...o);
+    const m=this.v(add(add(c,y,(.5-anchor)*h),f,dome*w),n,.5,.5,tone,ao*1.1,layer,phase,1,flex);for(let i=0;i<4;i++)this.ix.push(o[i],o[(i+1)%4],m);} // a raised middle: the spray has depth when you walk past
   /** Drooping palm leaf: a strip folded along the rachis. */
   frond(base,az,el,length,width,droop,segs,layer,tone,ao,phase,fold=.16){
     const s=[Math.sin(az),0,-Math.cos(az)],cols=fold?3:2;let p=base.slice(),prev=null;
@@ -78,7 +79,7 @@ function broad(m,s,h,w,trunk,R,lod){
     const N=norm(add(add(add(mul(T.d,.5),T.out,.45),e,fill?0:.35),[0,.22,0])),deep=.34+.72*Math.pow(T.far,1.6);
     const ao=clamp(deep*(.74+.26*clamp((p[1]-cb)/(h-cb)*1.4))*(fill?.55:.84+.30*up)),face=norm(add(add(T.d,[R()-.5,R()-.5,R()-.5],1.9),[0,.25,0]));
     const tip=fill?0:clamp(.45+.5*dot(e,T.out)+.25*up)*T.far,b=T.b*(.88+.20*R())*(.90+.24*tip),y=T.y*(.96+.12*tip),tone=[s.tone[0]*b*y,s.tone[1]*b,s.tone[2]*b*(1.04-.16*tip)],q=s.size*(.78+.44*R())*k;
-    m.card(p,face,norm([R()-.5,R()-.5,R()-.5]),q,q,leaf,N,tone,ao,R(),.35+.5*T.far);}
+    m.card(p,face,norm([R()-.5,R()-.5,R()-.5]),q,q,leaf,N,tone,ao,R(),.35+.5*T.far,.5,low?0:.20+.10*R());}
 }
 function spire(m,s,h,w,trunk,R,lod){ // mast trees and casuarinas
   const low=lod>0,cone=s.shape==='cone',rx=w/2,path=[],bark=[.95,.92,.9],leaf=id[s.card],cb=h*(cone?.16:.07);
@@ -122,7 +123,7 @@ function bush(m,s,h,w,R,lod){
   for(let i=0;i<n;i++){const y=(i+.5)/n,a=i*2.39996+R()*.6,q=Math.sqrt(1-y*y),r=.62+.40*Math.sqrt(R()),bump=1+.16*Math.sin(a*3+y*5),d=[Math.cos(a)*q,y,Math.sin(a)*q],p=[d[0]*rx*r*bump,Math.max(s.size*.18,(.10+.90*d[1]*r)*ry),d[2]*rx*r*bump];
     if(s.arch){p[1]=Math.max(.2,p[1]*(1-.18*q));p[0]*=1.08;p[2]*=1.08;}
     const N=norm([d[0],d[1]+.35,d[2]]),b=.84+.34*R(),z=s.size*(.75+.45*R())*k;
-    m.card(p,norm(add(N,[R()-.5,R()-.5,R()-.5],1.1)),norm([R()-.5,R()-.2,R()-.5]),z,z,leaf,N,[b*1.10,b,b*.96],clamp(.28+.5*r*r+.35*y),R(),.35+.3*y);}
+    m.card(p,norm(add(N,[R()-.5,R()-.5,R()-.5],1.1)),norm([R()-.5,R()-.2,R()-.5]),z,z,leaf,N,[b*1.10,b,b*.96],clamp(.28+.5*r*r+.35*y),R(),.35+.3*y,.5,low?0:.20);}
 }
 function fern(m,s,h,w,R,lod){const n=lod?7:15;for(let i=0;i<n;i++){const b=.75+.4*R(),f=i/n;m.frond([0,.02,0],i*2.39996+R()*.4,1.25-.55*f,w*(.52+.16*R()),w*.22*(lod?1.5:1),1.1+.7*R(),lod?2:5,id.areca,[.82*b,1.0*b,.75*b],.6+.4*(1-f),R(),lod?0:.10);}}
 function hedge(m,s,h,w,R,lod,L=1.5){

@@ -29,6 +29,8 @@ vec3 pPlace(){
   return p+iA.xyz;
 }`;
 const ALPHA=/*glsl*/`
+#define P_BUMP
+vec3 pBump=vec3(0.);
 uniform sampler2DArray uLeaf;varying vec4 vTone;varying vec2 vLeafUv,vFadeP;varying float vPaint;flat varying vec3 vKind;
 // levels change leaf by leaf: every card has its own moment to wither or grow
 float pStay(){if(vKind.y<.5)return vFadeP.x>=.5&&vFadeP.y<.5?1.:0.;vec2 k=clamp((vFadeP*1.3-vKind.z)/.3,0.,1.);return k.x*(1.-k.y);}
@@ -46,7 +48,7 @@ export function leafMaterial(msaa,uniforms,vertPars,placeFn,normalFn,fragPars,co
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+vertPars).replace('#include <beginnormal_vertex>',`vec3 objectNormal=${normalFn};`).replace('#include <begin_vertex>',`vec3 transformed=${placeFn};`);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+fragPars)
       .replace('#include <map_fragment>',colour+(msaa?'\ndiffuseColor.a=clamp((pa-.5)/max(fwidth(pa),.001)+.5,0.,1.);if(diffuseColor.a<=0.)discard;':'\nif(pa<.5)discard;diffuseColor.a=1.;'))
-      .replace('#include <alphatest_fragment>','').replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal+vec3(0.,1e-4,0.));vec3 nonPerturbedNormal=normal;')
+      .replace('#include <alphatest_fragment>','').replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal+vec3(0.,1e-4,0.));vec3 nonPerturbedNormal=normal;\n#ifdef P_BUMP\nnormal=normalize(normal+pBump);\n#endif\n')
       .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=pAo;reflectedLight.directDiffuse*=mix(.55,1.,pAo);');
   };
   return m;
@@ -79,7 +81,8 @@ export async function createPlants(ctx,{q,tier,stream,G:_,gfx}){
   const COLOUR=/*glsl*/`
 float stay=pStay();if(stay<=.01)discard;
 vec4 tx=texture(uLeaf,vec3(vLeafUv,vKind.x));float pa=1.;
-if(vKind.y>.5){pa=pAlpha(tx.a);if(vKind.x<8.||vKind.x>9.){vec3 cn=cross(dFdx(vRel),dFdy(vRel));pa*=smoothstep(.06,.34,abs(dot(cn,vRel))/max(length(cn)*length(vRel),1e-9));}} // cards seen from the side vanish
+if(vKind.y>.5){pa=pAlpha(tx.a);if(vKind.x<8.||vKind.x>9.){vec3 cn=cross(dFdx(vRel),dFdy(vRel));float pd=length(vRel);pa*=smoothstep(.10,.40,abs(dot(cn,vRel))/max(length(cn)*pd,1e-9))*smoothstep(.35,.9,pd);}
+  float bd=length(vRel);if(bd<12.){float lm=dot(tx.rgb,vec3(.4,.5,.1));vec2 g=vec2(dFdx(lm),dFdy(lm))/max(length(dFdx(vRel)),1e-4)*.045;pBump=-vec3(clamp(g,-1.1,1.1),0.)*smoothstep(12.,3.,bd)*step(.5,tx.a);}} // cards seen from the side vanish
 float pWhite=smoothstep(-.012,.012,vPaint+(tx.g-.35)*.10);diffuseColor.rgb=mix(tx.rgb*vTone.rgb,vec3(.66,.64,.58)*(.62+.8*tx.g),pWhite);pa*=stay;mLeafThin=vKind.y*.85;float pAo=vTone.a;
 `;
   const TEST=`if(vFadeP.x<.5||vFadeP.y>=.5)discard;if(vKind.y>.5&&pAlpha(texture(uLeaf,vec3(vLeafUv,vKind.x)).a)<.5)discard;`;
@@ -141,7 +144,7 @@ float pWhite=smoothstep(-.012,.012,vPaint+(tx.g-.35)*.10);diffuseColor.rgb=mix(t
   (async()=>{
     leafU.value=tex=await cards(tier);
     for(const k of kinds){if(dead)return;make(k);if(k===kinds[0]){group.visible=false;await gfx.warm(k.lod[0].main,new T.Mesh(k.lod[0].g,k.lod[0].cast.customDepthMaterial));group.visible=true;}dirty=true;await rest();}
-    try{far=await createImpostors(ctx,{kinds:kinds.filter(k=>k.tall),group,q:Q,tier,msaa,tex,warm:gfx.warm});}catch(e){console.warn('impostors',e.message);}
+    try{far=await createImpostors(ctx,{kinds:kinds.filter(k=>k.tall),group,q:Q,tier,msaa,tex,warm:gfx.warm,flat:gfx.warmFlat});}catch(e){console.warn('impostors',e.message);}
     dirty=true;P.version++;P.ready=true;
   })().catch(e=>{console.error('plants',e);P.ready=true;});
   return P;

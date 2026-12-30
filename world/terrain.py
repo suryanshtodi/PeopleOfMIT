@@ -385,7 +385,17 @@ def straight(c):
 @lru_cache(maxsize=1)
 def pit_edge():
     """Two rows of points 6 cm apart along every sharp drop, so the mesh falls straight down there."""
-    return np.concatenate([np.round(sh.get_coordinates(sh.segmentize(g, 2.4 if straight(c) else 1.)), 3) for c in place.CUTS for g in pair(c)])
+    rows = []
+    for c in place.CUTS:
+        for g in pair(c):
+            if straight(c):                        # both rows get the same stations: a staggered lower row pokes through and dents the ground beside it
+                corners = sh.points(sh.get_coordinates(c))
+                at = sh.points(sh.get_coordinates(sh.segmentize(c, 2.4)))
+                at = at[sh.distance(sh.multipoints(corners), at) > .3]
+                rows += [sh.get_coordinates(g), sh.get_coordinates(sh.line_interpolate_point(g, sh.line_locate_point(g, at)))]
+            else:
+                rows.append(sh.get_coordinates(sh.segmentize(g, 1.)))
+    return np.round(np.concatenate(rows), 3)
 
 
 @lru_cache(maxsize=3)

@@ -1,7 +1,7 @@
 // The renderer. `create(ctx)` returns gfx: update(dt, now) once per frame, then render(dt, now) instead of renderer.render.
 import * as T from 'three';
 import {G,setTierDefines,makeNoise,passes} from './shared.js';
-import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner,soften} from './quality.js';
+import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner,soften,rememberUnpack} from './quality.js';
 import {loadArrays,createMaterials} from './materials.js';
 import {createSky} from './sky.js';
 import {createShadows} from './shadows.js';
@@ -14,7 +14,7 @@ const optional=async(path,name,...a)=>{try{return await (await import(path))[nam
 const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
 
 export async function create(ctx){
-  const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);
+  const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);rememberUnpack(r.getContext());
   const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
   let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),load=tier,q={...TIERS[tier]},scale=q.scale,busy=null;
   const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
@@ -48,6 +48,7 @@ export async function create(ctx){
   const probe=new T.BufferGeometry();probe.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));
   const probes=(list,shade=false)=>list.map(m=>{const o=new T.Mesh(probe,m);o.receiveShadow=shade;return o;});
   /** Passes and environment shaders are drawn without lights, which makes them programs of their own. */
+  gfx.warmFlat=(...list)=>compile(probes(list));
   const warmFlat=()=>compile(probes([...passes].map(p=>p.mat).concat(sky.materials)));
   const warmWorld=()=>{const seen=new Map();scene.traverse(o=>{if(o.isMesh&&!seen.has(o.material)){seen.set(o.material,o);if(o.customDepthMaterial)seen.set(o.customDepthMaterial,new T.Mesh(o.geometry,o.customDepthMaterial));}});
     return gfx.warm(...probes(Object.values(mats),true),...seen.values());};

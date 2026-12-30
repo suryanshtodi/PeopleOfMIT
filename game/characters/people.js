@@ -90,7 +90,7 @@ export function createPeople(ctx) {
     const row = freeRow.pop();
     if (row === undefined) return null;
     const p = {row, d: data.subarray(row * FIELDS * 4, (row + 1) * FIELDS * 4), pose: -1, bones: null, wear: [], on: false, x: 0, y: 0, z: 0, lod: 2, near: 1e9,
-      ownPose() { if (p.pose < 0 && freePose.length) { p.pose = freePose.pop(); p.bones = pose.subarray(p.pose * ROW * 4, (p.pose + 1) * ROW * 4); p.d[8] = p.d[9] = p.pose; p.d[10] = p.d[11] = 0; } return p.bones; },
+      ownPose() { if (p.pose < 0 && freePose.length) { p.pose = freePose.pop(); p.bones = pose.subarray(p.pose * ROW * 4, (p.pose + 1) * ROW * 4); p.range = {start: p.pose * ROW * 4, count: ROW * 4}; p.d[8] = p.d[9] = p.pose; p.d[10] = p.d[11] = 0; } return p.bones; },
       dropPose() { if (p.pose >= 0) { freePose.push(p.pose); p.pose = -1; p.bones = null; } },
       remove() { if (!people.delete(p)) return; p.dropPose(); p.d.fill(0); freeRow.push(row); }};
     p.d.fill(0); p.d[3] = 1; p.d[5] = 1;
@@ -119,15 +119,17 @@ export function createPeople(ctx) {
   const PLAIN = [null, 0, 0, 0];
   function draw() {
     stats.shown = stats.draws = stats.tris = 0;
+    const ranges = U.uPose.value.updateRanges; ranges.length = 0;
     for (const p of people) {
+      if (p.pose >= 0 && p.on) ranges.push(p.range);
       if (!p.seen && !p.casts) continue;
       if (p.seen) stats.shown++;
       for (const w of p.wear) {
         const l = w[0].lod;
-        if (p.seen) push(l[Math.min(p.lod, l.length - 1)].main, p.row, w);
-        if (p.casts && (!p.lod || w[0].wide)) push(l[Math.min(1, l.length - 1)].cast, p.row, w);
+        if (p.seen && (p.lod < 2 || l.length > 2)) push(l[Math.min(p.lod, l.length - 1)].main, p.row, w);      // glasses have two levels and end with the second
+        if (p.casts && (!p.lod && !p.crowd || w[0].wide)) push(l[Math.min(1, l.length - 1)].cast, p.row, w);
       }
-      if (p.casts && p.lod && p.solid) push(p.solid.lod[p.crowd ? 1 : 0].cast, p.row, PLAIN);      // further away one simple body is shadow enough
+      if (p.casts && p.solid && (p.lod || p.crowd)) push(p.solid.lod[p.crowd && p.lod ? 1 : 0].cast, p.row, PLAIN);      // for the crowd and further away one simple body is shadow enough
     }
     for (const part of parts) for (const l of part.lod) for (const list of [l.main, l.cast]) {
       const g = list.mesh.geometry;
@@ -136,7 +138,8 @@ export function createPeople(ctx) {
       if (list.n) { stats.draws++; stats.tris += list.n * g.index.count / 3; }
       list.n = 0;
     }
-    U.uPose.value.needsUpdate = U.uData.value.needsUpdate = true;
+    U.uData.value.needsUpdate = true;
+    if (ranges.length) U.uPose.value.needsUpdate = true;                                       // only the rows that somebody uses go to the card
   }
   return {group, people, parts, add, addPart, sort, draw, stats, warm: () => ctx.gfx?.warm?.(...[...parts].flatMap(p => [p.lod[0].main.mesh, new T.Mesh(p.lod[0].cast.mesh.geometry, p.lod[0].cast.mesh.customDepthMaterial)]))};
 }

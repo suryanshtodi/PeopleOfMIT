@@ -46,13 +46,18 @@ else{ // raised letters, paint and tubes: only the glyphs exist
 
 export async function createSigns(ctx,{q,stream}){
   const list=stream.world.signs||[];if(!list.length)return null;await fonts();
-  const unique=new Map(),low=q.defines.MIT_FAST,W=2048;
-  for(const s of list){const key=[s.text,s.sub,s.style,s.w,s.h].join('|');let u=unique.get(key);if(!u){const h=Math.round(Math.min(low?72:120,Math.max(30,s.h*(low?130:230)))),w=Math.min(W-4,Math.round(h*s.w/s.h));unique.set(key,u={s,w,h});}s.cell=u;}
-  let x=2,y=2,row=0;const cells=[...unique.values()].sort((a,b)=>b.h-a.h);
-  for(const c of cells){if(x+c.w+2>W){x=2;y+=row+4;row=0;}c.x=x;c.y=y;x+=c.w+4;row=Math.max(row,c.h);}
-  const H=Math.min(8192,Math.ceil((y+row+4)/64)*64),can=document.createElement('canvas');can.width=W;can.height=H;const g=can.getContext('2d',{willReadFrequently:true});
-  for(const c of cells)draw(g,c.s,c.x,c.y,c.w,c.h);
-  const px=g.getImageData(0,0,W,H).data,data=new Uint8Array(W*H);for(let i=0;i<data.length;i++)data[i]=px[i*4+3];can.width=can.height=1;
+  const unique=new Map(),low=q.defines.MIT_FAST,W=low?2048:4096,top=Math.min(low?4096:8192,ctx.renderer.capabilities.maxTextureSize);
+  for(const s of list){const key=[s.text,s.sub,s.style,s.w,s.h].join('|');let u=unique.get(key);if(!u)unique.set(key,u={s,full:Math.min(low?72:120,Math.max(30,s.h*(low?130:230)))});s.cell=u;}
+  // rows of equal height; if the campus gets more signs than the sheet holds, all of them become a little smaller
+  const cells=[...unique.values()].sort((a,b)=>b.full-a.full);let H=0;
+  for(let k=1;;k*=.93){
+    let x=2,y=2,row=0;for(const c of cells){c.h=Math.round(c.full*k);c.w=Math.min(W-4,Math.round(c.h*c.s.w/c.s.h));if(x+c.w+2>W){x=2;y+=row+4;row=0;}c.x=x;c.y=y;x+=c.w+4;row=Math.max(row,c.h);}
+    H=Math.ceil((y+row+4)/64)*64;if(H<=top)break;}
+  // drawn in strips: some tablets refuse canvases above 16 million pixels
+  const S=1024,can=document.createElement('canvas');can.width=W;can.height=S;const g=can.getContext('2d',{willReadFrequently:true}),data=new Uint8Array(W*H);
+  for(let y0=0;y0<H;y0+=S){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,S);g.translate(0,-y0);for(const c of cells)if(c.y<y0+S&&c.y+c.h>y0)draw(g,c.s,c.x,c.y,c.w,c.h);
+    const n=Math.min(S,H-y0),px=g.getImageData(0,0,W,n).data;for(let i=0,o=y0*W;i<W*n;i++)data[o+i]=px[i*4+3];}
+  can.width=can.height=1;
   const tex=new T.DataTexture(data,W,H,T.RedFormat,T.UnsignedByteType);tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.anisotropy=low?2:8;tex.unpackAlignment=1;tex.needsUpdate=true;
 
   const n=list.length,geo=new T.InstancedBufferGeometry(),pos=[],ix=[];for(let k=0;k<SHELLS;k++){pos.push(-.5,-.5,k,.5,-.5,k,.5,.5,k,-.5,.5,k);ix.push(...[0,1,2,0,2,3].map(i=>i+k*4));}

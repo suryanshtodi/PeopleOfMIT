@@ -257,16 +257,16 @@ def plaza_stone():
 def stone_wall():
     """Cut laterite blocks, 0.4 x 0.2 m, pitted and rusty, with pale mortar."""
     s = source('coral_fort_wall_01')
-    ids, d, u, v = cells(5, 10, gap=(.045, .085), wobble=3.5, seed=11)
+    ids, d, u, v = cells(6, 12, gap=(.045, .085), wobble=3.5, seed=11)
     rock = lum(s['c']); rock = rock/blur(rock, 60)
     pits = np.clip(fbm(3, 5, 3)-.9, 0, 1)
     t = pick(ids, 4, 3)
-    base = hexlin('8f4a33')*(1-t[..., :1]*.45)+hexlin('a57350')*t[..., :1]*.45
+    base = hexlin('7c5341')*(1-t[..., :1]*.45)+hexlin('977357')*t[..., :1]*.45
     c = base*(.72+.5*t[..., 1:2])*np.clip(rock, .35, 1.8)[..., None]**.8*(1-.55*pits)[..., None]
     lichen = np.clip(fbm(15, 40, 6)-1.2, 0, 1)[..., None]
     c = c*(1-.6*lichen)+hexlin('4b4a3c')*.6*lichen
     mortar = np.clip(1-d/2.2, 0, 1)[..., None]
-    c = c*(1-mortar)+hexlin('a89a86')*(.85+.12*fbm(5, 6))[..., None]*mortar
+    c = c*(1-mortar)+hexlin('8d8071')*(.85+.12*fbm(5, 6))[..., None]*mortar
     h = np.clip(d/5, 0, 1)*4-pits*3
     return np.maximum(c, .004), normals(h, .9)+s['n']*.75*(1-mortar), np.clip(.88+.04*fbm(2, 9), 0, 1), cavity(h, 16, .12)*s['ao']
 

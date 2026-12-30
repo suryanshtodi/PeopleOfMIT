@@ -33,7 +33,7 @@ export async function create(run) {
   const guide = kit.guide(main), beacon = kit.beacon(GOLD, goal.r - .6, 34).at(door.x, kit.floor(door.x, door.z), door.z);
   run.waypoint(door, home.label);
   cam.setLook(main.at(5).yaw, -.14);
-  let held = [], dropped = 0, sway = 0, lean = 0, swing = 0, heading = player.state.yaw, line = main, along = 0, lost = 0, pick = 0, left = main.length, hits = 0, warned = 0, knock = 0, ring = 0, over = null;
+  let held = [], dropped = 0, sway = 0, lean = 0, swing = 0, heading = player.state.yaw, line = main, along = 0, lost = 0, pick = 0, left = main.length, hits = 0, warned = 0, knock = 0, ring = 0, over = null, empty = 0;
   run.hud({objective: 'Take the food and be at ' + home.label + ' by 11:00', time: limit, timer: 'down', score: 0, scoreLabel: 'worth', detail: 'No boxes yet', meters: [{id: 'sway', label: 'Tower', value: 0, warn: false}]});
 
   function take() {
@@ -51,7 +51,10 @@ export async function create(run) {
     dropped++; sway = .35;
     run.sound('drop', player.pos);
     cam.shake(.3);
-    run.flash('A box is gone!', 'bad');
+    // One box is enough for the dog.
+    const fed = hunt > 0 && kit.distance(dog.pos) < 3.5;
+    if (fed) { hunt = -1; dog.play('stand'); dog.speed = 0; }
+    run.flash(fed ? 'The dog got one. It is happy now.' : 'A box is gone!', 'bad');
     run.hud({score: WORTH[held.length]});
   }
 
@@ -137,6 +140,8 @@ export async function create(run) {
         run.prompt({text: 'Everybody waits for the food. Back to the gate!'});
       }
       const rest = limit - t;
+      // Nothing left to bring: no need to wait for the clock.
+      if (!n && !free && (empty += dt) > 1.6) { run.finish({win: false, title: 'DINNER ON THE ROAD', lines: [{label: 'Dropped', value: dropped + ' boxes'}, {label: 'Still to go', value: Math.round(left) + ' m'}]}); return; }
       if (warned < 1 && rest < 25) { warned = 1; run.sound('whistle'); run.flash('Reception shuts soon!', 'info'); beacon.colour(SKY); }
       if (warned < 2 && rest < 10) { warned = 2; beacon.colour(CORAL); run.sound('bell'); }
       run.hud({detail: `${n} ${n === 1 ? 'box' : 'boxes'}   ${Math.round(Math.max(0, left))} m`, meters: [{id: 'sway', label: 'Tower', value: Math.round(clamp(sway) * 50) / 50, warn: sway > .65}]});
