@@ -136,7 +136,6 @@
   },
   "workers_dev": true,
   "preview_urls": false,
-  // Cloudflare builds a preview for every work branch: the landing page only, its Play button opens the live game.
   "previews": {
     "vars": {
       "ALLOWED_ORIGIN": "",
