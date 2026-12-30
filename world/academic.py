@@ -381,7 +381,7 @@ def gallery(p, a, b, zs, h, depth=2.4, bay=3.6, wall='e9e6de', back='ded6cf', da
             p.box(0, L, -.05, .22, z+h-lintel, z+h, mat, wall, skip='ew')
             for k in range(n+1):
                 x = min(max(k*w, pier/2), L-pier/2)
-                p.box(x-pier/2, x+pier/2, -.12, .3, z-(.02 if lv else 0), z+h-lintel+.01, mat, wall, skip='tb')
+                p.box(x-pier/2, x+pier/2, -.12, .3, z-(.02 if lv else 0), z+h-lintel+.01, mat, wall, skip='tbn' if p.lod else 'tb')
                 p.block([(x-pier/2, -.1), (x+pier/2, -.1), (x+pier/2, .3), (x-pier/2, .3)], z, z+h-.3)
             for k in range(n):
                 if (lv, k) in open_:
@@ -396,8 +396,9 @@ def gallery(p, a, b, zs, h, depth=2.4, bay=3.6, wall='e9e6de', back='ded6cf', da
                         xx = x0+.28+(x1-x0-.56)*i/m
                         p.box(xx-.03, xx+.03, .0, .05, z+.3, z+.72, 'concrete', grille, skip='ntb')
                     p.box(x0+.28, x1-.28, -.005, .05, z+.48, z+.54, 'concrete', grille, skip='new')
-                p.box(x0, x1, -.04, .2, z+parapet, z+parapet+.07, mat, wall, skip='ew')
-                p.face([(x1, .16, z), (x0, .16, z), (x0, .16, z+parapet), (x1, .16, z+parapet)], 'plaster', back)
+                if p.lod == 0:
+                    p.box(x0, x1, -.04, .2, z+parapet, z+parapet+.07, mat, wall, skip='ew')
+                    p.face([(x1, .16, z), (x0, .16, z), (x0, .16, z+parapet), (x1, .16, z+parapet)], 'plaster', back)
                 p.block([(x0, -.05), (x1, -.05), (x1, .2), (x0, .2)], z, z+parapet+.07)
             if not core:
                 continue
@@ -1294,7 +1295,7 @@ def entrance3(p):
     e[0] = (-43.05, 454.0)
     land = Polygon(e+[(-46.9, 439.2)]+BAY3[::-1]).buffer(0).union(Polygon([W3N[6], W3N[7], *BAY3[:2]]).buffer(.01))
     p.flat(land, .45, 'granite_dark', 'b9b1a8')
-    for t in sh.constrained_delaunay_triangles(land).geoms:
+    for t in sh.constrained_delaunay_triangles(sh.simplify(land.buffer(.03, join_style='mitre'), .03)).geoms:
         p.walk(t, .45)
     for k in range(3):
         course(p, offs(e, .34*k), .45-.15*(k+1)-.05, .45-.15*k, 0 if k == 0 else 0, .4, 'granite_dark', 'cfc7be')
@@ -1616,7 +1617,7 @@ def steps4(p):
     strip(p, side[:2], -2.5, z, 'granite', 'c9bfb2', False)
     p.flat(pod, z, 'granite', 'b3a99c')
     if p.lod == 0:
-        for t in sh.constrained_delaunay_triangles(pod.buffer(.05)).geoms:
+        for t in sh.constrained_delaunay_triangles(sh.simplify(pod.buffer(.08, join_style='mitre'), .03)).geoms:
             p.walk(t, z)
     g = min(gz(p, D4[0]+12.6*cos(radians(a)), D4[1]+12.6*sin(radians(a))) for a in (16, 42, 70))
     m = ceil((z-g)/.15)+1
@@ -2852,16 +2853,17 @@ def seen2(poly, others):
 
 def folds2(p, x0, y0, x1, y1, z, n, rise=1.35, edge=1.5, tint=WHITE2):
     """White folded sheet roof: n ridges running north to south between two flat gutters."""
-    p.box(x0-.35, x1+.35, y0-.35, y0+edge, z-.02, z+.16, 'sheet_metal', 'e9e8e2', skip='')
-    p.box(x0-.35, x1+.35, y1-edge, y1+.35, z-.02, z+.16, 'sheet_metal', 'e9e8e2', skip='')
+    p.box(x0-.35, x1+.35, y0-.35, y0+edge, z-.02, z+.16, 'sheet_metal', 'e9e8e2', skip='nsewb' if p.lod == 2 else '')
+    p.box(x0-.35, x1+.35, y1-edge, y1+.35, z-.02, z+.16, 'sheet_metal', 'e9e8e2', skip='nsewb' if p.lod == 2 else '')
     w = (x1-x0)/n
     a, b = y0+edge, y1-edge
     for k in range(n):
         u, m, v = x0+k*w, x0+(k+.62)*w, x0+(k+1)*w
         p.face([(u, a, z+.1), (m, a, z+rise), (m, b, z+rise), (u, b, z+.1)], 'sheet_metal', tint)
         p.face([(m, a, z+rise), (v, a, z+.1), (v, b, z+.1), (m, b, z+rise)], 'sheet_metal', 'e6e8e7')
-        p.face([(u, a, z+.1), (v, a, z+.1), (m, a, z+rise)], 'plaster', 'ece8dd')
-        p.face([(v, b, z+.1), (u, b, z+.1), (m, b, z+rise)], 'plaster', 'ece8dd')
+        if p.lod < 2:
+            p.face([(u, a, z+.1), (v, a, z+.1), (m, a, z+rise)], 'plaster', 'ece8dd')
+            p.face([(v, b, z+.1), (u, b, z+.1), (m, b, z+rise)], 'plaster', 'ece8dd')
         if p.lod == 0:
             p.box(m-.07, m+.07, a-.05, b+.05, z+rise-.03, z+rise+.05, 'sheet_metal', tint, skip='b')
 
@@ -2918,7 +2920,7 @@ def bed2(p, x0, y0, x1, y1, bush=()):
         p.box(x0, x1, y0, y1, -.3, .12, 'concrete', 'c9bfae', skip='b')
         p.box(x0+.15, x1-.15, y0+.15, y1-.15, 0, .14, 'grass', 'e4efd0', skip='nsewb')
     p.walk([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], .13)
-    for x, y in bush:
+    for x, y in bush if p.lod < 2 else ():
         pot_bush(p, x, y, .13, 1.3, '5f8a3a')
 
 
@@ -3945,7 +3947,7 @@ def campus_cafe(p, lod):
     """Cafe counter against NLH beside the library walk, with a raised terrace, parasols and planters."""
     with campus(p):
         a, b = S0()
-        z, x0, x1, y1 = .13, 53.2, 65.2, -5.9
+        z, x0, x1, y1 = .25, 53.2, 65.2, -5.9
         g = lambda x, y: gz(p, *shift(a, b, x, -y))
         with p.along(a, b):
             lo = min(g(x, y1) for x in (x0, 59, x1))-.6

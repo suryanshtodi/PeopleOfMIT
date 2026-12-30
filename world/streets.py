@@ -16,7 +16,7 @@ from kit import lerp
 
 CELL, C0, R0 = 120, -400, -880
 STONE = .6                                         # length of one painted kerb stone
-KERB = {'gw': ('2f6d4c', 'dcd8ca'), 'bw': ('2e2f30', 'd9d4c6'), 'plain': ('a7a297', 'b1ac9f')}
+KERB = {'gw': ('2f6d4c', 'dcd8ca'), 'bw': ('2e2f30', 'd9d4c6'), 'plain': ('a7a297', 'b1ac9f'), 'worn': ('9a978b', 'a5a194')}
 STEEL, DARK, GREEN = 'a9afb2', '2c2f31', '2f6b45'
 FENCE = json.loads((place.ROOT/'public/world/ground.json').read_text())['fence'] if (place.ROOT/'public/world/ground.json').exists() else []
 
@@ -222,7 +222,7 @@ def layout():
             q += np.array([-d[1], d[0]])*.2
         t = degrees(atan2(d[1], d[0]))
         add(*q, t, lambda p, lod, i=id, n=name: stop(p, lod, i, n), force=not any(g.contains(Point(q)) for g in keep_off[1:2]))
-        for along, back, what in ((2.3, 1.1, lambda p, lod, i=id: bench(p, lod, 'st-stop-seat-'+i)), (4.2, 1.1, bins)):
+        for along, back, what in () if id == 'block16' else ((2.3, 1.1, lambda p, lod, i=id: bench(p, lod, 'st-stop-seat-'+i)), (4.2, 1.1, bins)):
             add(q[0]+d[0]*along-d[1]*back, q[1]+d[1]*along+d[0]*back, t, what)
     for k, (name, side, s) in enumerate(BENCHES):
         x, y, t, r = beside(name, side, s, 0)
@@ -273,6 +273,12 @@ def layout():
                     x, y, t, _ = beside(r['name'], side, s+(8 if side == 'left' else 0), -.28)
                     if inside.contains(Point(x, y)) and not zebra.contains(Point(x, y)) and asphalt.buffer(-.15).contains(Point(x, y)) and not asphalt.buffer(-.9).contains(Point(x, y)):
                         add(x, y, t, gully, 0, True)
+    foot = place.BANK_FACE                         # old water pipe along the foot of the laterite bank
+    q = [foot.interpolate(s) for s in np.arange(.4, foot.length, 2.5)]
+    q = [(a.x+.1*sin(k*1.7)+.12, a.y+.12) for k, a in enumerate(q)]
+    q = [(x, y, place.ground(x, y)) for x, y in q]
+    for a, b in zip(q, q[1:]):
+        add(a[0], a[1], 0, lambda p, lod, a=a, b=b: pipe(p, lod, a, b), 0, True)
     x, y, t, r = beside('Academic avenue', 'left', 11, -3.5)
     add(x, y, t, lambda p, lod, w=r['w']: drain(p, lod, w), 0, True)
     fences(add)
@@ -295,7 +301,8 @@ def kerbs(asphalt, solid, zebra, inside):
     if cache.exists():                             # open the kerb where parking lots and paved yards join the road
         lots += [c[5] for c in pickle.loads(cache.read_bytes())['covers'] if c[0].startswith('yard') or c[0] in ('library bay', 'ab5 court', 'ab1 parking', 'gate 3 plot', 'ab5 parking', 'fc2 deck', 'track road', 'leaf strip')]
     lots = sh.union_all(lots)
-    sh.prepare(lots); sh.prepare(ends)
+    worn = roads.beside16(1, roads.WORN[0], 606, .6).union(roads.beside16(-1, roads.WORN[0], 606, .6))      # low kerb, paint nearly gone
+    sh.prepare(lots); sh.prepare(ends); sh.prepare(worn)
     rows = []
     for part in sh.get_parts(sh.orient_polygons(asphalt)):
         for ring in (part.exterior, *part.interiors):
@@ -318,7 +325,7 @@ def kerbs(asphalt, solid, zebra, inside):
             out = m+nor*.6
             ok = (who >= 0) & ((own < .5) | ((own < 7) & sh.contains_xy(ends, m[:, 0], m[:, 1]))) & (other > .45) & ~sh.contains_xy(lots, out[:, 0], out[:, 1]) & ~sh.contains_xy(lots, m[:, 0], m[:, 1]) & sh.contains_xy(inside, m[:, 0], m[:, 1])
             for k in np.nonzero(ok)[0]:
-                rows.append((*a[k], *b[k], 0, 0, *nor[k], style[who[k]], int(k)))
+                rows.append((*a[k], *b[k], 0, 0, *nor[k], 'worn' if worn.contains(Point(m[k])) else style[who[k]], int(k)))
     A = np.array([r[:4] for r in rows])
     z0, z1 = place.grounds(A[:, :2]), place.grounds(A[:, 2:])
     return [(*r[:4], float(u), float(v), *r[6:]) for r, u, v in zip(rows, z0, z1)]
@@ -327,9 +334,11 @@ def kerbs(asphalt, solid, zebra, inside):
 def draw_kerbs(p, lod, stones):
     if lod == 1:                                   # every second stone, stretched over two
         stones = [(s[0], s[1], t[2], t[3], s[4], t[5], *s[6:9], s[9]//2) for s, t in zip(stones, stones[1:]) if s[9] % 2 == 0 and t[9] == s[9]+1]
-    w, h = .16, .15
+    w = .16
     for x0, y0, x1, y1, z0, z1, nx, ny, style, k in stones:
-        c = KERB[style][k % 2]
+        c, h = KERB[style][k % 2], .15
+        if style == 'worn':
+            c, h = {0: '7d9080', 3: 'bdbaae'}.get(k*7 % 23, c), .1
         v = .93+.12*((k*37) % 11)/10
         c = tuple(min(255, int(int(c[i:i+2], 16)*v)) for i in (0, 2, 4))
         a, b = (x0, y0, z0+h), (x1, y1, z1+h)
@@ -366,6 +375,13 @@ def string(p, lod, a, b):
             u, v = c[i], c[(i+1) % 4]
             p.face([u, v, (x, y, zz+.055)], 'glow', 'ffd48a'); p.face([v, u, (x, y, zz-.055)], 'glow', 'ffd48a')
     p.light(d[0]/2, d[1]/2, at(.5)[2]-.1, 'string', 'ffd08a', .5)
+
+
+def pipe(p, lod, a, b):
+    """Length of rusty pipe lying on the ground from a to b, relative to a."""
+    if lod < 2:
+        d = [v-u for u, v in zip(a, b)]
+        p.tube([(0, 0, .07), (d[0]/2, d[1]/2, d[2]/2+.085), (d[0], d[1], d[2]+.07)], .055, 'metal', '6b4636', 7 if lod == 0 else 4)
 
 
 def hump(p, lod, w):

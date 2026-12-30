@@ -276,6 +276,15 @@ def tower_side():
     return sh.ops.substring(r['line'], 156, 252).buffer(-(r['w']/2+2.4), single_sided=True)
 
 
+def beside16(side, s0, s1, wide):
+    """Band beside the ridge road between Block 16 and Food Court 2; side 1 is Food Court 2, -1 is Block 16."""
+    r = next(r for r in network() if r['name'] == 'Hostel ridge road')
+    return sh.ops.substring(r['line'], s0, s1).buffer(side*(r['w']/2+wide), single_sided=True)
+
+
+WORN = (483, 592)                                  # stretch of the ridge road with bare, cracked asphalt (owner's pictures)
+
+
 @lru_cache(maxsize=1)
 def paving():
     """Named unions: asphalt, tracks, footpaths by material, paint. Shared by terrain, streets, planting and the map."""
@@ -300,9 +309,14 @@ def paving():
             strips.setdefault(r['mat'], []).append(r['line'].buffer(r['w']/2, quad_segs=4))
     strips[RED].append(Polygon())
     strips[RED] = [sh.union_all(strips[RED]).difference(garden_side(1.5).union(tower_side()))]
+    # beside Block 16: worn grey-green pavers, red only from the entrance to the south-east end; opposite, a narrow concrete path
+    yard = place.B['16th Block']['poly'].buffer(6)
+    strips[RED] = [strips[RED][0].difference(beside16(1, *WORN, 2.6)).difference(beside16(-1, 566, 606, 2.6)), beside16(-1, 519, 566, 7).intersection(yard)]
+    strips['worn'] = [beside16(-1, 566, 606, 11).intersection(yard)]
+    strips['concrete'] = [beside16(1, *WORN, 1.62)]
     open_pads = sh.union_all([place.B[k]['poly'] for k in ('Sports Park track', 'Sports Park courts', 'Sports Park hockey', 'Sports Park cricket', 'Sports Park stand', 'Older courts')])
     taken = sh.union_all([asphalt, solid.buffer(.3), Point(0, 0).buffer(RING_R)])
-    for mat in ('paver_temple', RED, STRIPE, 'cobble', GREY, 'laterite'):
+    for mat in ('paver_temple', RED, 'worn', 'concrete', STRIPE, 'cobble', GREY, 'laterite'):
         g = sh.union_all(strips.get(mat, [])).difference(taken)
         if mat != 'laterite':
             g = g.difference(open_pads)
@@ -329,7 +343,7 @@ ZEBRAS = [('Academic avenue', (-6, 48), 3.4), ('FC1 road', (45, -20), 3.2), ('Ho
           ('Hostel ridge road', (56, -194), 3.), ('Hostel ridge road', (240, -164.5), 3.)]
 HUMPS = [('Academic avenue', (-20, 116)), ('Academic avenue', (-47, 233)), ('Hostel road', (17.7, -57)), ('Hostel road', (40, -161)), ('Hostel ridge road', (103, -183)),
          ('Hostel ridge road', (300, -222)), ('Library road', (25, 440)), ('West avenue', (-110, 400)), ('Gate 1 road', (-125, 627)), ('Workshop road', (128, -260)),
-         ('Block 22 road', (-29.5, -112)), ('Sports Park road', (165, -414)), ('West road', (-72, 5)), ('Hostel ridge road', (341, -143))]
+         ('Block 22 road', (-29.5, -112)), ('Sports Park road', (165, -414)), ('West road', (-72, 5))]
 
 
 def station(name, at):
@@ -381,7 +395,23 @@ def paint():
     for k, v in (('white', white), ('zebra', zebra), ('hump', hump)):
         u = sh.union_all(v).intersection(inside)
         out[k] = sh.set_precision(u, .001)
-    out['white'] = out['white'].difference(out['zebra']).difference(out['hump'])
+    bare = beside16(1, *WORN, 1).union(beside16(-1, *WORN, 1))
+    out['white'] = out['white'].difference(out['zebra']).difference(out['hump']).difference(bare)
+    line = next(r for r in net if r['name'] == 'Hostel ridge road')['line']
+    at = lambda s, o: (lambda a, b: ((a.x+b.x)/2-(b.y-a.y)*o, (a.y+b.y)/2+(b.x-a.x)*o))(line.interpolate(s-.5), line.interpolate(s+.5))
+    rng = np.random.default_rng(16)
+    out['patch'] = LineString([at(551.2, 3.3), at(551, 1.2), at(551.6, -.9), at(552.2, -3.3)]).buffer(.13, cap_style='flat').intersection(inside)    # filled trench
+    cracks = []
+    for s in np.arange(WORN[0]+3, WORN[1]-3, 5.5):
+        o, a = rng.uniform(-2.6, 2.6), rng.uniform(-.5, .5)+(pi/2 if rng.random() < .35 else 0)
+        q = []
+        for _ in range(int(rng.integers(6, 15))):
+            q.append(at(s, o)); s += .45*cos(a); o += .45*sin(a); a += rng.normal(0, .42)
+            if abs(o) > 3.1:
+                break
+        if len(q) > 3:
+            cracks.append(LineString(q).buffer(.016+.012*rng.random(), cap_style='flat', join_style='mitre', mitre_limit=2))
+    out['crack'] = sh.set_precision(sh.union_all(cracks).intersection(inside), .001)
     return out
 
 

@@ -64,9 +64,12 @@ const float R=6360.,H0=.95,H1=3.1;
 float shell(vec3 d,float h){float r=R+.05,b=r*d.y,c=r*r-(R+h)*(R+h);return -b+sqrt(max(b*b-c,0.));}
 float cover(vec2 p){vec2 q=p*.055;float a=texture(tN,q).r,b=texture(tN,q*2.3+.37).g,c=texture(tN,q*.31+.7).g;return clamp(a*.55+b*.30+(c-.5)*.55+.10,0.,1.);}
 float dens(vec3 p,float h,bool fine){ // p in km, h 0..1 inside the layer
-  float cv=uWx.x,c=cover(p.xz);c=smoothstep(.80-cv*.72,1.06-cv*.62,c);if(c<=.001)return 0.;
-  float top=mix(.42,1.,clamp(c*1.1+cv*.25-.1,0.,1.)),g=smoothstep(0.,.07,h)*(1.-smoothstep(top*.45,top,h));
-  vec4 n=textureLod(tV,p*.155,0.);float b=n.r*.75+n.g*.35;float d=clamp((b*g-(1.-c*.92))/max(c*.92,.02),0.,1.);
+  // the outline is bent by the volume noise and narrows with height, so heaps get round heads instead of straight walls
+  vec4 n=textureLod(tV,p*vec3(.155,.21,.155),0.),k=textureLod(tV,p*vec3(.36,.44,.36)+.31,0.);
+  float cv=uWx.x,c=cover(p.xz+(vec2(n.g,k.g)-.62)*1.5+(vec2(k.b,k.r)-.6)*.55-h*vec2(.35,.12));c=smoothstep(.80-cv*.72,1.06-cv*.62,c);if(c<=.001)return 0.;
+  float top=mix(.34,1.,clamp(c*1.1+cv*.25-.1,0.,1.)),r=h/top;if(r>=1.)return 0.;
+  c*=mix(1.-r*r*.72,1.,cv*cv*.8);float g=smoothstep(0.,.05+.05*k.g,h)*(1.-smoothstep(.62,1.,r));
+  float b=n.r*.55+n.g*.25+k.g*.30;float d=clamp((b*g-(1.-c*.92))/max(c*.92,.02),0.,1.);
   if(d<=0.)return 0.;
   if(fine){vec4 m=textureLod(tV,p*.62+vec3(0.,h*.35,0.),0.);float e=mix(m.b,1.-m.b,clamp(h*3.,0.,1.))*.55+m.a*.25;d=clamp((d-e*.42*(1.-d*.55))/(1.-e*.30),0.,1.);}
   return d*mix(1.1,.75,uWx.x);}

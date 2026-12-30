@@ -8,10 +8,11 @@ import http from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {exec} from 'node:child_process';
 import {dirname,extname,resolve,sep} from 'node:path';
-const root=resolve('.'),types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.webp':'image/webp','.png':'image/png'};
-const csp="default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'";
+const root=resolve('.'),types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
+const csp="default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'";
 const server=http.createServer(async(q,r)=>{
-  const f=resolve(root,'.'+decodeURIComponent(new URL(q.url,'http://x').pathname));
+  const u=decodeURIComponent(new URL(q.url,'http://x').pathname),font=u.match(/^\/fonts\/([a-z-]+)\.woff2$/);   // same address as in the game
+  const f=resolve(root,font?`node_modules/@fontsource-variable/${font[1]}/files/${font[1]}-latin-wght-normal.woff2`:'.'+u);
   try{if(!f.startsWith(root+sep)||/[\\/](data|\.git)[\\/]/.test(f))throw 0;const b=await readFile(f);r.writeHead(200,{'content-type':types[extname(f)]||'application/octet-stream','content-security-policy':csp});r.end(b);}catch{r.writeHead(404);r.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));

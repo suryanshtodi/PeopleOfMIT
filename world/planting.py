@@ -104,7 +104,7 @@ def forbidden():
     steps = sh.union_all(steps) if steps else Polygon()
     ring = Point(0, 0).buffer(place.RING_OUT)
     garden = Polygon([(-219, -236), (-211, -240), (-172, -154), (-182, -146)])       # channel down the middle of the temple garden
-    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(.8)]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
+    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(.8), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7)]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
     out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d)]) for a, b, c, d in ((1., 3.2, 1.3, 2.2), (.55, 2.6, .5, 1.5), (.18, 2.6, .25, 1.2))]
     for g in out:
         sh.prepare(g)
@@ -150,6 +150,24 @@ def build():
                     f.put(sp, x, y, 5, scale=e.get('scale', 1.))
     for x, y, up in ((-68.17, 636.49, .34), (-66.43, 635.11, 0), (-68.68, 640.92, 0)):        # mast trees at AB1's tower, one in its planter
         f.put('ashoka', x, y, 1, scale=1.07, white=True, up=up)
+    # beside Block 16's road (owner's pictures): slim trees on top of the laterite bank, two medium trees before Block 17
+    face, wall = place.BANK_FACE, place.BANK_WALL
+    top = sh.ops.substring(face, 0, 31).buffer(15, single_sided=True).difference(face.buffer(2.4)).difference(wall.buffer(3.2))
+    f.scatter(top, 3.3, dict(broadleaf_b=5, broadleaf_a=2, casuarina=.6), no_tree, tries=14, scale=(.7, .98))
+    lip = sh.ops.substring(face, 1, 32).buffer(3.2, single_sided=True).difference(face.buffer(1.25)).difference(wall.buffer(1.8))
+    f.scatter(lip, 1.5, dict(fern=5, shrub=4, hibiscus=1), no_shrub, 'low', tries=8)
+    for x, y, s in ((375.4, -178.3, .82), (382.2, -179.9, .72)):
+        f.put('broadleaf_a', x, y, 6.5, scale=s)
+    # roads round the plaza (owner's picture): single palms with white feet on the lawn side, clipped round shrubs between them
+    for name, side, a, b in (('Academic avenue', 1, 13, 124), ('West road', 1, 9, 64), ('FC1 road', -1, 12, 48), ('Block 22 road', 1, 192, 268), ('Hostel road', 1, 12, 74)):
+        r = net[name]
+        key = 'left' if side > 0 else 'right'
+        off = r['w']/2+(r[key][0] if r[key] else 0)+2.15
+        for k, (x, y, _) in enumerate(along(sh.ops.substring(r['line'], a, min(b, r['line'].length-3)), 1.5, 3.2, side*off)):
+            if k % 4 == 0 and not hit(no_tree, x, y) and f.free(x, y, 5, 'tree'):
+                f.put('coconut', x, y, 5.5, scale=float(rng.uniform(.5, .62)), white=True)
+            elif k % 4 and not hit(no_shrub, x, y) and f.free(x, y, 1.6, 'low'):
+                f.put('shrub', x, y, 1.7, 'low', scale=.78)
     # 2. avenue trees with whitewashed trunks
     for name, gap, mix in (('Academic avenue', 11.5, dict(rain_tree=6, broadleaf_a=3, gulmohar=1)), ('West avenue', 11, dict(rain_tree=6, broadleaf_a=4)), ('Gate 1 road', 11, dict(rain_tree=6, broadleaf_a=3, gulmohar=1)),
                            ('Library road', 12, dict(rain_tree=4, broadleaf_a=3, gulmohar=2)), ('Hostel road', 11, dict(rain_tree=7, broadleaf_a=3)), ('West road', 12, dict(rain_tree=6, broadleaf_a=4)),

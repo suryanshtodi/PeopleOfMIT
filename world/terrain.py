@@ -157,6 +157,9 @@ def covers():
     # paint and roads
     add('white', 'paint', 'e9e6da', .10, 'asphalt', ink['white'], (0,))
     add('zebra', 'paint', 'eeebe2', .08, 'asphalt', ink['zebra'].union(ink['hump']), (0, 1))
+    add('patch', 'concrete', 'cfc8ba', .3, 'asphalt', ink['patch'], (0, 1))
+    add('crack', 'asphalt', '4d4a48', .2, 'asphalt', ink['crack'], (0,))
+    add('worn asphalt', 'asphalt', 'f8efe2', .3, 'asphalt', asphalt.intersection(roads.beside16(1, *roads.WORN, .3).union(roads.beside16(-1, *roads.WORN, .3))).difference(asphalt.difference(asphalt.buffer(-.36))))
     add('dust', 'asphalt', 'e3cbb0', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.5)).difference(kerbed), (0,))
     add('gutter', 'laterite', 'a0eaf4', .22, 'asphalt', asphalt.difference(asphalt.buffer(-.36)).intersection(kerbed), (0,))         # soil gathers against the kerb
     quiet = sh.union_all([r['line'].buffer(r['w']/2) for r in net if r['cls'] == 'lane'])
@@ -169,6 +172,8 @@ def covers():
     add('stripe dark', 'paver_grey', '4c4d50', .10, 'paver', P['stripe'].intersection(bands), (0, 1))
     add('stripe', 'paver_grey', 'f6ecd4', .08, 'paver', P['stripe'])
     add('red path', 'paver_red', 'f4ece8', .12, 'paver', P['paver_red'])
+    add('worn path', 'paver_grey', 'ccd3bd', .22, 'paver', P['worn'])
+    add('concrete path', 'concrete', 'c3b9a6', .22, 'paver', P['concrete'], (0, 1))
     add('grey path', 'paver_grey', 'eee9e0', .10, 'paver', P['paver_grey'], (0, 1))
     add('cobble', 'cobble', 'f2ebdf', .08, 'paver', P['cobble'], (0, 1))
     add('temple run', 'paver_grey', 'efd2c6', .14, 'paver', P['paver_temple'])
@@ -207,7 +212,8 @@ def covers():
     add('techshop court', 'cobble', 'f4ecdf', .08, 'paver', poly((32, -243), (54.5, -226), (57.5, -243), (62, -258), (59, -262)))
     add('techshop rear', 'paver_grey', 'eee6d8', .10, 'paver', poly((13, -279), (33, -243), (28, -240), (8, -254), (4, -270), (10, -288)), (0, 1))
     add('workshop yard', 'concrete', 'b3a998', .18, 'paver', poly((-46, 298), (44, 300), (43, 398), (-48, 396)))
-    add('fc2 deck', 'paver_grey', 'efe6da', .10, 'paver', poly((364, -172), (361, -165), (347, -153), (341, -152), (306, -181), (320, -196), (318, -222), (364, -226), (369, -205)))
+    add('fc2 deck', 'paver_grey', 'efe6da', .10, 'paver', poly((364, -172), (361, -165), (347, -153), (341, -152), (306, -181), (320, -196), (318, -222), (364, -226), (369, -205)).difference(place.BANK.buffer(.6)))
+    add('cut bank', 'laterite', 'a8d2c4', .3, 'laterite', place.BANK_FACE.buffer(1.4, single_sided=True).union(place.BANK_FACE.buffer(-.4, single_sided=True)), (0, 1, 2))
     add('amphitheatre rim', 'concrete', 'b7b1a2', .16, 'paver', place.PIT.buffer(1.1, quad_segs=2))
     for mat, g in yards().items():
         add('yard '+mat, mat, 'b7b1a2' if mat == 'concrete' else 'eee6da', .12, 'paver', g, (0, 1))
@@ -234,7 +240,7 @@ def covers():
     houses = Polygon([(-240, -70), (-40, -60), (-14, -150), (0, -285), (-60, -285), (-140, -262), (-155, -340), (-70, -345), (-120, -500), (-200, -560), (-285, -500), (-285, -260)])
     waste = Polygon([(-255, 380), (-172, 385), (-164, 300), (-172, 240), (-240, 230), (-250, 300)])
     oval = place.B['Sports Park cricket']['poly']
-    woods = sh.union_all([wiggle(sh.union_all(WOODS), 4, 24, 20), wiggle(beyond.intersection(FENCE.buffer(36)), 15, 48, 30),
+    woods = sh.union_all([place.BANK, wiggle(sh.union_all(WOODS), 4, 24, 20), wiggle(beyond.intersection(FENCE.buffer(36)), 15, 48, 30),
                           blobs(beyond.difference(FENCE.buffer(40)), 46, 5, 17, 17)])
     bare = sh.union_all([blobs(houses, 40, 1.3, 3.6, 11), blobs(waste, 12, 4, 9, 12), blobs(FENCE, 80, .9, 2.4, 13), blobs(oval.buffer(12).difference(oval), 16, 1.5, 4, 14)]).difference(woods)
     court = sh.offset_curve(LineString([(27.7, 740.9), (69.8, 687.9)]), -5.5)          # worn path along the north-east side of AB5's courtyard
@@ -351,6 +357,16 @@ def pit_edge():
     return np.concatenate([np.round(sh.get_coordinates(sh.segmentize(g, 1.)), 3) for c in place.CUTS for g in pair(c)])
 
 
+@lru_cache(maxsize=3)
+def bank_edge(lod):
+    """Rows of points up the rough face of the laterite bank beside Block 16's road."""
+    u = np.linspace(0, place.BANK_FACE.length, (45, 23, 12)[lod])
+    a, b = (sh.get_coordinates(sh.line_interpolate_point(place.BANK_FACE, np.clip(u+e, 0, place.BANK_FACE.length))) for e in (-.3, .3))
+    d = (b-a)/np.hypot(*(b-a).T)[:, None]
+    m = sh.get_coordinates(sh.line_interpolate_point(place.BANK_FACE, u))
+    return np.round(np.concatenate([m+np.c_[-d[:, 1], d[:, 0]]*(place.bank_wear(u)+k)[:, None] for k, _ in place.BANK_STEPS[::(1, 2, 5)[lod]]]), 3)
+
+
 def mesh_tile(c, r, rim, lod):
     x0, y0 = E0+c*SIZE, N0+r*SIZE
     sk = skeleton()
@@ -363,10 +379,10 @@ def mesh_tile(c, r, rim, lod):
     pts = np.concatenate([rim]+p)
     q = np.unique(np.floor(pts[len(rim):]/.6).astype(int), axis=0, return_index=True)[1]
     pts = np.concatenate([rim, pts[len(rim):][np.sort(q)]])
-    pit = pit_edge()
+    pit = np.concatenate([pit_edge(), bank_edge(lod)])
     pit = pit[sh.contains_xy(box(x0, y0, x0+SIZE, y0+SIZE), pit[:, 0], pit[:, 1])]
     if len(pit):
-        cuts = sh.union_all(place.CUTS)
+        cuts = sh.union_all([*place.CUTS, sh.offset_curve(place.BANK_FACE, .5)])
         away = lambda s: sh.distance(cuts, sh.points(s)) > .75
         pts, keep = np.concatenate([pts[away(pts)], np.unique(pit, axis=0)]), away(cand)
         cand, czs, tol = cand[keep], czs[keep], tol[keep]
@@ -483,6 +499,9 @@ def dress(xy, z, bary_n, face_n, cover, moss, earth=None):
     if earth is not None and mat in MEAN:
         col = col*(1-earth[..., None])+EARTH/MEAN[mat]*255*earth[..., None]
     col = np.where(wall[:, None, None], np.array([168, 240, 214] if soft else [190, 214, 206])*fade[..., None], col)
+    if name == 'cut bank':                           # dark, streaked earth
+        streak = smoothnoise(u*2.2, z*.5, 1., 11)*.6+smoothnoise(u*.5, z*1.4, 1., 12)*.55
+        col = np.array([132, 168, 150])*(.55+.75*streak)[..., None]
     rows = np.empty((n*3, 8), 'f4')
     rows[:, 0], rows[:, 1], rows[:, 2] = x.ravel(), y.ravel(), z.ravel()
     rows[:, 3:6] = nor.reshape(-1, 3)

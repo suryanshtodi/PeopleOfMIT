@@ -159,7 +159,30 @@ _under = sh.buffer(B['AB1']['poly'], -.5, join_style='mitre')
 MEADOW_AT = (216.5, -157.1)
 MEADOW = rect(*MEADOW_AT, 25, 8, 12)
 DITCH = LineString([(192.7, -167.6), (194.9, -167.9), (199.2, -167.8), (203.7, -167.1), (227.6, -162.1), (238.7, -159.5), (242.7, -159.), (254.3, -158.5)])
-CUTS = [PIT.exterior, _under.exterior.intersection(Polygon([(-72, 644), (-66.2, 642.6), (-56, 626), (-86, 598), (-95, 604)]))]     # lines where the ground drops sharply
+# Laterite cut bank between the ridge road and Food Court 2's north end (owner's pictures of Block 16's road). Heights and
+# lines agreed with dining.py: its cross wall and the hall's north wall stand on BANK_WALL, the face runs beside the footpath.
+BANK_FACE = LineString([(345.5, -157.6), (343.2, -154.2), (340.83, -151.02), (338.31, -147.88), (335.82, -144.73), (333.33, -141.58), (330.85, -138.43), (328.38, -135.28), (325.91, -132.12), (323.56, -129.17)])
+BANK_WALL = sh.offset_curve(LineString([(345.5, -157.6), (339.5, -162.5), (327, -171.3), (314.8, -179.7)]), .12)      # just inside the walls
+BANK = Polygon([*BANK_FACE.coords, (318, -121), (305, -125), (296, -150), (300, -170), *list(BANK_WALL.coords)[::-1]])
+BANK_STEPS = [(0, 0), (.08, .38), (.2, .62), (.42, .72), (.55, .93), (.95, 1)]        # (metres into the bank, share of its height)
+sh.prepare(BANK)
+
+
+def bank_wear(u):
+    """How far the face has crumbled back at u metres along it."""
+    return .36*np.clip(np.asarray(u)/1.5, 0, 1)*(.5+.25*np.sin(u*2.1+.7)+.15*np.sin(u*5.3+2)+.1*np.sin(u*.83))
+
+
+def _bank(x, y, z):
+    u, d = sh.line_locate_point(BANK_FACE, sh.points(x, y)), sh.distance(BANK_FACE, sh.points(x, y))
+    top = np.interp(u, [0, 18, 26, 37], [-20.95, -20.5, -20.75, -23.8])
+    v = np.clip((-(x-339.5)*.818-(y+162.5)*.576-15.2)/14.6, 0, 1)
+    top = top-1.55*v*v*(3-2*v)
+    high = np.maximum(z, top)+np.maximum(.5-np.abs(z-top), 0)**2/2
+    return z+(high-z)*np.interp(d-bank_wear(u), *zip(*BANK_STEPS))
+
+
+CUTS = [PIT.exterior, BANK_WALL, _under.exterior.intersection(Polygon([(-72, 644), (-66.2, 642.6), (-56, 626), (-86, 598), (-95, 604)]))]     # lines where the ground drops sharply
 
 
 def dems(x, y):
@@ -248,6 +271,9 @@ def grounds(p, roads=True, pit=True):
     z = total/weight+_bumps(x, y)*np.clip(share*1.6-.12, 0, 1)
     if pit:
         z = np.where(sh.contains_xy(PIT, x, y), PIT_Z, z)
+        k = np.nonzero(sh.contains_xy(BANK, x, y))[0]
+        if len(k):
+            z[k] = _bank(x[k], y[k], z[k])
     k = np.nonzero((x > -112) & (x < -50) & (y > 588) & (y < 662))[0]
     if len(k):
         reach = 4+7*np.clip((622-y[k])/8, 0, 1)    # long ramp back up beside the wing

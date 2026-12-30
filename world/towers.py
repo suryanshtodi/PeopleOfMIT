@@ -2,9 +2,9 @@
 from functools import lru_cache
 from math import tan as tan_
 from hostels import *
-from hostels import _cross, _sub, _unit, lerp, rgb
+from hostels import PATHS, _cross, _sub, _unit, contextmanager, lerp, rgb
 
-CREAM_, STRIP, TAN, BAND, FRAME, SALMON = 'f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22', 'b85c4a', 'ba8674'
+CREAM_, STRIP, TAN, BAND, FRAME, SALMON = 'f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22', '8d4a40', 'ba8674'
 G0, TH, FLOORS = .75, 3.15, 12                          # ground floor, floor pitch
 WINGTOP = G0+FLOORS*TH
 CORETOP = WINGTOP+4.3
@@ -13,9 +13,9 @@ SLIDE = dict(d=.45, frame='dedfdb', nx=2, nz=1, bar=.05, curtain=CURT, glass=('4
 
 # number: wear, base tan floors, dark bands (unwashed), seed, lift that brings the entrance level with its road.
 # The owner's 2026 photos show all four clean. 14 and 15 are twins with a raised core; 16 and 17 have low piers and ribbon windows.
-TOWER = {'14': (.10, 2, False, 14, 1.), '15': (.12, 2, False, 15, .7), '16': (.12, 2, False, 16, .15), '17': (.14, 3, False, 17, .4)}
+TOWER = {'14': (.10, 2, False, 14, 1.), '15': (.12, 2, False, 15, .7), '16': (.26, 2, False, 16, .15), '17': (.24, 3, False, 17, .4)}
 LOW = ('16', '17')
-SIDE_PORCH = '17'                       # the tower whose north joint carries the lit porch, condensers and palms of photo 6475
+ENTRY = {'16': 'S', '17': 'N'}          # wing joint with the real entrance under the hung slab (block16 photos; 17 is the mirror image, 6475)
 # Pattern of one wing seen from its core outwards: (kind, width). Inner segment, then the set-back outer one.
 INNER = [('S', 3.), ('R', 2.7), ('D', 7.4), ('V', 1.5)]
 DEEP = 1.                               # how far the vent strips sit behind the window panels
@@ -54,7 +54,15 @@ def strip(p, kind, x0, x1, base, bands, tan, lower, front, key, m0=None, m1=None
     for f in range(lower, FLOORS):
         z = G0+f*TH
         for c in cols:
-            if kind == 'C' and front and f == 0:
+            if kind == 'C' and front and f == 0 and p.entry == key//10:
+                if lod < 2:                         # glass entrance under the hung slab
+                    zd = p.sill = gz(p, x0+c, -1.6)+.15
+                    o = dict(x0=.1, x1=w-.1, z0=zd, z1=zd+2.95, d=.45, kind='void')
+                    base = min(base, zd-1.)
+                    entry_front(p, x0+.1, x0+w-.1, zd)
+                else:
+                    continue
+            elif kind == 'C' and front and f == 0:
                 if lod < 2:
                     side_door(p, x0+c)
                     zd = p.sill
@@ -69,7 +77,11 @@ def strip(p, kind, x0, x1, base, bands, tan, lower, front, key, m0=None, m1=None
                          grille_tint='2e3132' if f < 2 else 'e4e2da')
             holes.append(o)
         if kind in 'RV':
-            holes.append(dict(x0=w/2-.42, x1=w/2+.42, z0=z+.45, z1=z+2.8, d=.1, kind='vent', panel='8b867a' if kind == 'V' else '7d6b56'))
+            if kind == 'R' and p.low and front and f == 0:
+                shaft(p, x0, w)
+                continue
+            hw = .42 if kind == 'V' else .56
+            holes.append(dict(x0=w/2-hw, x1=w/2+hw, z0=z+.32, z1=z+2.86, d=.1, kind='vent', panel='8b867a' if kind == 'V' else '6f5a48'))
     holes = [o for o in holes if o['z1'] > base+.4 and (base < 0 or o['z0'] >= base)]
     nb = len(cols) or 1
     with p.at(x0, 0):
@@ -87,19 +99,19 @@ def strip(p, kind, x0, x1, base, bands, tan, lower, front, key, m0=None, m1=None
             p.face([(0, y, WINGTOP-.25), (w, y, WINGTOP-.25), (w, 0, WINGTOP-.25), (0, 0, WINGTOP-.25)], 'plaster', mul(CREAM_, .6))
         # terracotta frames joining two floors at a time, with grooves between paired windows
         if kind in 'SD' and lod < 2:
-            fx0, fx1 = cols[0]-ww/2-.2, cols[-1]+ww/2+.2
-            fc = FRAME if not p.wear > .35 else '8e3a34'
+            fx0, fx1 = cols[0]-ww/2-.13, cols[-1]+ww/2+.13
+            fc = FRAME
             for f in range(0, FLOORS, 2):
                 z0, z1 = G0+f*TH+.5, G0+(f+1)*TH+2.74
                 if z1-1 < base or f+1 < lower:
                     continue
-                p.frame(fx0, fx1, max(z0, base+.1), z1, .16, fc, .1)
+                p.frame(fx0, fx1, max(z0, base+.1), z1, .1, fc, .06)
                 if kind == 'D' and lod == 0:
                     for g in (0, 1):
                         zz = G0+(f+g)*TH
                         for q in (.72, 1.6, 2.5):
                             p.stripe(cols[0]+ww/2+.05, cols[1]-ww/2-.05, zz+q, zz+q+.05, fc if q != 1.6 else mul(CREAM_, .8), .012)
-                    p.box(fx0+.16, fx1-.16, -.07, 0, G0+(f+1)*TH-.06, G0+(f+1)*TH+.06, 'plaster', fc, skip='new')
+                    p.box(fx0+.1, fx1-.1, -.05, 0, G0+(f+1)*TH-.05, G0+(f+1)*TH+.04, 'plaster', fc, skip='new')
         if lod < 2:                                 # thin dark red parapet line
             p.box(0, w, -.07, 0, WINGTOP+.66, WINGTOP+.78, 'plaster', '9c4038', skip='n' if lod == 0 else 'newtb')
         bc = mix(BAND, ALGAE, .75) if p.dark else BAND
@@ -116,6 +128,45 @@ def strip(p, kind, x0, x1, base, bands, tan, lower, front, key, m0=None, m1=None
                 if kind == 'R' and h01(p.seed, key, int(x0), f, 5) < (.55 if not front else .18 if p.wear > .2 else .05):
                     p.box(.15, .95, y-.5, y, G0+f*TH+.28, G0+f*TH+.34, 'concrete', 'a39f94', skip='n')
                     p.ac(.55, G0+f*TH+.36, y-.02)
+
+
+def shaft(p, x0, w):
+    """Foot of a vent strip on 16 and 17: black shaft door with three condensers stacked on either side."""
+    z = max(gz(p, x0+w/2, .4), G0-1.2)
+    with p.at(x0, DEEP):
+        p.face([(w/2-.46, -.02, z), (w/2+.46, -.02, z), (w/2+.46, -.02, z+2.35), (w/2-.46, -.02, z+2.35)], 'paint', '1d1f20')
+        if p.lod == 1:
+            for a, b in ((.1, .95), (w-.95, w-.1)):
+                p.face([(a, -.3, z+.6), (b, -.3, z+.6), (b, -.3, z+2.9), (a, -.3, z+2.9)], 'metal', 'b9b8b0')
+        if p.lod == 0:
+            for x in (.52, w-.52):
+                for k in range(3):
+                    p.ac(x, z+.62+k*.88, -.02)
+            p.box(w/2-.5, w/2+.5, -.06, 0, z+2.35, z+2.43, 'metal', '2a2c2d', skip='n')
+
+
+def entry_front(p, x0, x1, z):
+    """Dark tinted glass front with a double door in silver frames, one dark stone step (block16-entrance photos). No room behind."""
+    y, t, H = .42, 2.2, 2.95
+    m, d = x0+.42*(x1-x0), .82                             # door centre and half width
+    panes = [(x0, m-d, 0, t), (m+d, x1, 0, t), (x0, m, t, H), (m, x1, t, H)]
+    for a, b, lo, hi in panes:
+        p.face([(a, y, z+lo), (b, y, z+lo), (b, y, z+hi), (a, y, z+hi)], 'glass', '242f31', a=254)
+    p.face([(m-d, y+.03, z), (m+d, y+.03, z), (m+d, y+.03, z+t), (m-d, y+.03, z+t)], 'glow', '545f55', a=110)
+    if p.lod:
+        return
+    for x in (x0+.03, m-d, m, m+d, x1-.03):
+        p.box(x-.03, x+.03, y-.06, y, z, z+(t if x == m else H), 'metal', 'b4b8b9', skip='nb')
+    for q in (z+t, z+H-.05):
+        p.box(x0, x1, y-.06, y, q, q+.06, 'metal', 'b4b8b9', skip='new')
+    p.box(x0, m-d, y-.04, y, z+1.1, z+1.14, 'metal', '8f9495', skip='nbew')
+    for s in (-1, 1):                                      # D handles
+        p.tube([(m+s*.1, y-.03, z+.85), (m+s*.1, y-.11, z+.9), (m+s*.1, y-.11, z+1.25), (m+s*.1, y-.03, z+1.3)], .014, 'metal', 'd9dcdd', 5)
+    p.box(x0-.1, x1+.1, -1.15, y, z-1., z, 'granite_dark', '6a6a68', skip='nb')
+    p.walk([(x0-.1, -1.15), (x1+.1, -1.15), (x1+.1, y), (x0-.1, y)], z)
+    p.light((x0+x1)/2, -.5, z+2.8, 'tube', 'f2f6ff', .8)
+    p.solid(rect2(x0, y-.05, x1, y+.2), z-.5, z+H)
+    door_spot(p, p.number, m, -.45, z)
 
 
 def side_door(p, x):
@@ -143,7 +194,7 @@ def wing(p, a, b, pattern, rev, front, key, base=-2., lower=0):
             x += w*s
 
 
-def end_wall(p, a, b, key, col=None, base=-2., flood=False):
+def end_wall(p, a, b, key, col=None, base=-2., flood=False, service=0):
     """Blank end or return wall; col = centre of a column of small deep openings, one on every floor above the tan part (photo 5151)."""
     L = hypot(b[0]-a[0], b[1]-a[1])
     bands = (G0+4*TH, G0+8*TH)
@@ -161,6 +212,12 @@ def end_wall(p, a, b, key, col=None, base=-2., flood=False):
                 p.box(-.3, L+.3, -.3, 0, q-.48, q, 'plaster', bc, skip='ntb')
         if p.lod < 2:
             p.box(0, L, -.07, 0, WINGTOP+.66, WINGTOP+.78, 'plaster', '9c4038', skip='n' if p.lod == 0 else 'newtb')
+        if service and p.lod < 2:                   # black service door beside the entrance
+            x = L-2.1 if service > 0 else 2.1
+            z = gz(p, x, -.6)+.12
+            p.face([(x-.62, -.02, z), (x+.62, -.02, z), (x+.62, -.02, z+2.15), (x-.62, -.02, z+2.15)], 'paint', '1b1d1e')
+            p.box(x-.8, x+.8, -.5, 0, z-1., z, 'concrete', mix('a08c78', ALGAE, .2), skip='nb')
+            p.sign('3', x-.2, -.04, z+1.1, .3, .26, style='painted', fg='e9e6dc')
         if flood:                                   # end walls are washed from the roof at night (photo 5076)
             p.light(L*.5, -.6, WINGTOP+.9, 'flood', 'ffd89a', 1.)
 
@@ -259,8 +316,11 @@ def core(p, a, b, n, ends):
         # two piers bowed in plan, wrapping the glass and closing over it
         gw, bow = 3.5, .75
         def pier(q0, q1, key, zt=zc+.6):                   # tan lower storeys on 16 and 17
-            for lo, hi, t in ((-2, G0+p.tan*TH, TAN), (G0+p.tan*TH, zt, CREAM_)) if p.low else ((-2, zt, CREAM_),):
-                p.skin(q0, q1, lo, hi, tint=t, step=.8, key=key)
+            for lo, hi, t in ((-2, G0+3*TH, TAN), (G0+3*TH, zt, CREAM_)) if p.low else ((-2, zt, CREAM_),):
+                p.skin(q0, q1, lo, hi, tint=t, step=.8, key=key, tops=(G0+4*TH-.48,) if p.low and lo > 0 else ())
+            if p.low and lod < 2 and zt > WINGTOP+1:
+                with p.along(q0, q1) as L_:
+                    band(p, 0, L_, 0, G0+4*TH, mix(BAND, ALGAE, p.wear*.5), 0, 0, .2)
         for i, c in enumerate(px):
             x0, x1 = c-pw/2, c+pw/2
             yb = lambda x: -d-bow*(1-((x-c)/(pw/2))**2)
@@ -321,18 +381,18 @@ def curved_canopy(p, L, m, d, n):
 
 
 def entrance(p, L, m, d, n):
-    """Curved metal canopy joining the glass towers (flat slab between the piers on 16 and 17), salmon walls, steps and glazed doors."""
+    """Curved metal canopy joining the glass towers salmon walls, steps and glazed doors."""
     lod = p.lod
-    if p.low:
-        z, y = 3.7, -d-1.5
-        p.box(1.45, L-1.45, y, .3, z, z+.42, 'plaster', CREAM_, skip='n', top=('concrete', '8b867b'))
+    if p.low:                                              # blank foot between the piers: a low plinth, barred windows, a service door
+        hs = [dict(SLIDE, x0=x, x1=x+1.6, z0=G0+.72, z1=G0+2.4, d=.25, grille=1, grille_tint='2e3132') for x in (1.9, L-3.5)]
+        p.skin((1.4, 0), (L-1.4, 0), -2, 5.3, tint=TAN, holes=hs+[dict(x0=m-.6, x1=m+.6, z0=.4, z1=2.6, d=.12, kind='door', glass='3a3d3e', frame='55595a', nx=1, nz=1)], step=1., key=8)
         if lod < 2:
-            p.box(1.43, L-1.43, y-.02, y+.02, z+.3, z+.44, 'plaster', '9c4038', skip='nb')
-        p.sign(f'BLOCK-{n}', m, y-.03, z+.82, 2.6, .62, bg='765130', fg='f2ead8')
+            p.box(1.45, L-1.45, -d-.3, .1, -2, .38, 'concrete', mix('b3a894', ALGAE, .2), skip='nb', top=('concrete', '9b9384'))
         if lod == 0:
-            p.box(m-1.35, m+1.35, y, y+.08, z+.42, z+1.16, 'paint', '6b4a2c', skip='b')
-    else:
-        curved_canopy(p, L, m, d, n)
+            p.walk([(1.45, -d-.3), (L-1.45, -d-.3), (L-1.45, 0), (1.45, 0)], .38)
+            p.light(m, -.3, 3.2, 'wall', 'ffe2b0', .6)
+        return
+    curved_canopy(p, L, m, d, n)
     # ground floor behind the canopy
     x0, x1 = -1.2+2.6, L+1.2-2.6
     doorw = 3.2
@@ -366,7 +426,8 @@ def tower(p, lod, n):
     global CREAM_, STRIP, TAN, BAND             # 14 is a shade cooler than the other three
     p.porch = SALMON if n == '14' else 'b25a4e'
     CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'd6a470', 'dcab35') if n == '14' else ('efe4ca', 'e3cda4', 'cd9f6c', 'd9a840')
-    p.low = n in LOW
+    p.low, p.number = n in LOW, n
+    p.entry = {'N': 1, 'S': 4}.get(ENTRY.get(n), 0)         # key of the wing whose corridor bay is the entrance
     p.tan, p.dark = tan, dark
     poly = sh.orient_polygons(place.get(f'{n}th Block')['poly'])
     v = [c[:2] for c in poly.exterior.coords][:-1]
@@ -380,11 +441,11 @@ def tower(p, lod, n):
         first = v[-1]
         # front, left to right as the outline runs anticlockwise
         wing(p, first, v[0], OUTER, True, True, 1)
-        end_wall(p, v[0], v[1], 21)
+        end_wall(p, v[0], v[1], 21, service=-(p.entry == 1))
         wing(p, v[1], v[2], INNER, True, True, 2)
         core(p, v[5], v[6], n, (v[2], v[9]))
         wing(p, v[9], v[10], INNER, False, True, 3)
-        end_wall(p, v[10], v[11], 22)
+        end_wall(p, v[10], v[11], 22, service=p.entry == 4)
         wing(p, v[11], v[12], OUTER, False, True, 4)
         back = list(range(12, N))
         for i in back[:-1]:
@@ -686,60 +747,111 @@ def gap(p, x):
     return road, wall
 
 
-def hung_porch(p, n, north):
-    """Hung porch at a wing joint: thin metal slab, two white tubes, warm string lights. South joint of Block 16 (2018 photo and 5476)
-    and north joint of Block 17 (6475). The north one is mirrored: X grows from the joint along the outer wing."""
-    poly = sh.orient_polygons(place.get(n+'th Block')['poly'])
-    v = [c[:2] for c in poly.exterior.coords][:-1]
-    a, b = (v[-1], v[0]) if north else (v[11], v[12])
-    x_, s = (hypot(b[0]-a[0], b[1]-a[1]), -1) if north else (0., 1)
-    tag = f'b{n}-n' if north else 'b'+n
-    with p.along(a, b), p.at(x_, 0.):
-        m = lambda x0, x1: sorted((s*x0, s*x1))
-        X0, X1 = m(-.6, 7.4)
-        Y = -5.4 if north else -7.4
-        z = max(gz(p, s*x, y) for x in (0., 3., 6.) for y in (-1., -4., Y+1.4))+3.15
-        p.box(X0, X1, Y, 0, z, z+.32, 'metal', 'b9bec1', skip='n', top=('concrete', '9d998c'))
-        for k in range(1, 6):                           # panel joints on the fascia
-            x = X0+(X1-X0)*k/6
-            p.face([(x-.012, Y-.004, z), (x+.012, Y-.004, z), (x+.012, Y-.004, z+.32), (x-.012, Y-.004, z+.32)], 'metal', '5b6063')
-        for x in (s*.9, s*5.8):
-            g = gz(p, x, Y+1.4)
-            p.cyl(x, Y+1.4, g, z, .19, 'paint', 'd9dbd8', 14, caps=False)
-            p.cyl(x, Y+1.4, g, g+.12, .3, 'concrete', '8f8b80', 14)
-            p.cyl(x, Y+1.4, z+.32, z+2.2, .19, 'paint', 'd9dbd8', 14)
-            for dx in (-1.3, 1.3):
-                p.tube([(x, Y+1.4, z+2.), (x+dx, Y+.25, z+.32)], .022, 'metal', '9a9ea0', 4)
-            p.tube([(x, Y+1.4, z+2.), (x, -.05, z+3.)], .022, 'metal', '9a9ea0', 4)
-            p.solid(sh.Point(x, Y+1.4).buffer(.2, 3), g-.2, z)
-        if not north:
-            p.box(1.6, 5.4, -2.6, -2.5, z-.62, z, 'paint', 'd9dad6', skip='')
-            p.sign(n+'th BLOCK', 3.5, -2.62, z-.31, 2.6, .4, style='letters', fg='2a2c2e')
-        for x0, x1 in (m(1.2, 2.4), m(5.2, 6.9)):         # waiting rails
-            y = -4.4 if not north else -3.2
-            p.rail([(x0, y, gz(p, x0, y)), (x1, y, gz(p, x1, y))], .95, '2a2c2e')
-        for x in (s*1.6, s*5.2):
-            p.light(x, Y*.5, z-.08, 'tube', 'ffe9c8', 1.)
-        for u0, u1, w0, w1 in ((X0, X1, Y-.02, Y-.02), (X0-.02, X0-.02, 0., Y), (X1+.02, X1+.02, Y, 0.)):      # strings of warm lamps along the edges
-            n = max(8, round(hypot(u1-u0, w1-w0)*5.5))
-            for k in range(n):
-                x, y = u0+(u1-u0)*(k+.5)/n, w0+(w1-w0)*(k+.5)/n
-                dx, dy = (.02, 0) if u0 != u1 else (0, .02 if w1 > w0 else -.02)
-                d = .2+.4*h01(k//2, 5, int(w0*9))
-                p.face([(x-dx, y-dy, z-d), (x+dx, y+dy, z-d), (x+dx, y+dy, z), (x-dx, y-dy, z)], 'glow', 'f2c45a', a=200)
-        p.light((X0+X1)/2, Y-.1, z-.2, 'string', 'ffc860', 1.)
-        far = 17. if not north else 14.
-        q = [(s*-.8, Y-1.2), (s*far, Y-.4), (s*far, -1.), (s*8., -1.), (s*7.4, -.2), (s*-.8, -.2)]
-        pave(p, q[::s], 'paver_red', 'c98a80')
-        if not north:                                   # condensers stacked beside the porch
-            for k in range(3):
-                for u in (9., 10.2):
-                    p.ac(u, gz(p, u, -.4)+.55+k*.82, -.03)
-        rows = ((8.6, -2.6, 17., -2.6), (11., -5.6, 17., -5.6), (1.4, -5.9, 5.2, -5.9)) if not north else ((8.2, -2.4, 14., -2.4), (8.8, -5.2, 13.8, -5.2))
-        w = [[p.world((s*q[k], q[k+1], 0))[:2] for k in ((0, 2) if s > 0 else (2, 0))] for q in rows]
-    for k, q in enumerate(w):
-        L = hypot(q[1][0]-q[0][0], q[1][1]-q[0][1])
-        cycles(p, *q, round(L*1.5), tag if not k else f'{tag}-{"bc"[k-1]}', (3, 1, 0)[k], rail=False)
+@contextmanager
+def joint_frame(p, n):
+    """Frame of the entrance joint of 16 or 17: origin in the inner corner, x along the outer wing, road at -y. 17 is mirrored.
+    Yields the coordinates of the outer corner of the inner wing."""
+    v = [c[:2] for c in sh.orient_polygons(place.get(n+'th Block')['poly']).exterior.coords][:-1]
+    if ENTRY[n] == 'S':
+        with p.along(v[11], v[12]):
+            yield (0., -hypot(v[10][0]-v[11][0], v[10][1]-v[11][1]))
+    else:
+        with p.along(v[-1], v[0]) as L, p.at(L, 0.), p.mirror():
+            yield (0., -hypot(v[1][0]-v[0][0], v[1][1]-v[0][1]))
+
+
+def paint_on(p, q, mat, tint, lift):
+    pave(p, q, mat, tint, lift=lift)
+    PATHS.pop()
+
+
+def hung_porch(p, n):
+    """Entrance of 16 and 17: a kite-shaped metal slab on two round columns that run on above it as stubs with tie rods, the name board
+    under it, parcel locker, black rail with cycles, motorbikes, striped red paving, bench and four clay pots (owner's photos)."""
+    tag, grey, dark = 'b'+n, 'b3b7b8', '4a4d4f'
+    every, _ = _paved()
+    with joint_frame(p, n) as (_, yc):
+        road = lambda x: next((-1.-.25*k for k in range(80) if every.contains(sh.Point(p.world((x, -1.-.25*k, 0))[:2]))), -9.)
+        yb = max(road(1.4)+.3, -9.)
+        A, B, C, D, E = (.02, yc+.02), (1.4, yb), (10.8, max(road(10.8)+1., yb+2.2)), (6.3, -.03), (.02, -.03)
+        K, plan = (A, B, C, D, E), Polygon((A, B, C, D, E))
+        z = max(gz(p, x, y) for x in (0., 4., 8.) for y in (-1., -5.))+3.25
+        t = .35
+        p.face([(*q, z+t-.03) for q in K], 'concrete', '8f918f')
+        p.face([(*q, z) for q in K][::-1], 'metal', '9a9b99')
+        for q0, q1 in ((A, B), (B, C), (C, D)):          # folded edge with panel joints
+            with p.along(q0, q1) as L:
+                p.face([(0, 0, z-.02), (L, 0, z-.02), (L, 0, z+t), (0, 0, z+t)], 'metal', 'c9cdcf')
+                p.face([(0, 0, z+t), (L, 0, z+t), (L, .06, z+t), (0, .06, z+t)], 'metal', 'dfe2e3')
+                for k in range(1, round(L/1.5)):
+                    x = L*k/round(L/1.5)
+                    p.face([(x-.008, -.004, z), (x+.008, -.004, z), (x+.008, -.004, z+t), (x-.008, -.004, z+t)], 'metal', '6d7275')
+        c1, c2 = (2.1, yb+1.55), (7.9, (yb+C[1])/2+.6)
+        seams = [((-1., c1[1]+k*1.9), (12., c1[1]+k*1.9-1.4+1.1*k)) for k in range(4)]+[((x, 1.), (x-2.2, -10.)) for x in (2.6, 4.7, 6.8, 9.)]
+        for a, b in seams:                              # slanting joints of the underside panels
+            g = LineString([a, b]).intersection(plan)
+            if g.geom_type == 'LineString' and g.length > .4:
+                (ax, ay), (bx, by) = g.coords[0], g.coords[-1]
+                ln = hypot(bx-ax, by-ay)
+                ox, oy = -(by-ay)/ln*.012, (bx-ax)/ln*.012
+                p.face([(ax+ox, ay+oy, z-.004), (bx+ox, by+oy, z-.004), (bx-ox, by-oy, z-.004), (ax-ox, ay-oy, z-.004)], 'metal', dark)
+        for (x, y), wx in ((c1, 3.4), (c2, 9.4)):
+            g = gz(p, x, y)
+            p.cyl(x, y, g-.2, z, .175, 'metal', grey, 14, caps=False)
+            p.cyl(x, y, z-.72, z-.70, .18, 'metal', dark, 14, caps=False)
+            p.cyl(x, y, z+t-.03, z+t+1.75, .16, 'metal', grey, 14)
+            p.cyl(x, y, z+t-.03, z+t+.05, .24, 'metal', dark, 12)
+            for w_ in (wx-1.2, wx+1.2):
+                p.tube([(x, y, z+t+1.6), (w_, -.03, z+t+1.1)], .014, 'metal', 'cdd1d2', 4)
+            p.solid(sh.Point(x, y).buffer(.2, 3), g-.2, z)
+        w0, w1 = .12, 3.1                                # name board above the glass front
+        p.box(w0, w1, -.72, -.62, z-.66, z, 'paint', 'e6dfd0', skip='t')
+        p.sign(n+'th BLOCK', (w0+w1)/2, -.74, z-.33, 2.5, .4, style='letters', fg='7a4030')
+        p.box(w0+.6, w1-.5, -.5, -.42, z-.1, z, 'metal', 'e9ecec', skip='t')
+        g = gz(p, 3.2, -1.1)
+        with p.at(3.45, -1., g):                          # parcel locker with our own colour panels
+            p.box(-.4, .4, -.25, .25, 0, 1.95, 'paint', '23262b', skip='b', top=('wood', 'b59a74'))
+            for k in range(7):
+                c0, c = (('2f5d73', 'd98f3b'), ('7b3f61', '6fa3b5'), ('2f7f74', 'e0c25a'), ('365a8c', 'd9d4c8'))[k % 4]
+                p.face([(-.37, -.256, .12+k*.255), (.37, -.256, .12+k*.255), (.37, -.256, .35+k*.255), (-.37, -.256, .35+k*.255)], 'paint', '2b2f3d')
+                p.face([(-.34, -.26, .15+k*.255), (-.1, -.26, .15+k*.255), (-.04, -.26, .32+k*.255), (-.34, -.26, .32+k*.255)], 'paint', c0)
+                p.face([(-.28, -.264, .18+k*.255), (-.17, -.264, .18+k*.255), (-.17, -.264, .29+k*.255), (-.28, -.264, .29+k*.255)], 'paint', c)
+            p.solid(rect2(-.4, -.25, .4, .25), 0, 1.95)
+        far = 21. if n == '16' else 15.
+        q = [(-.4, road(-.4)+.1), *((x, road(x)+.1) for x in (3., 7., 11., 14., far)), (far, -1.2), (6., -.6), (0., -.05), (-.4, yc-.1)]
+        pave(p, q, 'paver_red', 'c08478')
+        for k in range(7):                              # yellow and black guide stripes to the door
+            a, b = 1.1+k*.34, 2.5+k*.34
+            paint_on(p, [(a, -2.6), (b, yb+.9), (b+.3, yb+.9), (a+.3, -2.6)], 'paint', 'b98d35' if k % 2 == 0 else '2f2c29', .043)
+        paint_on(p, [(.7, -2.5), (2.9, -2.5), (2.9, -1.2), (.7, -1.2)], 'fabric', '2a2b2c', .05)
+        rail = [(4.4, -1.5), (6.2, -2.3), (8.4, -3.3)]
+        p.rail([(x, y, gz(p, x, y)) for x, y in rail], .92, '1f2122', bars=2)
+        cycles(p, (4.6, -.75), (8.6, -2.55), 6, tag, 2, rail=False)
+        scooters(p, (8.9, max(C[1]+.4, -4.4)), (12.6, max(road(12.6)+1.5, -4.4)), 4)
+        cycles(p, (12.9, -2.6), (far-.4, -2.6), round((far-13.3)*1.6), tag+'-b', 2, rail=False)
+        for k, (x, y) in enumerate(((.1, .75), (1., .6), (1.7, 1.), (2.7, .7))):
+            y += road(x)
+            if k == 0:                                  # light shrub among the palms
+                p.lathe([(.16, gz(p, x, y)), (.26, gz(p, x, y)+.38), (.29, gz(p, x, y)+.45), (.2, gz(p, x, y)+.45)], 'plaster', 'b5714c', 9, x, y)
+                fronds(p, x, y, gz(p, x, y)+.42, .7, 7, 7, .15, ('a9b77a', 'c2c99a', '93a865'))
+                p.solid(sh.Point(x, y).buffer(.28, 2), gz(p, x, y)-.2, gz(p, x, y)+.6)
+            else:
+                potted_palm(p, x, y, gz(p, x, y), k, 1.1)
+        bench(p, -3., yc-1.35, 0., tag+'-bench', '7a4a34')
+        for x, y in ((3.2, -2.6), (7.4, -3.)):
+            p.light(x, y, z-.08, 'tube', 'f4f6ff', .9)
+        if n == '17':                                     # festival strings along the slab edge (6475)
+            k = 0
+            for q0, q1 in ((A, B), (B, C)):
+                L = hypot(q1[0]-q0[0], q1[1]-q0[1])
+                m = round(L*5.5)
+                u = ((q1[0]-q0[0])/L, (q1[1]-q0[1])/L)
+                for i in range(m):
+                    f = L*(i+.5)/m
+                    x, y = q0[0]+u[0]*f+u[1]*.03, q0[1]+u[1]*f-u[0]*.03
+                    d = .2+.4*h01(k//2, 5); k += 1
+                    p.face([(x-u[0]*.02, y-u[1]*.02, z-d), (x+u[0]*.02, y+u[1]*.02, z-d), (x+u[0]*.02, y+u[1]*.02, z), (x-u[0]*.02, y-u[1]*.02, z)], 'glow', 'f2c45a', a=200)
+            p.light((B[0]+C[0])/2, (B[1]+C[1])/2, z-.2, 'string', 'ffc860', 1.)
 
 
 def fronds(p, x, y, z, H, k, n=8, lean0=.35, tones=('6f9438', '86a843', '5d8434')):
@@ -756,23 +868,25 @@ def fronds(p, x, y, z, H, k, n=8, lean0=.35, tones=('6f9438', '86a843', '5d8434'
         g = tones[(i+k) % 3]
         for j in range(1, 6):
             o, e = q[j-1], q[j]
-            w = .3*L*sin(pi*min(1, .25+.75*j/6))
-            for sd in (1, -1):
-                tip = (e[0]-s_*w*sd+c*.1, e[1]+c*w*sd+s_*.1, e[2]-.1-.06*j/5)
-                f = [o, e, tip] if sd > 0 else [e, o, tip]
-                p.face(f, 'fabric', mul(g, .82+.05*j)); p.face(f[::-1], 'fabric', mul(g, .6))
+            h = tuple((o[r_]+e[r_])/2 for r_ in range(3))
+            for f0, f1, jj in ((o, h, j-.5), (h, e, j)):
+                w = .34*L*sin(pi*min(1, .2+.78*jj/6))
+                for sd in (1, -1):
+                    tip = (f1[0]-s_*w*sd+c*w*.7, f1[1]+c*w*sd+s_*w*.7, f1[2]-.05-.12*jj/5)
+                    f = [f0, f1, tip] if sd > 0 else [f1, f0, tip]
+                    p.face(f, 'fabric', mul(g, .8+.05*jj)); p.face(f[::-1], 'fabric', mul(g, .62))
 
 
-def potted_palm(p, x, y, z, k):
+def potted_palm(p, x, y, z, k, size=.95):
     """Areca palm in a terracotta pot."""
     p.lathe([(.15, z), (.24, z+.4), (.27, z+.4), (.27, z+.47), (.2, z+.47)], 'plaster', ('b5653f', 'a95c3a', 'bd7048')[k % 3], 9, x, y)
-    fronds(p, x, y, z+.42, .85+.3*h01(k, 61), k)
+    fronds(p, x, y, z+.42, size*(.85+.3*h01(k, 61)), k, 7)
     p.solid(sh.Point(x, y).buffer(.25, 2), z-.2, z+.6)
 
 
 def side_yard(p, n):
     """What photo 6475 shows between the core and the north porch: pale square pavers, a young palm in a square kerb, condensers
-    stacked in the vent strip beside the glass bay, cycles under the windows, and potted arecas on the pavement opposite."""
+    in the shaft, cycles under the windows, and potted arecas on the pavement opposite."""
     v = [c[:2] for c in sh.orient_polygons(place.get(n+'th Block')['poly']).exterior.coords][:-1]
     every, walls = _paved()
     with p.along(v[1], v[2]) as L:
@@ -782,9 +896,6 @@ def side_yard(p, n):
         far = lambda x: next((y for y in ys if y < near(x)-2 and not every.contains(at(x, y))), None)
         xs = [L*k/6 for k in range(3, 8)]
         pave(p, [(x, near(x)-.15) for x in xs]+[(xs[-1], -.05), (xs[0], -.05)], 'paver_grey', 'eee6d6')
-        for x in (.66*L, .66*L+1.15):
-            for k in range(3):
-                p.ac(x, gz(p, x, .5)+.75+k*.92, DEEP-.02)
         x, y = .83*L, max(near(.83*L)+1.3, -4.6)
         z = gz(p, x, y)
         for a in range(4):
@@ -794,13 +905,13 @@ def side_yard(p, n):
         p.tube([(x, y, z), (x+.05, y+.02, z+.8), (x-.02, y, z+1.55)], .04, 'plaster', '6d5a45', 6)
         fronds(p, x-.02, y, z+1.5, 1.05, 3, 6, .75, ('a8b53f', '94a83a', 'b7c04a'))
         p.solid(rect2(x-.62, y-.62, x+.62, y+.62), z-.2, z+.14)
-        row = [p.world((q*L, -1.5, 0))[:2] for q in (.12, .52)]
-        for k in range(18):
+        row = [p.world((q*L, -1.5, 0))[:2] for q in (.3, .56)]
+        for k in range(3, 19):
             x = -5.+k*1.05
             y = far(x)
             if y:
                 potted_palm(p, x, y+.55, gz(p, x, y+.55), k)
-    cycles(p, *row, 11, f'b{n}-d', 1, rail=False)
+    cycles(p, *row, 7, f'b{n}-d', 1, rail=False)
 
 
 def tower_yard(n, seed):
@@ -813,7 +924,7 @@ def tower_yard(n, seed):
         with out_frame(p, n):
             y0, _ = gap(p, 0.)
             pave(p, [(-3.4, y0-.2), (3.4, y0-.2), (3.1, -1.2), (-3.1, -1.2)], 'paver_red', 'dcc2b6')
-            side = n == SIDE_PORCH
+            side = n == '17'
             xb = 15.4 if side else -11.
             yb, wb = gap(p, xb)
             booth(p, xb, max(yb+1.1, (yb+wb)/2) if wb-yb < 6 else yb+1.6, 0., 'SECURITY')
@@ -841,10 +952,9 @@ def tower_yard(n, seed):
         scooters(p, *spots['s'], 7)
         if 'c' in spots:
             cycles(p, *spots['c'], 9, tag, 3)
-        if n == '16':
-            hung_porch(p, n, False)
-        if n == SIDE_PORCH:
-            hung_porch(p, n, True)
+        if n in ENTRY:
+            hung_porch(p, n)
+        if n == '17':
             side_yard(p, n)
 
 
