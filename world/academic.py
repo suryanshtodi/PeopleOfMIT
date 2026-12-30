@@ -3772,3 +3772,227 @@ def design(p, lod):
             for x, y in ((183.5, -746.), (190., -768.), (163., -716.), (172., -722.)):
                 pot(p, x, y, gz(p, x, y), 1.7)
         solid(p, P, -1.8, TOP9)
+
+
+# ==== STALLS ======================================================================================
+# Shop row against the south wall of NLH, at the mapped Om Xerox position, and the Campus Cafe terrace beside the library walk.
+# No photo of either was found: the layout is an estimate. Signs use plain descriptive names, no brands.
+
+def kiosk(p, x0, x1, back, front, z, h, wall, sign, fg, bg, counter='8c5a3a', awning='3f7f86', sub=''):
+    """Open-fronted stall in a wall frame: counter along the front, sign board, sheet awning. Nobody can walk in; the stock is shallow."""
+    p.block([(x0, front), (x1, front), (x1, back), (x0, back)], z-1.2, z+h+.5)
+    if p.lod:
+        p.box(x0, x1, front, back, z-1., z+h+.45, 'plaster', wall, skip='b')
+        p.quad((x0+.15, front-.02, z+1.), (x1-.15, front-.02, z+1.), (x1-.15, front-.02, z+h-.2), (x0+.15, front-.02, z+h-.2), 'paint', '2b2a28')
+        p.quad((x0, front-.09, z+h-.2), (x1, front-.09, z+h-.2), (x1, front-.09, z+h+.45), (x0, front-.09, z+h+.45), 'paint', bg)
+        return
+    t = .13
+    for u in (x0, x1-t):
+        p.box(u, u+t, front, back, z-1., z+h, 'plaster', wall, skip='bt')
+    p.quad((x0+t, back-.06, z), (x1-t, back-.06, z), (x1-t, back-.06, z+h), (x0+t, back-.06, z+h), 'plaster', 'e6e0d2')
+    p.quad((x1, back, z-1), (x0, back, z-1), (x0, back, z+h), (x1, back, z+h), 'plaster', wall)
+    p.quad((x0+t, front, z), (x1-t, front, z), (x1-t, back, z), (x0+t, back, z), 'floor_tile', 'b9b1a4')
+    p.quad((x0, back, z+h-.02), (x1, back, z+h-.02), (x1, front, z+h-.02), (x0, front, z+h-.02), 'plaster', 'dcd6ca')
+    p.box(x0+t, x1-t, front+.02, front+.5, z-1., z+.96, 'wood', counter, skip='bt')
+    p.box(x0+t, x1-t, front-.06, front+.56, z+.96, z+1.01, 'granite_dark', 'b8b4ae')
+    p.box(x0, x1, front-.02, front+.04, z-1., z+.12, 'concrete', 'a9a296', skip='bn')
+    p.box(x0-.06, x1+.06, front-.1, front+.08, z+h-.22, z+h+.45, 'paint', bg)
+    p.box(x0-.09, x1+.09, front-.12, front-.1, z+h+.42, z+h+.47, 'metal', 'c9ccce')
+    p.sign(sign, (x0+x1)/2, front-.115, z+h+.12, (x1-x0)*.94, .5, 'board', fg, bg, sub=sub)
+    p.face([(x0-.1, front+.08, z+h+.42), (x1+.1, front+.08, z+h+.42), (x1+.1, back, z+h+.3), (x0-.1, back, z+h+.3)], 'sheet_metal', 'b9bdbb')
+    for d, q in ((0, 1), (-.03, -1)):                                        # awning
+        f = [(x0-.1, front-1.35, z+h-.62+d), (x1+.1, front-1.35, z+h-.62+d), (x1+.1, front-.1, z+h-.2+d), (x0-.1, front-.1, z+h-.2+d)]
+        p.face(f[::q], 'sheet_metal', awning)
+    p.box(x0-.1, x1+.1, front-1.37, front-1.33, z+h-.78, z+h-.6, 'sheet_metal', awning, skip='')
+    for u in (x0+.1, (x0+x1)/2, x1-.1):
+        p.tube([(u, front-.05, z+h-.75), (u, front-1.3, z+h-.66)], .018, 'metal', '7d8283', 5)
+    tubelight(p, (x0+x1)/2, (front+back)/2, z+h-.04)
+
+
+def reams(p, x0, x1, y, z, rows, seed, cols=('f2f0ea', 'dfe6ee', '7a9cc0', 'c9b27a', 'b45e4a', '6f9a72')):
+    """Shelves of paper reams, files and boxes against a back wall."""
+    rnd = random.Random(seed)
+    for r in range(rows):
+        h = z+.25+r*.42
+        p.box(x0, x1, y-.34, y, h-.03, h, 'wood', '9c7a55', skip='n')
+        x = x0+.04
+        while x < x1-.12:
+            w = rnd.uniform(.1, .32)
+            if x+w > x1:
+                break
+            p.box(x, x+w-.012, y-.3, y-.02, h, h+rnd.uniform(.16, .34), 'paint', rnd.choice(cols), skip='nb')
+            x += w
+
+
+def copier(p, x, y, z, tint='dfe0db'):
+    p.box(x-.31, x+.31, y-.33, y+.33, z, z+.86, 'paint', tint, skip='b')
+    p.box(x-.33, x+.33, y-.35, y+.35, z+.9, z+1.03, 'paint', '3c4146')
+    p.box(x-.3, x+.12, y-.3, y+.3, z+1.03, z+1.1, 'paint', tint)
+    for k in range(3):
+        p.box(x-.29, x+.29, y-.345, y-.33, z+.1+k*.22, z+.28+k*.22, 'paint', 'c5c7c3', skip='n')
+    p.box(x+.15, x+.31, y-.42, y-.34, z+1.0, z+1.06, 'paint', '2a4a6a')
+    p.box(x-.55, x-.31, y-.2, y+.2, z+.62, z+.64, 'paint', 'c5c7c3')
+    p.box(x-.52, x-.34, y-.14, y+.14, z+.64, z+.67, 'paint', 'fbfaf5', skip='b')
+
+
+def stool9(p, id, x, y, z, tint='b8322c', deg=-90.):
+    """Moulded plastic stool with a seat spot."""
+    if p.lod == 0:
+        p.lathe([(.19, z), (.15, z+.42), (.165, z+.44), (.16, z+.46), (0, z+.455)], 'paint', tint, 12, x, y)
+    p.spot(id, 'seat', x, y, z+.46, deg=deg)
+
+
+def chair9(p, id, x, y, z, deg, tint='3b4a4f'):
+    """Light metal cafe chair. The sitter faces local -y."""
+    with p.at(x, y, z, deg):
+        if p.lod == 0:
+            p.box(-.21, .21, -.21, .21, .43, .46, 'wood', 'c08d5a')
+            p.box(-.21, .21, .19, .215, .62, .84, 'wood', 'c08d5a')
+            for u in (-.19, .19):
+                p.tube([(u, -.19, 0), (u, -.19, .43)], .014, 'metal', tint, 5)
+                p.tube([(u, .19, 0), (u, .21, .84)], .014, 'metal', tint, 5)
+        p.spot(id, 'seat', 0, 0, .46)
+
+
+def table9(p, x, y, z, r=.42, h=.74, tint='d9d2c4', shade=None):
+    """Round table on one leg, with a parasol through it when shade is a tint."""
+    p.block(Point(x, y).buffer(r*.8, 2), z, z+h)
+    if p.lod == 2:
+        return
+    p.cyl(x, y, z+h-.035, z+h, r, 'granite', tint, 18)
+    p.cyl(x, y, z, z+h-.03, .035, 'metal', '4a5052', 8, caps=False)
+    p.cyl(x, y, z, z+.03, .24, 'metal', '4a5052', 14)
+    if shade:
+        p.cyl(x, y, z+h, z+2.75, .022, 'metal', 'd6d8d6', 6, caps=False)
+        for k in range(8):
+            a, b = 2*pi*k/8, 2*pi*(k+1)/8
+            A, B = (x+1.3*cos(a), y+1.3*sin(a), z+2.18), (x+1.3*cos(b), y+1.3*sin(b), z+2.18)
+            t = shade if k % 2 else 'f1ece0'
+            p.face([A, B, (x, y, z+2.72)], 'fabric', t)
+            p.face([(x, y, z+2.69), (B[0], B[1], B[2]-.03), (A[0], A[1], A[2]-.03)], 'fabric', mix(t, '6b6258', .35))
+            p.face([(*A[:2], A[2]-.16), (*B[:2], B[2]-.16), B, A], 'fabric', t)
+
+
+S0 = lambda: (NL[5], NL[6])                                                 # south wall of NLH, west to east
+
+
+@piece('stall-row', shift(NL[5], NL[6], 11., 3.), ranges=(90, 260, 700))
+def stall_row(p, lod):
+    """Two photocopy shops and a noodle stall under one line of awnings, with stools in front."""
+    with campus(p):
+        a, b = S0()
+        back, front = -.45, -3.05
+        with p.along(a, b):
+            z = max(gz(p, *shift(a, b, s, 3.1)) for s in (2.4, 11, 19))+.14
+            H = 2.75
+            kiosk(p, 2.4, 7.9, back, front, z, H, 'e8dfc9', 'OM PHOTOCOPY', 'ffffff', '1f4f86', sub='print  scan  binding  stationery')
+            kiosk(p, 8.2, 13.2, back, front, z, H, 'dfe4dc', 'CLASSIC PHOTOCOPY', '1d2a20', 'e9c343', counter='6f7d74', awning='4d7a4f', sub='project reports and spiral binding')
+            kiosk(p, 13.5, 18.6, back, front, z, H, 'ecdcc0', 'HOT NOODLES', 'fff3d2', 'a8322a', counter='b9bcbc', awning='b0563a', sub='chai  omelette  bread toast')
+            g = lambda x, y: gz(p, *shift(a, b, x, -y))
+            for id, x, t in (('omxerox-counter', 5.1, 'Om Xerox: print and photocopy'), ('classicxerox-counter', 10.7, 'Classic Xerox: print and binding'), ('maggi-counter', 16., 'Maggi stall')):
+                p.spot(id, 'shop', x, front-.62, g(x, front-.62), 90, label=t)
+            if lod == 0:
+                for x in (3.4, 5.9):
+                    copier(p, x, -1.5, z)
+                copier(p, 9.3, -1.5, z, 'd3d6d8'); copier(p, 12., -1.5, z, 'd3d6d8')
+                reams(p, 2.7, 7.6, back-.07, z+1., 3, 5); reams(p, 8.5, 12.9, back-.07, z+1., 3, 8)
+                for x0, x1, s in ((2.7, 4.2, 3), (8.5, 9.8, 4)):             # stationery hanging over the counter
+                    rnd = random.Random(s)
+                    p.tube([(x0, front+.3, z+2.3), (x1, front+.3, z+2.3)], .01, 'metal', '8b8f90', 4)
+                    for k in range(int((x1-x0)/.16)):
+                        u = x0+.08+k*.16
+                        p.quad((u-.05, front+.3, z+1.85), (u+.05, front+.3, z+1.85), (u+.05, front+.3, z+2.28), (u-.05, front+.3, z+2.28), 'paint', rnd.choice(('d9533f', '3f7fb8', 'e2b93c', '5aa06a', 'c9c4b8')))
+                for x in (6.6, 11.):                                         # screen, keyboard, a pile of printouts
+                    p.box(x-.25, x+.25, front+.32, front+.35, z+1.12, z+1.44, 'paint', '1c1f22')
+                    p.box(x-.06, x+.06, front+.3, front+.4, z+1.01, z+1.13, 'paint', '2c3034', skip='b')
+                    p.box(x+.45, x+.67, front+.1, front+.4, z+1.01, z+1.14, 'paint', 'f8f6ef', skip='b')
+                # noodle stall: hob, pan, kettle, egg trays, packets, water can
+                c = z+1.01
+                p.box(14.1, 15.1, front+.05, front+.5, c, c+.1, 'metal', 'b4b8b8', skip='b')
+                p.cyl(14.38, front+.27, c+.1, c+.14, .19, 'metal', '35383a', 16)
+                p.lathe([(.1, c+.12), (.17, c+.15), (.19, c+.27), (.175, c+.27), (.1, c+.17), (0, c+.17)], 'metal', 'c9cdcd', 16, 14.85, front+.27)
+                p.lathe([(.11, c), (.13, c+.12), (.07, c+.24), (.03, c+.27), (0, c+.27)], 'metal', 'd6d9d9', 14, 15.45, front+.3)
+                for k in range(4):
+                    p.box(17.55, 17.85, front+.1, front+.4, c+k*.05, c+.03+k*.05, 'fabric', 'b9a58a', skip='b')
+                    for j in range(9) if k == 3 else ():
+                        p.lathe([(.022, c+.18), (.026, c+.2), (.0, c+.235)], 'paint', 'efe0cb', 6, 17.6+(j % 3)*.1, front+.15+(j//3)*.1)
+                rnd = random.Random(12)
+                for r in range(3):                                           # shelves of packets and jars
+                    h = z+1.05+r*.42
+                    p.box(13.8, 18.3, back-.34, back-.06, h-.03, h, 'metal', 'a9adad', skip='n')
+                    for k in range(24):
+                        u = 13.85+k*.185
+                        p.box(u, u+.16, back-.32, back-.1, h, h+rnd.uniform(.14, .3), 'paint', rnd.choice(('e7b92c', 'e7b92c', 'd8462f', 'e9dfc8', '4f8a5a')), skip='nb')
+                p.lathe([(.14, z), (.14, z+.36), (.05, z+.44), (.05, z+.5), (0, z+.5)], 'glass', '6fa3c4', 14, 18.1, front+1.2)
+                p.sign('MENU', 13.85, front-.13, z+1.62, .62, .85, 'board', 'f4ead0', '2c3a33', sub='Masala noodles 40\nEgg noodles 55\nCheese noodles 60\nChai 15')
+                p.box(18.9, 19.3, -.95, -.55, g(19.1, -.8), g(19.1, -.8)+.62, 'paint', '2f6f4a')      # bin
+            p.block([(18.9, -.95), (19.3, -.95), (19.3, -.55), (18.9, -.55)], -1, .8)
+            for k, (x, y) in enumerate(((14.6, -5.5), (17.7, -5.7))):
+                h = g(x, y)
+                table9(p, x, y, h, .4, .74, 'c9cdcd')
+                for j, t in enumerate((20, 140, 260)):
+                    q = (x+.78*cos(radians(t)), y+.78*sin(radians(t)))
+                    stool9(p, f'maggi-seat-{k*3+j+1}', *q, g(*q), ('b8322c', '2f6fb0', 'e0b43a')[(j+k) % 3], t+180)
+            for k, x in enumerate((21.2, 23.6)):
+                bench(p, f'stall-bench{k+1}', x, -.62, g(x, -.62), 1.9, 0, 'b9b2a4', 3, mat='concrete')
+            if lod == 0:
+                for k, t in enumerate(('2f6fb0', '3a3d42')):
+                    bicycle(p, 1.3-k*.55, -2.2, g(1.3-k*.55, -2.2), 88, t)
+
+
+@piece('campus-cafe', shift(NL[5], NL[6], 58.5, 3.), ranges=(90, 260, 700))
+def campus_cafe(p, lod):
+    """Cafe counter against NLH beside the library walk, with a raised terrace, parasols and planters."""
+    with campus(p):
+        a, b = S0()
+        z, x0, x1, y1 = .13, 53.2, 65.2, -5.9
+        g = lambda x, y: gz(p, *shift(a, b, x, -y))
+        with p.along(a, b):
+            lo = min(g(x, y1) for x in (x0, 59, x1))-.6
+            p.box(x0, x1, y1, 0, lo, z, 'stone_wall', 'c9b49f', skip='nbt')
+            p.flat(Polygon([(x0, y1), (x1, y1), (x1, 0), (x0, 0)]), z, 'granite', 'd9cfbe')
+            p.walk([(x0, y1), (x1, y1), (x1, 0), (x0, 0)], z)
+            p.block([(x0+.1, y1+.1), (x1, y1+.1), (x1, 0), (x0+.1, 0)], lo, z-.02)
+            kiosk(p, 55.8, 62.6, -.4, -2.7, z, 2.75, 'e4d3b8', 'CAMPUS CAFE', 'f6ead2', '3b2a20', counter='6a4a34', awning='7a4a2c', sub='coffee  snacks  juices')
+            p.spot('cafe-counter', 'shop', 58.6, -3.35, z, 90, label='Campus Cafe')
+            # steps in the middle of the front
+            s0, s1 = 57.9, 60.3
+            n = max(1, ceil((z-g(59.1, y1-.9))/.16))
+            with p.at(0, y1-n*.3, z-n*(z-g(59.1, y1-.9))/n):
+                p.stairs(s0, s1, 0, 0, n, (z-g(59.1, y1-.9))/n, .3, 'granite', 'cbbfae')
+            runs = [((x0, y1), (s0-.1, y1)), ((s1+.1, y1), (x1, y1)), ((x1, y1), (x1, -.1)), ((x0, y1), (x0, -2.6))]
+            for i, (u, v) in enumerate(runs):                                # planter boxes and rail round the open edges
+                L = dist(u, v)
+                f = (u, v) if i < 3 else (v, u)
+                with p.along(*f):
+                    p.box(0, L, 0, .42, z, z+.5, 'plaster', 'b86a4c', skip='b')
+                    p.block([(0, 0), (L, 0), (L, .42), (0, .42)], lo, z+.95)
+                    if lod == 0:
+                        p.box(.05, L-.05, .05, .37, z+.5, z+.51, 'forest_floor', 'c9b8a0', skip='nsewb')
+                        rnd = random.Random(i)
+                        for k in range(int(L/.32)):
+                            pot_bush(p, .2+k*.32, .21+rnd.uniform(-.06, .06), z+.42, rnd.uniform(.5, .72), rnd.choice(('5f8a3a', '4f7d34', '7a9a45')))
+                    elif lod == 1:
+                        p.box(.05, L-.05, .05, .37, z+.5, z+.85, 'grass', '9dbb6a', skip='b')
+            for k, (x, y, t) in enumerate(((54.9, -4.1, 'b5543a'), (57., -4.6, '3f6f5a'), (61.4, -4.5, 'b5543a'), (63.7, -3.3, '3f6f5a'))):
+                table9(p, x, y, z, .4, .74, 'e6dfd0', t)
+                for j, d in enumerate((35, 155, 275) if k != 1 else (90, 200, 330)):
+                    q = (x+.8*cos(radians(d)), y+.8*sin(radians(d)))
+                    chair9(p, f'cafe-seat-{k*3+j+1}', *q, z, d-90)
+            if lod == 0:                                                     # counter goods
+                c, f = z+1.01, -2.7
+                p.box(56.1, 57.6, f+.05, f+.5, c, c+.06, 'wood', '6a4a34', skip='b')
+                for q in ([(56.1, f+.05, c+.06), (57.6, f+.05, c+.06), (57.6, f+.2, c+.5), (56.1, f+.2, c+.5)], [(56.1, f+.2, c+.5), (57.6, f+.2, c+.5), (57.6, f+.5, c+.5), (56.1, f+.5, c+.5)]):
+                    p.face(q, 'glass', 'a9bcc0', 60)
+                rnd = random.Random(4)
+                for k in range(10):
+                    p.lathe([(.05, c+.07), (.06, c+.1), (.0, c+.14)], 'paint', rnd.choice(('c98a45', 'a7622f', 'e2c08a')), 8, 56.2+k*.145, f+.25)
+                p.box(61.2, 61.75, f+.08, f+.5, c, c+.45, 'metal', 'b9bdbd', skip='b')                # coffee machine
+                p.box(61.26, 61.69, f+.06, f+.08, c+.28, c+.4, 'paint', '23282b')
+                for k in range(3):
+                    p.cyl(60.3+k*.12, f+.25, c, c+.09+k*.05, .042, 'paint', 'f2ede2', 10)
+                p.box(61.7, 62.4, -1.1, -.5, z, z+1.95, 'paint', 'c9ced0', skip='b')                   # drinks fridge
+                p.face([(61.76, -1.11, z+.15), (62.34, -1.11, z+.15), (62.34, -1.11, z+1.8), (61.76, -1.11, z+1.8)], 'glass', '5f7f8c', 60)
+                reams(p, 56.1, 61.5, -.47, z+1., 3, 17, ('e9dfc8', 'b5794a', '7a4a2c', 'd6b36a', '4f7a5a', 'f2ede2'))
+                p.sign('TODAY', 63.35, -.42, z+1.75, 1., 1.2, 'board', 'f4ead0', '26332d', sub='Filter coffee 20\nCold coffee 50\nVeg puff 25\nSandwich 45')
+                p.light(59.1, -4., z+2.4, 'tube', 'ffe2b8', 1.)

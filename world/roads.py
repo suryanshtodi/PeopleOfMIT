@@ -270,6 +270,12 @@ def garden_side(wide, start=0.):
     return band(wide+.4).difference(band(start)) if start else band(wide+.4)
 
 
+def tower_side():
+    """South side of the ridge road at the ends of Blocks 14 and 15: lawn directly behind the kerb, no footpath."""
+    r = next(r for r in network() if r['name'] == 'Hostel ridge road')
+    return sh.ops.substring(r['line'], 156, 252).buffer(-(r['w']/2+2.4), single_sided=True)
+
+
 @lru_cache(maxsize=1)
 def paving():
     """Named unions: asphalt, tracks, footpaths by material, paint. Shared by terrain, streets, planting and the map."""
@@ -293,7 +299,7 @@ def paving():
         if r['mat'] != 'asphalt':
             strips.setdefault(r['mat'], []).append(r['line'].buffer(r['w']/2, quad_segs=4))
     strips[RED].append(Polygon())
-    strips[RED] = [sh.union_all(strips[RED]).difference(garden_side(1.5))]
+    strips[RED] = [sh.union_all(strips[RED]).difference(garden_side(1.5).union(tower_side()))]
     open_pads = sh.union_all([place.B[k]['poly'] for k in ('Sports Park track', 'Sports Park courts', 'Sports Park hockey', 'Sports Park cricket', 'Sports Park stand', 'Older courts')])
     taken = sh.union_all([asphalt, solid.buffer(.3), Point(0, 0).buffer(RING_R)])
     for mat in ('paver_temple', RED, STRIPE, 'cobble', GREY, 'laterite'):

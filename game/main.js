@@ -27,10 +27,12 @@ bus.on('load', ({fraction, text}) => {
 const paint = () => new Promise(resolve => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(resolve); }); });
 const progress = async (fraction, text) => { bus.emit('load', {fraction, text}); await paint(); };
 
+// All parts are requested at once and created in order.
+const modules = Object.fromEntries(Object.entries(REAL).filter(([name]) => query.get(name) !== 'stub').map(([name, path]) => [name, import(path)]));
+for (const module of Object.values(modules)) module.catch(() => {});          // load() reports it
 async function load(name, ctx) {
-  if (query.get(name) !== 'stub') try {
-    const module = await import(REAL[name]);
-    return await module.create(ctx);
+  if (modules[name]) try {
+    return await (await modules[name]).create(ctx);
   } catch (error) { console.warn('Stand-in used for ' + name + ': ' + error.message); if (!/fetch|import|load/i.test(error.message)) console.error(error); }
   return (await import(`./stubs/${name}.js`)).create(ctx);
 }

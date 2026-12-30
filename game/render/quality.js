@@ -1,6 +1,6 @@
 // Quality tiers and automatic tuning from measured frame time.
 export const TIERS={
-  low:{msaa:0,fxaa:true,sharpen:.14,maxDpr:1,scale:.85,minScale:.55,cascades:[18,75],shadowSize:1024,shadowEvery:[1,3],ao:0,shafts:0,bloom:4,ssr:false,coverSize:256,coverSpan:120,
+  low:{msaa:2,fxaa:true,sharpen:.14,maxDpr:1,scale:.85,minScale:.55,cascades:[18,75],shadowSize:1024,shadowEvery:[1,3],ao:0,shafts:0,bloom:4,ssr:false,coverSize:256,coverSpan:120,
     cloudVolume:32,cloudMap:512,cloudSteps:40,cloudLight:3,cloudTiles:8,envSize:64,envEvery:160,range:.62,jobs:3,signs:90,
     grass:{radius:15,density:.9},plants:{near:16,mid:55,far:520,shadow:45},rain:1400,defines:{MIT_FAST:true,MIT_LAMPS:3}},
   medium:{msaa:2,fxaa:true,sharpen:.10,maxDpr:1.25,scale:1,minScale:.62,cascades:[15,50,160],shadowSize:1536,shadowEvery:[1,2,5],ao:1,shafts:0,bloom:5,ssr:false,coverSize:512,coverSpan:140,
@@ -24,13 +24,14 @@ export function guess(name){
   return /nvidia|geforce|radeon|apple m/i.test(name)?'high':'medium';
 }
 
-/** GPU time of whole frames, when the browser exposes it. */
+/** GPU time of whole frames where the driver answers; `ms` is 0 while it does not. Some drivers stop answering, so old questions are dropped. */
 export function gpuTimer(r){
-  const gl=r.getContext(),e=gl.getExtension('EXT_disjoint_timer_query_webgl2'),open=[],free=[];let cur=null;const t={ms:0,ok:!!e};let quiet=0;
-  t.begin=()=>{if(!e||cur||open.length>4)return;cur=free.pop()||gl.createQuery();gl.beginQuery(e.TIME_ELAPSED_EXT,cur);};
-  t.end=()=>{if(++quiet>90)t.ms=0;if(!cur)return;     // no fresh reading for a while: say so instead of repeating an old one
-    gl.endQuery(e.TIME_ELAPSED_EXT);open.push(cur);cur=null;
-    while(open.length&&gl.getQueryParameter(open[0],gl.QUERY_RESULT_AVAILABLE)){const q=open.shift(),bad=gl.getParameter(e.GPU_DISJOINT_EXT),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;free.push(q);if(!bad&&ms<500){quiet=0;t.ms=t.ms?t.ms+(ms-t.ms)*.08:ms;}}};
+  const gl=r.getContext(),e=gl.getExtension('EXT_disjoint_timer_query_webgl2'),open=[];let cur=null,frame=0,heard=0;const t={ms:0,ok:!!e};
+  t.begin=()=>{frame++;if(!e||cur||open.length>3||frame%3)return;cur=gl.createQuery();gl.beginQuery(e.TIME_ELAPSED_EXT,cur);};
+  t.end=()=>{if(cur){gl.endQuery(e.TIME_ELAPSED_EXT);open.push({q:cur,frame});cur=null;}
+    if(frame-heard>150)t.ms=0;
+    while(open.length&&(frame-open[0].frame>2)){const o=open[0],done=gl.getQueryParameter(o.q,gl.QUERY_RESULT_AVAILABLE);if(!done&&frame-o.frame<90)break;open.shift();
+      if(done&&!gl.getParameter(e.GPU_DISJOINT_EXT)){const ms=gl.getQueryParameter(o.q,gl.QUERY_RESULT)/1e6;if(ms>0&&ms<500){heard=frame;t.ms=t.ms?t.ms+(ms-t.ms)*.15:ms;}}gl.deleteQuery(o.q);}};
   return t;
 }
 
@@ -39,17 +40,17 @@ export function soften(q,t){const l=TIERS[t],o={...q};for(const k of ['msaa','ca
   if(q.msaa&&!l.msaa)o.msaa=2;                                  // leaves were built for coverage samples
   o.skipAO=!l.ao;o.skipShafts=!l.shafts;return o;}
 
-/** Dynamic resolution first, then lower amounts. Raises again only when the GPU timer proves there is room. */
+/** Dynamic resolution first, then lower amounts. Raises again when the GPU timer shows room; without a timer it tries, and waits longer after every failed try. */
 export function createTuner({frame=16.9,get,set}){
-  const s=[];let since=0,low=0,calm=0,jerk=0,warm=6;        // shaders compile and the campus loads in the first seconds
+  const s=[];let since=0,low=0,calm=0,jerk=0,tried=-1e9,wait=20,clock=0,warm=6;        // shaders compile and the campus loads in the first seconds
   return {update(dt,ms,gpu){
-    if((warm-=dt)>0)return;
+    clock+=dt;if((warm-=dt)>0)return;
     if(dt>.25&&++jerk<4){s.length=0;since=0;return;}     // a hidden tab or a level change; four in a row mean a slow machine
     if(dt<=.25)jerk=0;
     s.push(ms);since+=dt;if(since<1.4||s.length<(dt>.12?6:24))return;
-    s.sort((a,b)=>a-b);const m=s[s.length>>1];s.length=0;since=0;const {scale,min,tier}=get(),budget=tier==='low'?28:frame,   // the lowest tier aims at a steady 30 to 40 frames
-      load=gpu>0?Math.max(gpu,0):m;
-    if(m>budget*1.16){calm=0;if(scale>min+.01){set({scale:Math.max(min,scale-(m>budget*1.6?.14:.07))});low=0;}else if(++low>=3&&tier!=='low'){low=0;set({tier:ORDER[ORDER.indexOf(tier)-1]});}}
-    else{low=0;if(scale<1&&(gpu>0?load<budget*.62:m<budget*.7)&&++calm>=3){calm=0;set({scale:Math.min(1,scale+.05)});}}
+    s.sort((a,b)=>a-b);const m=s[s.length>>1];s.length=0;since=0;const {scale,min,tier}=get(),budget=tier==='low'?28:frame;   // the lowest tier aims at a steady 30 to 40 frames
+    if(m>budget*1.16){calm=0;if(clock-tried<8)wait=Math.min(300,wait*2);
+      if(scale>min+.01){set({scale:Math.max(min,scale-(m>budget*1.6?.14:.07))});low=0;}else if(++low>=3&&tier!=='low'){low=0;set({tier:ORDER[ORDER.indexOf(tier)-1]});}}
+    else{low=0;calm+=1.4;if(scale<1&&(gpu>0?gpu<budget*.62&&calm>4:m<budget*.7&&calm>4||calm>wait)){calm=0;tried=clock;set({scale:Math.min(1,scale+.05)});}}
   },reset(){warm=5;s.length=0;since=0;low=0;calm=0;}};
 }

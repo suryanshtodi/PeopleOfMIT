@@ -152,10 +152,11 @@ class H(Piece):
         m = max(0., 1-(z-z0)/.9)*self.mud*(.5+n(99)) if z0 < 2 else 0.
         return mix(c, MUD, m) if m > 0 else c
 
-    def skin(self, a, b, z0, z1, mat='plaster_old', tint=OFF, holes=(), depth=.2, reveal=None, step=2.2, tops=(),
+    def skin(self, a, b, z0, z1, mat='plaster_old', tint=None, holes=(), depth=.2, reveal=None, step=2.2, tops=(),
              foot=0., bays=None, key=None, y=0.):
         """Outside wall with real openings and streaks. `bays`=(across, up) draws lod 2 windows. foot: ground height."""
         key = int(a[0]*31+a[1]*17+b[0]*7) if key is None else key
+        tint = tint or self.wall
         with self.along(a, b) as L, self.at(0, y):
             if self.lod == 2:
                 if bays and bays[0] >= 1:
@@ -310,10 +311,11 @@ class H(Piece):
         m, t = floor or (mat, tint)
         self.face([(x0, 0, z0), (x1, 0, z0), (x1, d, z0), (x0, d, z0)], m, t)
 
-    def ledge(self, x0, x1, z, out=.45, h=.1, tint=OFF, dirt=.7, ends=True, lod1=True):
+    def ledge(self, x0, x1, z, out=.45, h=.1, tint=None, dirt=.7, ends=True, lod1=True):
         """Sunshade slab on a wall frame with the black top every slab here has."""
         if self.lod == 2 or (self.lod and not lod1):
             return
+        tint = tint or self.wall
         t = mix(tint, ALGAE, dirt)
         self.box(x0, x1, -out, 0, z, z+h, 'plaster_old', mix(tint, ALGAE, dirt*.45), skip='n' if ends else 'new', top=('concrete', t))
 
@@ -388,8 +390,9 @@ class H(Piece):
                 elif poly.intersects(cell):
                     self.flat(poly.intersection(cell), z, mat, T(i, j))
 
-    def parapet(self, poly, z, h=.9, t=.2, tint=OFF, cap=None, mat='plaster_old'):
+    def parapet(self, poly, z, h=.9, t=.2, tint=None, cap=None, mat='plaster_old'):
         """Parapet ring with streaked outside, plain inside and a dark coping."""
+        tint = tint or self.wall
         cap = cap or mix(tint, ALGAE, .55)
         if self.lod == 2:
             return
@@ -406,8 +409,9 @@ def edges(poly):
     return list(zip(cs, cs[1:]))
 
 
-def dress(p, seed, wear=.5, run=2.6, mud=.35, coat='plaster_old'):
+def dress(p, seed, wear=.5, run=2.6, mud=.35, coat='plaster_old', wall=OFF, line=RED):
     p.__class__ = H
+    p.wall, p.line = wall, line                        # wall paint, and the painted line under the windows (None = plain)
     p.coat = coat
     p.seed, p.wear, p.run, p.mud = seed, wear, run, mud
     return p
@@ -437,8 +441,10 @@ def old_windows(L, floors=range(3), pitch=2.05, margin=.9, **kw):
             for f in floors for i in range(n)]
 
 
-def old_wall(p, a, b, z1=EAVE, skip=(), pipes=True, ledges=2, tint=OFF, **kw):
-    """One long wall: evenly spaced timber windows, black-topped sunshades, red sill bands, downpipes."""
+def old_wall(p, a, b, z1=EAVE, skip=(), pipes=True, ledges=2, tint=None, ends=(0, 0), **kw):
+    """One long wall: evenly spaced timber windows set back under solid bands .42 m proud of the wall, a painted line on each
+    sill and downpipes over the bands (photos 6338 and 2018). ends: 1 where the wall meets the next one at an outer corner."""
+    tint, D = tint or p.wall, .42
     L = hypot(b[0]-a[0], b[1]-a[1])
     holes = [o for o in old_windows(L) if not any(s0 < o['x1'] and o['x0'] < s1 for s0, s1 in skip)]
     n = max(1, round((L-1.8)/2.05))
@@ -449,13 +455,25 @@ def old_wall(p, a, b, z1=EAVE, skip=(), pipes=True, ledges=2, tint=OFF, **kw):
         for f in range(3):
             z = FL+f*HA
             if f < ledges:
-                p.ledge(0, L, z+2.42)
-            p.stripe(0, L, z+.8, z+.92, RED, .025)
+                za, zb, u0, u1 = z+2.42, z+HA+.93, -D*ends[0], L+D*ends[1]
+                if p.lod:
+                    p.face([(u0, -D, za), (u1, -D, za), (u1, -D, zb), (u0, -D, zb)], 'plaster_old', tint)
+                else:
+                    p.skin((u0, -D), (u1, -D), za, zb, tint=tint, step=1.8, key=f+int(a[0])+71)
+                p.face([(0, 0, za), (L, 0, za), (u1, -D, za), (u0, -D, za)], 'plaster', mul(tint, .72))
+                p.face([(u0, -D, zb), (u1, -D, zb), (L, 0, zb+.02), (0, 0, zb+.02)], 'concrete', mix(tint, ALGAE, .3+.6*p.wear))
+                for e, x, y0, y1 in ((ends[0], 0, 0, -D), (ends[1], L, -D, 0)):
+                    if not e:
+                        p.face([(x, y0, za), (x, y1, za), (x, y1, zb), (x, y0, zb)], 'plaster', mul(tint, .9))
+                if p.line:
+                    p.stripe(u0, u1, zb-.13, zb, p.line, D+.02)
+        if p.line:
+            p.stripe(0, L, FL+.8, FL+.92, p.line, .025)
         if pipes and p.lod == 0:
             for k in range(1, int(L/6.2)+1):
                 x = .9+(L-1.8)*round(k*3)/n
                 if x < L-.4 and not any(s0 < x < s1 for s0, s1 in skip):
-                    p.pipe(x, .2, z1-.2, y=-.1, r=.05)
+                    p.pipe(x, .2, z1-.2, y=-D-.08, r=.05, tint=mul(tint, .93))
         if p.lod == 0:
             p.box(0, L, -.05, 0, -2, .32, 'concrete', mix('8a7a68', MUD, .5), skip='nb')
 
@@ -495,7 +513,7 @@ def ring_roof(p, W, D, court, clip, zr):
     p.floor_grid(rect2(c0, d0, c1, d1).difference(lip), EAVE+.12, 'concrete', '7f7c72', 2.5, .25)
     if p.lod == 2:
         return
-    p.prism(rect2(e0, e1, e2, e3).difference(lip), EAVE-.12, EAVE+.121, 'plaster_old', mix(OFF, ALGAE, .45), top=False, bottom=True)
+    p.prism(rect2(e0, e1, e2, e3).difference(lip), EAVE-.12, EAVE+.121, 'plaster_old', mix(p.wall, ALGAE, .45), top=False, bottom=True)
     for k in range(4):
         m = (k+1) % 4
         for ring, s in ((O, 1),):
@@ -524,13 +542,13 @@ def ring_roof(p, W, D, court, clip, zr):
 def court_side(p, L, k, stairs_at=None):
     """Galleries on one side of the court. Frame: x along the court edge, the court is at -y, rooms behind y = 2."""
     n = max(2, round(L/3.2))
-    room = mul(OFF, .98)
+    room = mul(p.wall, .98)
     for f in range(3):
         z = FL+f*HA
         gap = (L/2-1, L/2+1) if f == 0 else None
         spans = [(0, gap[0]), (gap[1], L)] if gap else [(0, L)]
         if p.lod == 2:
-            p.face([(0, 0, z-.3), (L, 0, z-.3), (L, 0, z+1), (0, 0, z+1)], 'plaster_old', mul(OFF, .95))
+            p.face([(0, 0, z-.3), (L, 0, z-.3), (L, 0, z+1), (0, 0, z+1)], 'plaster_old', mul(p.wall, .95))
             p.face([(0, .3, z+1), (L, .3, z+1), (L, .3, z+2.85), (0, .3, z+2.85)], 'paint', '4a4640')
             continue
         # back wall with doors and small barred windows
@@ -548,14 +566,14 @@ def court_side(p, L, k, stairs_at=None):
             p.face([(-2, 2, z), (0, 0, z), (L, 0, z), (L+2, 2, z)][::1], 'floor_tile', 'b3aca0')
             p.stripe(-2, L+2, z, z+.15, '6b4038', -1.985)
             if True:
-                p.face([(-2, 2, z+3), (L+2, 2, z+3), (L, 0, z+3), (0, 0, z+3)], 'plaster', mul(OFF, .8))
-            p.face([(0, .22, z+2.75), (0, .22, z+3), (L, .22, z+3), (L, .22, z+2.75)][::-1], 'plaster', mul(OFF, .7))
+                p.face([(-2, 2, z+3), (L+2, 2, z+3), (L, 0, z+3), (0, 0, z+3)], 'plaster', mul(p.wall, .8))
+            p.face([(0, .22, z+2.75), (0, .22, z+3), (L, .22, z+3), (L, .22, z+2.75)][::-1], 'plaster', mul(p.wall, .7))
         # slab edge and beam, streaked
-        p.skin((0, 0), (L, 0), z+2.75, z+3.15, tint=OFF, key=k*10+f+3)
+        p.skin((0, 0), (L, 0), z+2.75, z+3.15, tint=None, key=k*10+f+3)
         if f == 0:
             p.face([(0, 0, -1), (L, 0, -1), (L, 0, z), (0, 0, z)], 'concrete', mix('8f8878', ALGAE, .35))
         for a, b in spans:
-            p.skin((a, 0), (b, 0), z, z+.78, tint=OFF, key=k*10+f+6)
+            p.skin((a, 0), (b, 0), z, z+.78, tint=None, key=k*10+f+6)
             p.face([(a, 0, z+.78), (b, 0, z+.78), (b, 0, z+1), (a, 0, z+1)], 'paint', MAROON)
             if p.lod == 0:
                 t = [mix(MAROON, 'b58a3c', .5*max(0, h01(p.seed, k, f, i, a)-.5)) for i in range(4)]
@@ -566,9 +584,9 @@ def court_side(p, L, k, stairs_at=None):
             if gap and gap[0]-.1 < x < gap[1]+.1:
                 continue
             if p.lod == 0:
-                p.box(x-.13, x+.13, 0, .24, z+1, z+2.75, 'plaster_old', OFF, skip='tb')
+                p.box(x-.13, x+.13, 0, .24, z+1, z+2.75, 'plaster_old', p.wall, skip='tb')
             else:
-                p.face([(x-.13, 0, z+1), (x+.13, 0, z+1), (x+.13, 0, z+2.75), (x-.13, 0, z+2.75)], 'plaster_old', OFF)
+                p.face([(x-.13, 0, z+1), (x+.13, 0, z+1), (x+.13, 0, z+2.75), (x-.13, 0, z+2.75)], 'plaster_old', p.wall)
         if p.lod == 0:
             for i in range(n):
                 if h01(p.seed, k, f, i, 3) < (.75 if f else .3) and not (gap and abs(L*(i+.5)/n-L/2) < 1.7):
@@ -597,6 +615,8 @@ OLD = {  # corner vertex, angle, mirrored, W, D, court (x0, y0, x1, y1), road bo
     '4': ((-1.1, 85.3), 191.4, 1, 35., 44., (6.9, 6.9, 28.1, 37.3), 3., .45, 14),
     '5': ((32.7, -77.7), 11.1, 0, 34.5, 44.5, (8.6, 8.7, 25.8, 35.8), 3.3, .5, 15),
     '6': ((39.9, -92.7), 191.0, 1, 32., 42.9, (8., 8., 24., 34.9), 5.9, .85, 16)}
+# wall paint, line under the windows (None: plain), wear, coat. Owner, Dec 2026: 5 is white and plain, 6 is cream with brown lines.
+PAINT = {'5': ('eeece6', None, .16, 'plaster'), '6': ('e9dcc0', '8a4c35', .18, 'plaster')}
 ARMS = {'5': [(34.5, 56.6, 8.2, 14.9)], '6': [(32., 38.4, 2.8, 6.4), (38.2, 53.2, 1.6, 7.8)]}
 T, BOX = 6.2, 6.4
 
@@ -615,16 +635,17 @@ def old_frame(p, n):
 def old_block(p, lod, n):
     """x runs along the entrance side, y away from it; the road is on the low-x side."""
     _, _, _, W, D, court, P, wear, seed = OLD[n]
-    dress(p, seed, wear*.9, 2.6, .45)
+    wall, line, wear, coat = PAINT.get(n, (OFF, RED, wear*.9, 'plaster_old'))
+    dress(p, seed, wear, 2.6, .45 if wear > .3 else .25, coat, wall, line)
     c0, d0, c1, d1 = court
     top = 12.4
     arms = ARMS.get(n, [])
     with old_frame(p, n):
         # wings
-        old_wall(p, (0, D), (0, T+BOX))
-        old_wall(p, (T, 0), (W, 0))
-        old_wall(p, (W, 0), (W, D), skip=[(a[2]-.3, a[3]+.3) for a in arms if a[0] < W+.1])
-        old_wall(p, (W, D), (0, D))
+        old_wall(p, (0, D), (0, T+BOX), ends=(1, 0))
+        old_wall(p, (T, 0), (W, 0), ends=(0, 1))
+        old_wall(p, (W, 0), (W, D), ends=(1, 1), skip=[(a[2]-.3, a[3]+.3) for a in arms if a[0] < W+.1])
+        old_wall(p, (W, D), (0, D), ends=(1, 1))
         ring_roof(p, W, D, court, rect2(-2, -2, T, T).union(rect2(-2, T-.1, .02, T+BOX)), EAVE+1.7)
         # court
         for k, (a, b) in enumerate((((c0, d0), (c0, d1)), ((c0, d1), (c1, d1)), ((c1, d1), (c1, d0)), ((c1, d0), (c0, d0)))):
@@ -664,8 +685,9 @@ def gable_box(p, n, P):
         with p.along(a, b) as L:
             for f in range(3):
                 z = FL+f*HA
-                p.ledge(0, L, z+2.42, .5, dirt=.85)
-                p.stripe(0, L, z+.8, z+.92, RED, .025)
+                p.ledge(0, L, z+2.42, .5, dirt=.85 if p.wear > .5 else .45)
+                if p.line:
+                    p.stripe(0, L, z+.8, z+.92, p.line, .025)
     a, b = (-P, B1), (-P, B0)
     xs = BOX-1.35
     slots = [dict(x0=xs-.18, x1=xs+.18, z0=1.35+k*1.05, z1=1.71+k*1.05, d=.25, kind='blank') for k in range(9)]
@@ -677,7 +699,7 @@ def gable_box(p, n, P):
                     p.recess(o['x0'], o['x1'], o['z0'], o['z1'], .25, 'plaster', '6d5a50')
                 else:
                     p.face([(o['x0'], 0, o['z0']), (o['x1'], 0, o['z0']), (o['x1'], 0, o['z1']), (o['x0'], 0, o['z1'])], 'paint', '4a3a34')
-                p.frame(o['x0']-.12, o['x1']+.12, o['z0']-.12, o['z1']+.12, .12, RED, .1)
+                p.frame(o['x0']-.12, o['x1']+.12, o['z0']-.12, o['z1']+.12, .12, p.line or mul(p.wall, .86), .1)
             p.sign(f'BLOCK-{n}', 2.35, -.12, 5.15, 2.7, .82, bg='765130', fg='efe6d2')
             if p.lod == 0:
                 p.box(.98, 3.72, -.09, 0, 4.72, 5.58, 'paint', '6b4a2c', skip='n')
@@ -714,7 +736,7 @@ def stair_tower(p, n, top):
         p.wear = w0
         return
     with p.along((0, T), (0, 0)) as L:
-        p.frame(L/2-1.95, L/2+1.95, 4.7, 9.05, .16, mix(RED, '3a2a26', .3), .09)
+        p.frame(L/2-1.95, L/2+1.95, 4.7, 9.05, .16, mix(p.line, '3a2a26', .3) if p.line else mul(p.wall, .86), .09)
         p.face([(L/2-.75, -.03, 10.95), (L/2+.95, -.03, 10.95), (L/2+.95, -.03, 11.35), (L/2-.75, -.03, 11.35)], 'paint', '6e4f38')
         if p.lod == 0:
             p.box(0, L, -.05, 0, -2, .32, 'concrete', mix('8a7a68', MUD, .5), skip='nb')
@@ -725,11 +747,11 @@ def stair_tower(p, n, top):
             d = 1.6
             zf = FL if i == 0 else (z1 if i == 1 else z2)
             red = i == 0
-            p.recess(X0, X1, zf, b, d, 'floor_tile' if red else 'plaster', dark if red else mul(OFF, .93),
+            p.recess(X0, X1, zf, b, d, 'floor_tile' if red else 'plaster', dark if red else mul(p.wall, .93),
                      ('granite', 'e6b8a6') if red else ('concrete', 'a8a295'), back=not red)
             if i:
-                p.face([(X1, .14, zf), (X0, .14, zf), (X0, .14, a), (X1, .14, a)], 'plaster', mul(OFF, .7))
-                p.face([(X0, 0, a), (X1, 0, a), (X1, .14, a), (X0, .14, a)], 'concrete', mix(OFF, ALGAE, .6))
+                p.face([(X1, .14, zf), (X0, .14, zf), (X0, .14, a), (X1, .14, a)], 'plaster', mul(p.wall, .7))
+                p.face([(X0, 0, a), (X1, 0, a), (X1, .14, a), (X0, .14, a)], 'concrete', mix(p.wall, ALGAE, .6))
                 if p.lod == 0:
                     p.face([(2.4, d-.02, zf+.9), (3.2, d-.02, zf+.9), (3.2, d-.02, zf+2), (2.4, d-.02, zf+2)], 'paint', '2b2826')
                     with p.at(0, d):
@@ -823,7 +845,7 @@ def service_arm(p, x0, x1, y0, y1, top, k):
     p.floor_grid(box, top, 'concrete', '858177')
     p.parapet(box, top, .5)
     if p.lod < 2:
-        p.band(box, top+.35, top+.5, .06, 'paint', RED)
+        p.band(box, top+.35, top+.5, .06, 'paint', p.line or mul(p.wall, .8))
     if p.lod == 0:
         p.tank((x0+x1)/2, (y0+y1)/2, top, .7, 1.3)
     p.wear = w0

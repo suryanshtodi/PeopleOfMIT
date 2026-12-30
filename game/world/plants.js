@@ -46,7 +46,7 @@ export function leafMaterial(msaa,uniforms,vertPars,placeFn,normalFn,fragPars,co
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+vertPars).replace('#include <beginnormal_vertex>',`vec3 objectNormal=${normalFn};`).replace('#include <begin_vertex>',`vec3 transformed=${placeFn};`);
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+fragPars)
       .replace('#include <map_fragment>',colour+(msaa?'\ndiffuseColor.a=clamp((pa-.5)/max(fwidth(pa),.001)+.5,0.,1.);if(diffuseColor.a<=0.)discard;':'\nif(pa<.5)discard;diffuseColor.a=1.;'))
-      .replace('#include <alphatest_fragment>','').replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+      .replace('#include <alphatest_fragment>','').replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal+vec3(0.,1e-4,0.));vec3 nonPerturbedNormal=normal;')
       .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=pAo;reflectedLight.directDiffuse*=mix(.55,1.,pAo);');
   };
   return m;

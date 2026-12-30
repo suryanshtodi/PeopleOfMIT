@@ -18,7 +18,8 @@ export function createShadows(ctx,q){
     return {shadow,name:'cascade'};};
   const cams=q.cascades.map(R=>{const c=new T.OrthographicCamera(-R,R,R,-R,0,DEPTH*2);c.matrixAutoUpdate=false;return c;});
   const lights=cams.map((c,i)=>caster(c,atlas,res,i,two));
-  G.mShadow.value=depth;G.mShP.value.set(n,res*2,1.5,rows);
+  G.mShadow.value=depth;G.mShP.value.set(n,res*2,q.defines.MIT_FAST?2.6:1.9,rows);     // offset along the normal in texels: at least the reach of the filter
+  r.initRenderTarget(atlas);
   const basis=new T.Matrix4();
   function aim(d){dir.copy(d);right.set(0,0,1).cross(dir);if(right.lengthSq()<1e-4)right.set(1,0,0);right.normalize();up.crossVectors(dir,right).normalize();
     // x, y in metres across the light, z 0..1 from far upstream to far downstream
@@ -39,7 +40,7 @@ export function createShadows(ctx,q){
   const cLight=caster(cCam,cRT,cs,0,new T.Vector2(1,1)),still=new T.Camera();still.layers.set(STATIC);
   const toHeight=new Pass('uniform highp sampler2D tD;void main(){float d=texture(tD,vec2(uv.x,1.-uv.y)).r;o=vec4(d>=1.?-60.:'+top.toFixed(1)+'-d*'+(top-bottom).toFixed(1)+',0.,0.,1.);}',{tD:{value:cRT.depthTexture}});
   let cx=1e9,cz=1e9,cv=-1,cAt=-1e9,pending=false,frame=0,want=0;
-  G.mCover.value=heights.texture;
+  r.initRenderTarget(cRT);r.initRenderTarget(heights);G.mCover.value=heights.texture;  // exist even if nothing casts a shadow yet
   const sm=r.shadowMap,draw=sm.render;sm.enabled=true;sm.type=T.PCFShadowMap;
   const S={passes:0,force:true,atlas,heights,enabled:true,coverVersion:0};
   sm.render=(list,sc,cam)=>{

@@ -43,7 +43,7 @@ export async function create(ctx){
     dispose(){for(const p of [sky,shadows,post,lamps,stream,...parts])p?.dispose?.();}};
   let cpu=0;const info={calls:0,triangles:0};r.info.autoReset=false;
   /** Compile the materials of these meshes in the background, so that their first frame does not stall. */
-  gfx.warm=async(...meshes)=>{const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,scene);r.setRenderTarget(old);await wait;};
+  gfx.warm=async(...meshes)=>{post.resize();const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,scene);r.setRenderTarget(old);await wait;};
   const probe=new T.BufferGeometry();probe.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));
   const warmWorld=()=>gfx.warm(...Object.values(mats).map(m=>{const o=new T.Mesh(probe,m);o.receiveShadow=true;return o;}),...post.passes().map(m=>new T.Mesh(probe,m)));
   /** Another tier. `soft` changes amounts only and is safe while playing; a full change recompiles shaders in the background with the last image standing. */

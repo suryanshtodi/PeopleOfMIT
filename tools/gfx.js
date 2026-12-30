@@ -13,7 +13,7 @@ const bus={on:(k,f)=>{(lists[k]??=[]).push(f);return ()=>{};},emit:(k,d)=>{for(c
 const rain=one('rain',0),clock={hour:one('t',16),weather:{rain,wet:one('wet',Math.min(1,rain*1.6)),cloud:one('cloud',rain?.6+.4*rain:.32),wind:one('wind',.2+.5*rain),thunder:one('thunder',0)},strike:q.has('strike')?{id:1,age:one('strike',.05),bearing:one('bearing',0),distance:one('far',900)}:null,now:()=>Date.now()};
 if(!q.has('q')&&q.has('shot'))q.set('q','high');
 const ctx={T,scene,camera,renderer:r,canvas,bus,clock,query:q,settings:{values:{quality:q.get('q')||'auto'}},width:innerWidth,height:innerHeight};
-const gfx=window.gfx=await create(ctx);window.ctx=ctx;
+const gfx=window.gfx=await create(ctx);window.ctx=ctx;if(q.has('noshadow'))gfx.shadows().enabled=false;
 const up=([e,n,z])=>new T.Vector3(e,z,-n);let to=new T.Vector3(0,3,0);
 const names=(q.get('p')||'').split(',').filter(Boolean),match=p=>names.some(n=>n.endsWith('*')?p.n.startsWith(n.slice(0,-1)):n===p.n);
 if(q.has('from')){const f=num('from');if(q.has('eye'))f[2]=(f[2]||1.7)+gfx.groundHeight(f[0],-f[1]);camera.position.copy(up(f));const t=num('to',[0,0,3]);if(q.has('eye'))t[2]=(t[2]??1.7)+gfx.groundHeight(t[0],-t[1]);to=up(t);}

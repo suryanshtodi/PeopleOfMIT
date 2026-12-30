@@ -190,7 +190,7 @@ if(mLampP.w>0.){
 #if defined( RE_IndirectDiffuse )
 { float k=mix(mAmb.y,1.,mVis)*mAmb.x;
 #ifndef STANDARD // these have no environment map, so give them the average sky
-  irradiance+=PI*mix(textureLod(mSky,vec2(.25,.62),0.).rgb,textureLod(mSky,vec2(.75,.8),0.).rgb,.5)*(.65+.35*mNw.y);
+  {vec3 sa=mix(textureLod(mSky,vec2(.25,.62),0.).rgb,textureLod(mSky,vec2(.75,.8),0.).rgb,.5);irradiance+=PI*mix(vec3(dot(sa,vec3(.2126,.7152,.0722))),sa,.42)*(.65+.35*mNw.y);}
 #endif
   iblIrradiance=mix(vec3(dot(iblIrradiance,vec3(.2126,.7152,.0722))),iblIrradiance,.66);   // light bounced between walls and ground is less blue than the open sky
   iblIrradiance=iblIrradiance*k+vec3(1.,.86,.66)*mAmb.z*(1.-mVis*.75);irradiance*=k; }

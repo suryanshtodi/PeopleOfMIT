@@ -156,17 +156,17 @@ if(material.roughness<.34&&mNw.y>.7&&length(vRel)<90.){
   const GLASS=/*glsl*/`
 M_FADE
 int L=int(vL+.5);vec3 Nw=normalize(vNo),Wp=vRel+cameraPosition,V=normalize(-vRel);vec2 m=vM;float far=length(vRel);
-mat3 F=mFrame(Nw,m);float wall=0.,frame=0.;vec3 tint=vTint.rgb;
+mat3 F=mFrame(Nw,m);float wall=0.,frame=0.,ta=floor(vTint.a*255.+.5);vec3 tint=vTint.rgb; // ta: seed of the window, rounded because interpolation wobbles
 vec2 bay=vec2(1.35,1.6);
 if(L==${id.windows}){ // repeated facade: one texture unit is one bay across and one floor up
   vec2 f=fract(m),w=max(fwidth(m),vec2(1e-4)),lo=vec2(.17,.29),hi=vec2(.83,.80);
   vec2 a=smoothstep(lo-w,lo+w,f)*(1.-smoothstep(hi-w,hi+w,f));float in_=mix(a.x*a.y,.34,smoothstep(.35,.9,max(w.x,w.y)));
   wall=1.-in_;vec2 g=abs(f-.5);frame=in_*(1.-smoothstep(.012,.012+w.x*1.5,g.x));tint=vec3(.10,.15,.18);m*=vec2(3.2,3.3);
 }
-vec2 cell=floor(m/bay),jit=mHash2(cell+floor(vTint.a*255.))-.5;
+vec2 cell=floor(m/bay),jit=mHash2(cell+ta)-.5;
 vec3 vt=vec3(dot(V,F[0]),dot(V,F[1]),max(dot(V,Nw),.02));
 // a furnished room behind the pane, by intersecting the view ray with a box
-vec3 room=vec3(3.6,3.15,4.6);vec2 rc=floor(m.xy/room.xy);float rh=mHash(rc+floor(vTint.a*255.)*.71);
+vec3 room=vec3(3.6,3.15,4.6);vec2 rc=floor(m.xy/room.xy);float rh=mHash(rc+ta*.71);
 vec3 ro=vec3(m-rc*room.xy,0.),rd=vec3(-vt.xy,vt.z);
 vec3 tt=abs((mix(vec3(0.),room,step(vec3(0.),rd))-ro)/(rd+sign(rd+1e-6)*1e-4));float te=min(tt.x,min(tt.y,tt.z));vec3 hp=ro+rd*te;
 vec3 wallc=mix(vec3(.62,.58,.50),vec3(.50,.56,.58),rh),rcol=te==tt.z?wallc*.75:te==tt.y?(rd.y>0.?vec3(.7):vec3(.26,.21,.17)):wallc*.55;
@@ -175,7 +175,7 @@ if(te==tt.z){vec2 h=hp.xy/room.xy;rcol*=mix(1.,.45,step(abs(h.x-.32),.14)*step(h
 rcol*=1.-.45*hp.z/room.z;
 float drape=step(.52,fract(rh*7.3)),dw=.18+.32*fract(rh*3.7),cx=ro.x/room.x;float cu=drape*max(step(cx,dw),step(1.-dw,cx));
 rcol=mix(rcol,mix(vec3(.58,.50,.38),vec3(.36,.42,.48),fract(rh*5.1))*(.75+.25*sin(m.x*26.)),cu);lamp*=1.-cu;
-float seed=vTint.a>.998?mHash(rc*1.7+3.1):fract(vTint.a*255./254.*13.7+rh);
+float seed=vTint.a>.998?mHash(rc*1.7+3.1):fract(ta/254.*13.7+rh);
 float lit=step(vTint.a>.998?.70:.46,seed)*mNight;vec3 lc=mix(vec3(1.,.66,.34),vec3(.82,.93,1.),step(.55,fract(seed*17.)));
 vec3 inside=rcol*(mAmb.w*vec3(.95,1.,1.05)+lit*lc*(cu>.5?.34:.55))+lamp*lit*lc*3.;
 inside*=mix(1.,.0,smoothstep(150.,420.,far)*(1.-lit)*.5);

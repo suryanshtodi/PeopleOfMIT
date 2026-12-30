@@ -365,7 +365,7 @@ def tower(p, lod, n):
     dress(p, seed, wear, 5., .2, 'plaster')
     global CREAM_, STRIP, TAN, BAND             # 14 is a shade cooler than the other three
     p.porch = SALMON if n == '14' else 'b25a4e'
-    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22') if n == '14' else ('efe4ca', 'e3cda4', 'cda17c', 'd9a840')
+    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'd6a470', 'dcab35') if n == '14' else ('efe4ca', 'e3cda4', 'cd9f6c', 'd9a840')
     p.low = n in LOW
     p.tan, p.dark = tan, dark
     poly = sh.orient_polygons(place.get(f'{n}th Block')['poly'])
@@ -721,11 +721,11 @@ def hung_porch(p, n, north):
         for x in (s*1.6, s*5.2):
             p.light(x, Y*.5, z-.08, 'tube', 'ffe9c8', 1.)
         for u0, u1, w0, w1 in ((X0, X1, Y-.02, Y-.02), (X0-.02, X0-.02, 0., Y), (X1+.02, X1+.02, Y, 0.)):      # strings of warm lamps along the edges
-            n = max(8, round(hypot(u1-u0, w1-w0)*3.4))
+            n = max(8, round(hypot(u1-u0, w1-w0)*5.5))
             for k in range(n):
                 x, y = u0+(u1-u0)*(k+.5)/n, w0+(w1-w0)*(k+.5)/n
                 dx, dy = (.02, 0) if u0 != u1 else (0, .02 if w1 > w0 else -.02)
-                d = .14+.34*h01(k, 5, int(w0*9))
+                d = .2+.4*h01(k//2, 5, int(w0*9))
                 p.face([(x-dx, y-dy, z-d), (x+dx, y+dy, z-d), (x+dx, y+dy, z), (x-dx, y-dy, z)], 'glow', 'f2c45a', a=200)
         p.light((X0+X1)/2, Y-.1, z-.2, 'string', 'ffc860', 1.)
         far = 17. if not north else 14.

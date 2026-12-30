@@ -82,6 +82,13 @@ for(const [name,source] of files){
   let bytes=await readFile(source);
   if(name==='index.html')bytes=Buffer.from(bytes.toString().replaceAll('href="/"','href="/play"').replaceAll('href="/home"','href="/"'));
   if(name==='play.html')bytes=Buffer.from(bytes.toString().replace('<body>','<body data-hosted>').replace('href="/home"','href="/"'));
+  if(name==='play.html'&&HOSTED_GAME==='new'){
+    // The browser would find these files one import after another; the list lets it fetch them together.
+    const main='<link rel="modulepreload" href="/game/main.js">',page=bytes.toString();
+    if(!page.includes(main))throw Error('game.html has lost its preload line');
+    const modules=[...files.keys()].filter(f=>/^(game|shared)\/.*\.m?js$/.test(f)&&!/^game\/stubs\/|\/worker\.js$|^game\/main\.js$/.test(f)||f==='three/build/three.core.js');
+    bytes=Buffer.from(page.replace(main,[main,...modules.map(f=>`<link rel="modulepreload" href="/${f}">`)].join('\n  ')));
+  }
   if(name.endsWith('.html')){
     for(const [,body] of bytes.toString().matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)){
       if(body)hashes.add("'sha256-"+createHash('sha256').update(body.replaceAll('\r\n','\n')).digest('base64')+"'");
