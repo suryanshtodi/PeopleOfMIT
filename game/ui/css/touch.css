@@ -1,0 +1,45 @@
+/* ---- Thumbs ---- */
+#ui .pads{position:absolute;inset:0;transition:opacity var(--move)}
+#ui[data-cover] .pads,#ui[data-photo] .pads{opacity:0;visibility:hidden}
+#ui .st-stick{position:absolute;left:calc(1.1rem + env(safe-area-inset-left));bottom:calc(1.3rem + env(safe-area-inset-bottom));width:8.4rem;height:8.4rem;border-radius:50%;touch-action:none;pointer-events:auto;-webkit-user-select:none;user-select:none}
+#ui .st-stick span{position:absolute;inset:0;border-radius:50%;border:.18rem solid #f8f9f2d9;background:#07251d59;box-shadow:0 0 0 1.5px #07251d99,inset 0 0 0 1.5px #07251d99}
+#ui .st-stick.push span{border-style:dashed;border-color:var(--sodium)}
+#ui .st-stick i{position:absolute;left:50%;top:50%;width:3.5rem;height:3.5rem;margin:-1.75rem 0 0 -1.75rem;border-radius:50%;background:var(--paint);box-shadow:inset 0 -.25rem 0 #aab4a6,0 0 0 1.5px #07251d99;will-change:transform}
+#ui .tb{position:absolute;display:grid;place-items:center;border-radius:50%;pointer-events:auto;touch-action:none;color:var(--paint);background:#0d3b2ecc;box-shadow:inset 0 0 0 .14rem #f8f9f2d9,0 0 0 1.5px #07251d99}
+#ui .tb .ico{font-size:1.45rem}
+#ui .tb:active,#ui .tb[aria-pressed=true],#ui .tb.down{background:var(--paint);color:var(--ink)}
+#ui .st-jump{right:calc(1.2rem + env(safe-area-inset-right));bottom:calc(1.5rem + env(safe-area-inset-bottom));width:4.7rem;height:4.7rem}
+#ui .st-run{right:calc(6.7rem + env(safe-area-inset-right));bottom:calc(1.1rem + env(safe-area-inset-bottom));width:3.7rem;height:3.7rem}
+#ui .horn{right:calc(1.2rem + env(safe-area-inset-right));bottom:calc(1.5rem + env(safe-area-inset-bottom));width:4.7rem;height:4.7rem}
+#ui .wave{right:calc(1.2rem + env(safe-area-inset-right));bottom:calc(7.2rem + env(safe-area-inset-bottom))}
+#ui .tb.tiny{width:max(2.9rem,44px);height:max(2.9rem,44px)}#ui .tb.tiny .ico{font-size:1.15rem}
+#ui .quick{position:absolute;right:var(--sr);top:var(--st);display:flex;gap:.55rem}
+#ui .quick .tb{position:static}
+#ui .beats{position:absolute;inset:auto 0 calc(1.2rem + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 calc(1.2rem + env(safe-area-inset-left)) 0 calc(1.2rem + env(safe-area-inset-right))}
+#ui .beat{pointer-events:auto;touch-action:none;width:min(9.5rem,40vw);height:min(9.5rem,34vh);border-radius:.35rem;background:var(--kerb);color:#fff;font:800 1.5rem/1 var(--sign);font-stretch:80%;box-shadow:inset 0 -.5rem 0 #07503a,0 0 0 1.5px #07251d}
+#ui .beat:last-child{background:var(--paint);color:var(--ink);box-shadow:inset 0 -.5rem 0 #aab4a6,0 0 0 1.5px #07251d}
+#ui .beat.down{transform:translateY(.3rem);box-shadow:inset 0 -.1rem 0 #0006,0 0 0 1.5px #07251d}
+#ui .turnhint{position:absolute;left:50%;top:44%;transform:translateX(-50%);width:min(17rem,80vw);display:grid;grid-template-columns:auto 1fr;gap:.5rem .8rem;align-items:center;padding:.9rem 1rem 1.2rem;pointer-events:auto;font-weight:600}
+#ui .turnhint .ico{font-size:1.4rem}#ui .turnhint .btn{grid-column:1/-1}
+
+/* With touch the clock steps aside for the menu buttons, and the prompt sits next to the right thumb. */
+#ui.touch .clock{right:calc(var(--sr) + 11rem)}
+#ui.touch .clock .board{padding:.45rem .7rem;font-size:1.05rem}
+#ui.touch .clock .phase{display:none}
+#ui.touch .prompt{left:auto;right:calc(1.2rem + env(safe-area-inset-right));bottom:calc(7.4rem + env(safe-area-inset-bottom));transform:none;justify-items:end;margin-right:3.6rem;max-width:min(17rem,62vw)}
+#ui.touch .prompt button{min-height:3rem;padding-inline:.95rem 1.2rem}
+#ui.touch .slips{top:calc(var(--st) + 3.7rem)}
+#ui.touch .breath{bottom:calc(var(--sb) + 1.2rem)}
+#ui.touch .mini{left:var(--sl);top:calc(var(--st) + 2.6rem);bottom:auto;scale:.72;transform-origin:0 0}
+#ui.touch .steps{right:auto;left:50%;translate:-50% 0;bottom:auto;top:calc(var(--st) + 7rem)}
+#ui.touch .going{bottom:auto;top:calc(var(--st) + 4rem)}
+@media (max-width:640px){
+  #ui.touch .clock{right:auto;left:var(--sl);top:calc(var(--st) + 1.9rem)}
+  #ui.touch .place{max-width:calc(100vw - 13.5rem)}
+  #ui.touch .place .now .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ui.touch .compass{top:calc(var(--st) + 5rem);left:50%;width:15rem;margin-left:-7.5rem}
+  #ui.touch .slips{top:calc(var(--st) + 9rem);right:50%;transform:translateX(50%);justify-items:center;width:min(22rem,90vw)}
+  #ui.touch .lost{top:calc(var(--st) + 8.8rem)}
+  #ui.touch .steps{top:calc(var(--st) + 10rem)}
+  #ui.touch .mini{top:calc(var(--st) + 9rem)}
+}

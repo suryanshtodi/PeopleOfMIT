@@ -303,9 +303,9 @@ def clay_tile():
     s = source('clay_roof_tiles_03')
     g = lum(s['c']); g = np.clip(g/blur(g, 40), .4, 1.7)
     t = pick(ids, 6, 3)
-    c = hexlin('b0593a')*(1-.5*t[..., :1])+hexlin('8c3f2b')*.5*t[..., :1]
+    c = hexlin('a27464')*(1-.5*t[..., :1])+hexlin('7d5244')*.5*t[..., :1]
     c = c*(.80+.42*t[..., 1:2])*(g**.5)[..., None]*(1+.07*fbm(4, 18))[..., None]
-    black = np.clip(fbm(55, 60, 6, aniso=(1, .55))-.55, 0, 1)[..., None]
+    black = np.clip(fbm(55, 60, 6, aniso=(1, .55))-.47, 0, 1)[..., None]
     c = c*(1-.72*np.minimum(black, .9))+hexlin('2f2a25')*.72*np.minimum(black, .9)
     shade = np.clip(v/.10, 0, 1)
     ao = np.clip(.35+.65*shade, 0, 1)*np.clip(.72+.3*prof, .5, 1)
@@ -328,10 +328,10 @@ L = {
     'plaza_stone':  (plaza_stone, 16, 1, 1),
     'paver_red':    (lambda: scan('brick_pavement', '7c5249', flat=.65, contrast=.8, sat=.55, bump=1., rough=(.60, .88)), 32, 0, .8),
     'paver_grey':   (paver_grey, 26, 0, .8),
-    'asphalt':      (lambda: scan('asphalt_04', '6b6a69', flat=.75, contrast=1.05, sat=.35, bump=1.2, rough=(.74, .96)), 16, 1, 1),
+    'asphalt':      (lambda: scan('asphalt_04', '7d7872', flat=.75, contrast=1.05, sat=.35, bump=1.2, rough=(.74, .96)), 16, 1, 1),
     'cobble':       (lambda: scan('cobblestone_floor_08', '8f877c', flat=.5, contrast=.9, sat=.8, rough=(.6, .9)), 32, 0, .6),
-    'grass':        (lambda: scan('Grass004', '5f7a33', flat=.8, contrast=.85, sat=.85, bump=.9, rough=(.78, .96)), 32, 1, .4),
-    'laterite':     (lambda: scan('red_laterite_soil_stones', '97543a', flat=.7, contrast=1., sat=1., bump=1.1, rough=(.78, .97)), 32, 1, .9),
+    'grass':        (lambda: scan('Grass004', '737948', flat=.8, contrast=.85, sat=.7, bump=.9, rough=(.78, .96)), 32, 1, .4),
+    'laterite':     (lambda: scan('red_laterite_soil_stones', '8f6244', flat=.7, contrast=1., sat=.85, bump=1.1, rough=(.78, .97)), 32, 1, .9),
     'forest_floor': (lambda: scan('forest_leaves_03', '6b563f', flat=.6, contrast=.95, sat=.9, rough=(.7, .95)), 28, 1, .3),
     'stone_wall':   (stone_wall, 32, 0, 0),
     'track':        (track, 32, 1, .7),
@@ -473,7 +473,7 @@ def needles(seed):
         L = S*rng.uniform(.10, .26); vx, vy = np.cos(h), np.sin(h); pts = [(x, y)]
         for k in range(9):
             vy += .16; n = np.hypot(vx, vy); pts.append((pts[-1][0]+vx/n*L/9, pts[-1][1]+vy/n*L/9))
-        g = (.52+.5*f)*rng.uniform(.85, 1.15); d.line(pts, fill=(int(98*g), int(120*g), int(74*g), 255), width=5, joint='curve')
+        g = (.52+.5*f)*rng.uniform(.85, 1.15); d.line(pts, fill=(int(98*g), int(110*g), int(76*g), 255), width=5, joint='curve')
     return crop(cv)
 
 
@@ -507,23 +507,24 @@ def bark(kind):
 
 def card(name):
     L = lambda n, col: level(leafset(n), col)
-    if name == 'broad': return cluster(1, L('LeafSet022', '4f7430'), 205, 13, n=6, squash=.95)
-    if name == 'round': return cluster(2, L('LeafSet024', '5b8238'), 165, 14, n=7)
-    if name == 'glossy': return cluster(3, L('LeafSet018', '38612a'), 205, 14, n=5, squash=1.05)
-    if name == 'pinnate': return cluster(4, L('LeafSet002', '56792f'), 185, 17, n=7, spread=48, squash=.95)
+    # greens measured on campus photos: hue 70 to 87, saturation .25 to .45
+    if name == 'broad': return cluster(1, L('LeafSet022', '65723f'), 128, 19, n=9, squash=.95)
+    if name == 'round': return cluster(2, L('LeafSet024', '707a45'), 104, 20, n=10)
+    if name == 'glossy': return cluster(3, L('LeafSet018', '4c5b33'), 138, 18, n=8, squash=1.05)
+    if name == 'pinnate': return cluster(4, L('LeafSet002', '69753d'), 112, 22, n=11, spread=48, squash=.95)
     if name == 'gulmohar':
-        im = cluster(5, L('LeafSet002', '6b8d38'), 150, 18, n=8, spread=60, squash=.8)
-        return scatter(im, petals('d8421f', 5, 'f0b03a'), 9, 9, 70, clump=4)
-    if name == 'ashoka': return cluster(6, L('LeafSet013', '3f6a2c'), 300, 15, n=6, spread=38, droop=6, squash=1.25)
+        im = cluster(5, L('LeafSet002', '78844a'), 92, 24, n=12, spread=60, squash=.8)
+        return scatter(im, petals('d8421f', 5, 'f0b03a'), 8, 9, 46, clump=6)
+    if name == 'ashoka': return cluster(6, L('LeafSet013', '53653a'), 250, 17, n=8, spread=38, droop=6, squash=1.15)
     if name == 'needle': return needles(7)
-    if name == 'bamboo': return cluster(8, L('LeafSet013', '86a548'), 250, 17, n=7, spread=40, droop=5, squash=.95)
-    if name == 'coconut': return frond(9, 74, '6f8f3c', 1.0, .55, '9a8a4c')
-    if name == 'areca': return frond(10, 40, '70983f', 1.0, .25, 'a8a24a', gap=2.4)
-    if name == 'shrub': return cluster(11, L('LeafSet001', '5a8035'), 150, 16, n=6)
-    if name == 'ixora': return scatter(cluster(12, L('LeafSet022', '4c7430'), 170, 14, n=5), petals('e2502c', 4, 'f2a04a', narrow=.5), 13, 5, 46, clump=16)
-    if name == 'hibiscus': return scatter(cluster(13, L('LeafSet001', '4e7a33'), 185, 14, n=5), petals('cf2436', 5, 'f3d86a', narrow=.80), 6, 6, 170, r=.34)
-    if name == 'bougain': return scatter(cluster(14, L('LeafSet024', '577c38'), 125, 14, n=7), petals('c8327e', 3, 'f4efd8', narrow=1.), 30, 7, 62, r=.44, clump=9)
-    if name == 'hedge': return cluster(15, L('LeafSet024', '5c8a35'), 118, 26, n=8, reach=.52)
+    if name == 'bamboo': return cluster(8, L('LeafSet013', '939c55'), 210, 19, n=8, spread=40, droop=5, squash=.9)
+    if name == 'coconut': return frond(9, 74, '7f8b4a', 1.0, .55, '9a8a4c')
+    if name == 'areca': return frond(10, 40, '80914a', 1.0, .25, 'a8a24a', gap=2.4)
+    if name == 'shrub': return cluster(11, L('LeafSet001', '6b783f'), 118, 19, n=8)
+    if name == 'ixora': return scatter(cluster(12, L('LeafSet022', '5a6a3a'), 135, 17, n=7), petals('d9553a', 4, 'f2a04a', narrow=.5), 11, 5, 40, clump=16)
+    if name == 'hibiscus': return scatter(cluster(13, L('LeafSet001', '5c6b3c'), 150, 17, n=7), petals('cf2436', 5, 'f3d86a', narrow=.80), 5, 6, 150, r=.34)
+    if name == 'bougain': return scatter(cluster(14, L('LeafSet024', '64713f'), 105, 16, n=8), petals('c04684', 3, 'f4efd8', narrow=1.), 26, 7, 56, r=.44, clump=9)
+    if name == 'hedge': return cluster(15, L('LeafSet024', '6a783d'), 92, 30, n=10, reach=.52)
     return bark(name)
 
 

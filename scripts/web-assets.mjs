@@ -13,7 +13,9 @@ const root=new URL('../',import.meta.url);
 export const TYPES={js:'text/javascript',mjs:'text/javascript',json:'application/json',css:'text/css',html:'text/html',txt:'text/plain',svg:'image/svg+xml',
   png:'image/png',jpg:'image/jpeg',webp:'image/webp',avif:'image/avif',ktx2:'image/ktx2',mesh:'application/octet-stream',bin:'application/octet-stream',
   glb:'model/gltf-binary',ogg:'audio/ogg',mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',woff2:'font/woff2'};
-export const FOLDERS=['game','shared','public/world','public/models','public/audio'];
+export const FOLDERS=['game','shared','public/world','public/models','public/audio','public/ui'];
+/** What the landing page may use; published with either game. */
+export const LANDING=['game/landing','public/ui'];
 export const typeOf=name=>TYPES[/\.([a-z0-9]+)$/.exec(name)?.[1]];
 /** A path below one of the public folders, made of plain names, with a known type. */
 export function isPublicFile(name){

@@ -1681,11 +1681,11 @@ def pave(p, poly, mat='paver_red', tint='e2d2c8', step=1.5, lift=.035):
 
 
 def paths():
-    """Every paved polygon of the hostel yards as (material, points), for terrain covers and the grass map."""
+    """Every paved polygon of the hostel yards and the temple as (material, points), for terrain covers and the grass map."""
     from build import PIECES
     PATHS.clear()
     for name, d in PIECES.items():
-        if name.endswith(('-yard', '-gate')) and d['module'] in ('hostels', 'towers'):
+        if name.endswith(('-yard', '-gate')) and d['module'] in ('hostels', 'towers') or name in ('temple-court', 'temple-garden', 'meadow'):
             q = Piece(name, d['origin'], 0)
             with q.at(*d['origin']):
                 d['fn'](q, 0)

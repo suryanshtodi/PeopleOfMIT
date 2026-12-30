@@ -1,0 +1,91 @@
+/* ---- Panels ---- */
+#ui .panels{position:absolute;inset:0;pointer-events:none}
+#ui .scrim{position:absolute;inset:0;background:#07251d99;pointer-events:auto;animation:ui-fade .18s}
+@keyframes ui-fade{from{opacity:0}}
+#ui .panel{outline:none}
+#ui[data-panel] .keys,#ui[data-panel] .steps,#ui[data-panel] .prompt{visibility:hidden}
+#ui .panel:focus,#ui .panel:focus-visible{outline:none;box-shadow:none}
+#ui .panels .panel.paper:focus{box-shadow:0 .1rem .2rem #04120d33,0 .9rem 2.2rem #04120d59}
+#ui .side{position:absolute;left:var(--sl);top:50%;transform:translateY(-50%);width:min(27rem,92vw);max-height:calc(100vh - 2.5rem);display:flex;flex-direction:column;gap:.9rem;padding:1.3rem 1.5rem 1.2rem;animation:ui-side .24s var(--ease);pointer-events:auto}
+@keyframes ui-side{from{opacity:0;transform:translate(-2rem,-50%)}}
+#ui .sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62rem,94vw);height:min(43rem,92vh);display:flex;flex-direction:column;animation:ui-sheet .24s var(--ease);overflow:hidden}
+#ui .sheet.slim{width:min(38rem,94vw);height:auto;max-height:92vh}
+@keyframes ui-sheet{from{opacity:0;transform:translate(-50%,calc(-50% + 1.4rem))}}
+#ui .head{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+#ui .head h2{font-size:1.75rem;font-weight:800}
+#ui .sheet>.head{padding:1.1rem 1.5rem .9rem;border-bottom:.14rem solid var(--ink)}
+#ui .foot{display:flex;flex-wrap:wrap;gap:.6rem}
+#ui .shut{display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:.25rem}#ui .shut:hover{background:#13211b14}
+
+#ui .tabs{display:flex;gap:.2rem;overflow-x:auto;scrollbar-width:none;flex:none}
+#ui .tabs::-webkit-scrollbar{display:none}
+#ui .tab{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:.4rem .9rem;font-weight:700;white-space:nowrap;border-bottom:.22rem solid #0000;color:var(--ink-2)}
+#ui .tab:hover{color:var(--ink)}
+#ui .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--laterite)}
+#ui .tabs.thin{border-bottom:1px solid var(--rule)}#ui .tabs.thin .tab{padding-inline:.7rem;font-size:.92rem}
+#ui .split{display:grid;grid-template-columns:13rem 1fr;min-height:0;flex:1}
+#ui .split .tabs{flex-direction:column;padding:.9rem 0 .9rem .9rem;border-right:1px solid var(--rule);overflow:auto}
+#ui .split .tab{border:0;border-left:.3rem solid #0000;border-radius:0;justify-content:flex-start}
+#ui .split .tab[aria-selected=true]{border-left-color:var(--laterite);background:var(--paper-2)}
+#ui .split .page{padding:1rem 1.6rem 1.6rem}
+#ui .page{outline:none}
+
+/* Settings rows */
+#ui .set{display:grid;grid-template-columns:1fr minmax(11rem,16rem);gap:.4rem 1.4rem;align-items:center;min-height:3.4rem;padding:.45rem 0;border-bottom:1px solid var(--rule)}
+#ui .set b{display:block;font-weight:700}#ui .set small{color:var(--ink-2);font-size:.82rem}
+#ui .set .btn{justify-self:end}
+#ui .page h3{font:800 1.2rem/1.2 var(--sign);font-stretch:82%;margin:1.4rem 0 .3rem}#ui .page h3:first-child{margin-top:0}
+#ui .stepper{display:grid;grid-template-columns:2.75rem 1fr 2.75rem;align-items:center;background:var(--paper-2);border-radius:.25rem;min-height:2.75rem;font-weight:700;text-align:center}
+#ui .stepper>span:first-child,#ui .stepper>span:last-child{display:grid;place-items:center;height:2.75rem;cursor:pointer}
+#ui .switch{justify-self:end;display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-weight:700}
+#ui .switch i{position:relative;width:3.2rem;height:1.5rem;background:var(--concrete);border-radius:.2rem;transition:background var(--fast)}
+#ui .switch i::after{content:'';position:absolute;left:.15rem;top:.15rem;width:1.4rem;height:1.2rem;border-radius:.12rem;background:#fff;transition:transform var(--fast) var(--ease)}
+#ui .switch[aria-checked=true] i{background:var(--kerb)}#ui .switch[aria-checked=true] i::after{transform:translateX(1.5rem)}
+#ui .slide{display:grid;grid-template-columns:1fr 3.4rem;gap:.7rem;align-items:center;font-weight:700;text-align:right}
+#ui input[type=range]{appearance:none;width:100%;height:2.2rem;background:none;cursor:pointer;margin:0;padding:0;border:0;min-height:0}
+#ui input[type=range]::-webkit-slider-runnable-track{height:.45rem;background:linear-gradient(90deg,var(--kerb) var(--at,50%),#c3cabd var(--at,50%));border-radius:.1rem}
+#ui input[type=range]::-moz-range-track{height:.45rem;background:linear-gradient(90deg,var(--kerb) var(--at,50%),#c3cabd var(--at,50%));border-radius:.1rem}
+#ui input[type=range]::-webkit-slider-thumb{appearance:none;width:1.1rem;height:1.6rem;margin-top:-.575rem;background:var(--ink);border-radius:.15rem;border:0}
+#ui input[type=range]::-moz-range-thumb{width:1.1rem;height:1.6rem;background:var(--ink);border-radius:.15rem;border:0}
+#ui .bindings{display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:0 1.6rem}
+#ui .bind{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:2.75rem;border-bottom:1px solid var(--rule);font-weight:600;text-align:left;gap:.8rem}
+#ui .bind:hover{background:var(--paper-2)}#ui .bind.wait{background:var(--yellow)}#ui .bind span:last-child{display:flex;gap:.3rem}
+
+/* Pause: the list board in every hostel hall */
+#ui .hallboard{position:absolute;left:max(4.5vw,var(--sl));top:50%;transform:translateY(-50%);width:min(23rem,84vw);max-height:94vh;overflow:auto;scrollbar-width:none;padding:1.5rem 1.4rem 1.3rem;animation:ui-side .24s var(--ease)}
+#ui .hallboard h2{font-size:2.3rem;font-weight:800;padding:0 .7rem .15rem}
+#ui .hallboard .sub{padding:0 .7rem .8rem;color:#d5e6d8;font-size:.9rem}
+#ui .hallboard li{border-top:1px solid #f8f9f259}
+#ui .hallboard li button{display:flex;align-items:center;gap:.9rem;width:100%;min-height:3rem;padding:.3rem .7rem;font:700 1.2rem/1.1 var(--sign);font-stretch:86%;text-align:left}
+#ui .hallboard li button kbd{margin-left:auto;font-size:.8rem}
+#ui .hallboard li button:hover,#ui .hallboard li button:focus-visible{background:var(--paint);color:var(--ink)}
+
+/* Cards for doors, desks and boards */
+#ui .card{position:absolute;left:50%;bottom:calc(var(--sb) + 2rem);transform:translateX(-50%);width:min(34rem,94vw);max-height:calc(100vh - 3rem);display:flex;flex-direction:column;gap:.8rem;padding:1.3rem 1.5rem 1.2rem;animation:ui-card .24s var(--ease)}
+@keyframes ui-card{from{opacity:0;transform:translate(-50%,1.6rem)}}
+#ui .card h2{font-size:1.7rem;font-weight:800}
+#ui .board .muted{color:#d5e6d8}
+#ui .card dl .line{border-color:#f8f9f24d}#ui .card.board .line dt{color:#d5e6d8}
+#ui .list li{border-bottom:1px solid var(--rule)}
+
+/* Arriving: the picture opens like a shutter */
+#ui.arrive::after{content:'';position:absolute;inset:0;background:var(--board-deep);animation:ui-arrive .7s ease-in-out both}
+@keyframes ui-arrive{to{opacity:0;visibility:hidden}}
+@media (max-width:640px){
+  #ui .side{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-height:62vh;padding:1.1rem 1.2rem calc(1rem + env(safe-area-inset-bottom));animation-name:ui-up}
+  @keyframes ui-up{from{transform:translateY(3rem);opacity:0}}
+  #ui .sheet{left:0;top:auto;bottom:0;transform:none;width:100%;height:calc(100% - 2.2rem - env(safe-area-inset-top));animation-name:ui-up;padding-bottom:env(safe-area-inset-bottom)}
+  #ui .sheet.slim{width:100%;max-height:90vh}
+  #ui .split{display:flex;flex-direction:column}#ui .split .tabs{flex-direction:row;padding:0 .6rem;border-right:0;border-bottom:1px solid var(--rule);overflow:auto;flex:none}
+  #ui .split .tab{border-left:0;border-bottom:.22rem solid #0000}#ui .split .tab[aria-selected=true]{background:none;border-bottom-color:var(--laterite)}
+  #ui .split .page{padding:1rem 1.2rem 1.4rem}
+  #ui .set{grid-template-columns:1fr}#ui .set:has(.switch){grid-template-columns:1fr auto}
+  #ui .card{bottom:0;width:100%;max-height:80vh;padding-bottom:calc(1.1rem + env(safe-area-inset-bottom))}
+}
+@media (max-height:520px){
+  #ui .sheet{height:97vh}#ui .sheet>.head{padding:.5rem 1.2rem .45rem}#ui .head h2{font-size:1.35rem}
+  #ui .hallboard{padding:.8rem 1rem}#ui .hallboard h2{font-size:1.5rem}#ui .hallboard .sub{display:none}
+  #ui .hallboard ul{display:grid;grid-template-columns:1fr 1fr;column-gap:1rem}#ui .hallboard{width:min(36rem,90vw)}
+  #ui .split{grid-template-columns:10rem 1fr}#ui .split .tabs{padding:.4rem 0 .4rem .4rem}#ui .split .page{padding:.6rem 1.2rem 1rem}
+  #ui .card{bottom:.6rem;padding:.9rem 1.2rem}
+}

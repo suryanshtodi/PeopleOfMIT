@@ -133,6 +133,16 @@ def yards():
     return {k: sh.union_all(v) for k, v in out.items()}
 
 
+def sports():
+    """Outlines of the playing surfaces, for the map and for the kinds of ground."""
+    track = LineString([(-0, -42.2), (0, 42.2)]).buffer(46.2, quad_segs=16)
+    inner = LineString([(0, -42.2), (0, 42.2)]).buffer(36.5, quad_segs=16)
+    turn = lambda g: sh.affinity.translate(sh.affinity.rotate(g, place.PARK_DEG, origin=(0, 0)), 90, -392)
+    B = place.B
+    return {'running track': turn(track.difference(inner).union(track.difference(box(-60, -57.5, 60, 57.5)))), 'football': turn(inner.intersection(box(-60, -57.5, 60, 57.5))),
+            'hockey': B['Sports Park hockey']['poly'], 'cricket': B['Sports Park cricket']['poly'], 'courts': B['Sports Park courts']['poly'].union(B['Older courts']['poly'])}
+
+
 def covers():
     """Land cover, top layer first: (name, material, tint, variation, kind, geometry, lods); and the soil edges to soften."""
     P, ink, B = roads.paving(), roads.paint(), place.B
@@ -153,13 +163,14 @@ def covers():
     a, d = np.array([-66.5, 624.]), np.array([-22., -21.])/30.4
     n = np.array([d[1], -d[0]])
     bays = sh.union_all([LineString([a+d*s+n*1.2, a+d*s+n*6.]).buffer(.05, cap_style='flat') for s in np.arange(1.5, 29, 2.6)])
+    add('tree pits', 'laterite', 'c8d8c8', .2, 'laterite', sh.union_all([Point(q).buffer(.95, quad_segs=4) for q in place.TREE_PITS]), (0, 1))
     add('parking bays', 'paint', 'e9e6da', .12, 'asphalt', bays.intersection(park), (0,))
     # paint and roads
     add('white', 'paint', 'e9e6da', .10, 'asphalt', ink['white'], (0,))
     add('zebra', 'paint', 'eeebe2', .08, 'asphalt', ink['zebra'].union(ink['hump']), (0, 1))
     add('patch', 'concrete', '9c968b', .3, 'asphalt', ink['patch'], (0, 1))
     add('crack', 'asphalt', '5c5855', .3, 'asphalt', ink['crack'], (0,))
-    add('worn asphalt', 'concrete', '55514f', .34, 'asphalt', asphalt.intersection(roads.beside16(1, *roads.WORN, .3).union(roads.beside16(-1, *roads.WORN, .3))).difference(asphalt.difference(asphalt.buffer(-.36))))
+    add('worn asphalt', 'concrete', '55514f', .34, 'asphalt', asphalt.intersection(roads.worn_road(.3)).difference(asphalt.difference(asphalt.buffer(-.36))))
     add('dust', 'asphalt', 'e3cbb0', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.5)).difference(kerbed), (0,))
     add('gutter', 'laterite', 'a0eaf4', .22, 'asphalt', asphalt.difference(asphalt.buffer(-.36)).intersection(kerbed), (0,))         # soil gathers against the kerb
     quiet = sh.union_all([r['line'].buffer(r['w']/2) for r in net if r['cls'] == 'lane'])
@@ -179,6 +190,11 @@ def covers():
     add('temple run', 'paver_grey', 'efd2c6', .14, 'paver', P['paver_temple'])
     add('track road', 'laterite', 'd2f2ea', .14, 'laterite', P['laterite'].buffer(.4))
     # under and round the buildings
+    compound = Polygon([(-250, -243), (-203, -254), (-203, -262), (-222, -300), (-262, -284), (-266, -272)]).difference(asphalt.buffer(.8))
+    add('temple lawn', 'grass', 'dcecc6', .10, 'lawn_short', compound.difference(Point(-235, -273).buffer(9.5)))
+    add('channel', 'concrete', 'a9b2ad', .12, 'stone', place.TRENCH.union(place.POOL.buffer(8.5)))
+    add('garden beds', 'forest_floor', 'd8cbb8', .2, 'laterite', sh.union_all([place.garden_box(2.4, 79.6, 5.6*k, 9.6*k) for k in (1, -1)]), (0, 1))
+    add('gate mouth', 'asphalt', 'ffffff', .12, 'asphalt', sh.union_all([place.garden_box(-8.9, -4.5, 9.5, -9.5), place.garden_box(-20, -15.1, 6.5, -6.5)]))
     add('floor', 'concrete', '99937f', .14, 'building', walls.buffer(-.05))
     big = sh.union_all([p for k, p in solid.items() if p.area > 60])
     add('ab1 parking', 'asphalt', 'efe8dc', .14, 'asphalt', park)
@@ -187,15 +203,17 @@ def covers():
     inner = roads.RING_R-roads.RING_W/2
     add('plaza bed', 'plaza_stone', 'f2ead8', .05, 'stone', disc(place.PLAZA_R))
     add('plaza skirt', 'paver_red', 'c98f88', .10, 'paver', disc(inner+.05).difference(disc(place.PLAZA_R)), (0, 1))
-    # sports pads: neutral base under whatever the sports modeller lays on top
-    track = LineString([(-0, -42.2), (0, 42.2)]).buffer(46.2, quad_segs=16)
-    turn = lambda g, e, n: sh.affinity.translate(sh.affinity.rotate(g, place.PARK_DEG, origin=(0, 0)), e, n)
-    add('running track', 'track', 'ffffff', .05, 'track', turn(track.difference(LineString([(0, -42.2), (0, 42.2)]).buffer(36.5, quad_segs=16)).union(track.difference(box(-60, -57.5, 60, 57.5))), 90, -392))
-    add('football', 'turf', 'ffffff', .06, 'turf', turn(track, 90, -392))
-    add('hockey', 'turf', 'ffffff', .06, 'turf', B['Sports Park hockey']['poly'])
-    add('cricket', 'grass', 'e2eec4', .10, 'lawn_short', B['Sports Park cricket']['poly'])
-    add('courts', 'court', '5f7f9c', .06, 'paver', B['Sports Park courts']['poly'].union(B['Older courts']['poly']))
-    add('park apron', 'paver_grey', 'd6d8d6', .12, 'paver', B['Sports Park track']['poly'].union(B['Sports Park stand']['poly']))
+    # sports pads: plain paving under the surfaces the sports modeller lays; the kinds stay for footsteps and grass
+    S = sports()
+    for name, kind in (('running track', 'track'), ('football', 'turf'), ('hockey', 'turf')):
+        add(name, 'paver_grey', 'd6d8d6', .12, kind, S[name], (0, 1))
+    add('cricket square', 'grass', 'dcd6a8', .16, 'laterite', Point(-26, -528).buffer(14), (0, 1))
+    add('cricket', 'grass', 'e2eec4', .10, 'lawn_short', S['cricket'])
+    add('park apron', 'paver_grey', 'd6d8d6', .12, 'paver', sh.union_all([B[k]['poly'] for k in ('Sports Park track', 'Sports Park stand', 'Sports Park hockey', 'Sports Park courts', 'Older courts')]))
+    bays = [b['poly'] for k, b in B.items() if k.startswith('Annex 408597') and 55 < b['poly'].centroid.x < 195 and -263 < b['poly'].centroid.y < -165]
+    add('bay paving', 'paver_grey', 'e6e2d8', .14, 'paver', sh.union_all(bays).buffer(2.5, join_style='mitre', mitre_limit=2).buffer(2.2).buffer(-2.2).difference(asphalt), (0, 1))
+    strip = lambda *q: Polygon([place.park(*w) for w in q])
+    add('park walk', 'paver_grey', 'd6d8d6', .12, 'paver', strip((95, -80), (95, 52), (90, 52), (90, 60), (104, 60), (104, 52), (101, 52), (101, -80)).difference(asphalt))
     # forecourts
     poly = lambda *p: Polygon(p).buffer(0)
     add('ab plaza', 'paver_red', 'f2e4d8', .10, 'paver', poly((-67, 399), (-12, 403), (-12, 421), (-28, 440), (-26, 476), (-18, 486), (6, 500), (10, 506), (5, 510), (-62, 485), (-74, 489), (-72, 478), (-60, 462)))
@@ -209,30 +227,30 @@ def covers():
     add('fc1 south', 'paver_red', 'eeddd4', .10, 'paver', poly((56, -13.5), (112, -2.5), (115, 6), (56, -7)))
     add('gate 2 strip', 'paver_red', 'e8c8bc', .12, 'paver', poly((-27, 33), (-6, 37), (-9.5, 56), (-22, 56)), (0, 1))
     add('plot', 'laterite', 'bef6ee', .12, 'laterite', poly((-97, 12), (-62, 9), (-44, 22), (-56, 62), (-98, 84), (-101, 40)))
-    add('techshop court', 'cobble', 'f4ecdf', .08, 'paver', poly((32, -243), (54.5, -226), (57.5, -243), (62, -258), (59, -262)))
-    add('techshop rear', 'paver_grey', 'eee6d8', .10, 'paver', poly((13, -279), (33, -243), (28, -240), (8, -254), (4, -270), (10, -288)), (0, 1))
+    add('techshop court', 'cobble', 'e6e3dc', .10, 'paver', place.YARDS['Tech Shop court'][0].buffer(1.2).union(poly((32, -243), (54.5, -226), (57.5, -243), (52, -242), (46, -245))))
+    add('techshop rear', 'paver_grey', 'eee6d8', .10, 'paver', place.YARDS['Tech Shop rear'][0].union(LineString([(13.4, -263), (46.1, -245.6)]).buffer(2.5, single_sided=True)).union(poly((27.9, -290.4), (6.5, -267), (8, -299), (24, -304), (36, -299))).difference(asphalt), (0, 1))
+    add('techshop side', 'concrete', 'b3aea2', .14, 'paver', poly((60.6, -273), (27.9, -290.4), (31, -299), (52, -290), (70, -280), (71, -271)).difference(asphalt), (0, 1))
     add('workshop yard', 'concrete', 'b3a998', .18, 'paver', poly((-46, 298), (44, 300), (43, 398), (-48, 396)))
     add('fc2 deck', 'paver_grey', 'efe6da', .10, 'paver', poly((364, -172), (361, -165), (347, -153), (341, -152), (306, -181), (320, -196), (318, -222), (364, -226), (369, -205)).difference(place.BANK.buffer(.6)))
-    add('cut bank', 'laterite', 'a8d2c4', .3, 'laterite', place.BANK_FACE.buffer(1.4, single_sided=True).union(place.BANK_FACE.buffer(-.4, single_sided=True)), (0, 1, 2))
+    add('cut bank', 'laterite', 'e4ece2', .24, 'laterite', place.BANK_FACE.buffer(.9, single_sided=True).union(place.BANK_FACE.buffer(-.4, single_sided=True)), (0, 1, 2))
     add('amphitheatre rim', 'concrete', 'b7b1a2', .16, 'paver', place.PIT.buffer(1.1, quad_segs=2))
     for mat, g in yards().items():
         add('yard '+mat, mat, 'b7b1a2' if mat == 'concrete' else 'eee6da', .12, 'paver', g, (0, 1))
     for k, (g, _, surface) in place.YARDS.items():
-        if surface != 'earth':
+        if surface not in ('earth', 'lawn'):
             mat, tint = {'floor': ('concrete', '99937f'), 'paver': ('paver_grey', 'eee6da'), 'concrete': ('concrete', 'c4beb0')}[surface]
             add('yard '+k, mat, tint, .14, 'building' if surface == 'floor' else 'paver', g, (0, 1, 2) if g.area > 300 else (0, 1))
     ridge = sh.union_all([solid[k] for k in ('14th Block', '15th Block', '16th Block', '17th Block', 'Block 18', 'Block 19', 'Block 20', 'Block 22', 'Block 21 N', 'Block 21 S', '9th Block', '10th Block', 'Block 13')])
     add('hostel apron', 'paver_grey', 'e8e0d4', .12, 'paver', ridge.buffer(3.4, join_style='mitre', mitre_limit=2), (0, 1))
     add('gate 3 plot', 'asphalt', 'efe8dc', .14, 'asphalt', poly((-214, -8), (-203, -10), (-206, -55), (-216, -58)))
     add('ab5 parking', 'asphalt', 'efe8dc', .14, 'asphalt', poly((48, 772), (88, 766), (96, 725), (86, 728), (66, 752), (50, 764)))
-    add('temple court', 'plaza_stone', 'f4ecda', .06, 'stone', place.rect(-227, -258, 22, 18, -26.7))
-    add('pool water', 'paint', '4fb4cf', .04, 'water', place.rect(-112, -23, 34, 14, 1))
-    add('pool deck', 'floor_tile', 'c9a797', .08, 'stone', place.rect(-112, -28, 47, 37, 1), (0, 1))
     add('garden', 'grass', 'd9ebc4', .10, 'lawn_short', B['Temple garden']['poly'])
-    add('temple yard', 'plaza_stone', 'e6dcc6', .08, 'stone', B['Temple']['poly'].buffer(1.5))
-    # beside the Block 14 garden: leaf-covered soil strip and a ditch instead of a footpath
-    add('ditch', 'forest_floor', '8d8a7c', .2, 'laterite', place.DITCH.buffer(.6), (0, 1))
-    add('leaf strip', 'forest_floor', 'e6d8c4', .22, 'laterite', roads.garden_side(1.2), (0, 1))
+    # beside the Block 14 garden (owner's photo): gravelly shoulder, strip of grass, ditch, cut bank with a lawn on top
+    add('ditch', 'laterite', 'd6e6da', .24, 'laterite', place.DITCH.buffer(.62).union(place.DITCH_FACE.buffer(.7, single_sided=True)), (0, 1))
+    shoulder = roads.garden_side(1.2)
+    add('gravel', 'laterite', 'e6e4de', .3, 'laterite', shoulder.intersection(wiggle(asphalt.buffer(.72), .22, 2.2, 31)), (0, 1))
+    add('shoulder', 'grass', 'e2ecbc', .16, 'lawn_short', shoulder, (0, 1))
+    add('garden lawn', 'grass', 'dff0c0', .12, 'lawn_short', place._shelf.union(place.DITCH_FACE.buffer(4.5, single_sided=True)), (0, 1, 2))
     # soft ground
     verge = asphalt.buffer(.75).difference(kerbed)
     verge = sh.union_all([verge, blobs(verge, 420, .7, 1.5, 5).intersection(asphalt.buffer(2.1))]).difference(kerbed)
@@ -300,8 +318,8 @@ def skeleton():
         off = np.c_[-d[:, 1], d[:, 0]]*h
         level = np.where(np.arange(n) % 2 == 0, 1, 0)
         rows += [np.c_[m+off, level], np.c_[m-off, level]]
-    for d in (-.65, 0, .65):
-        c = sh.get_coordinates(sh.segmentize(sh.offset_curve(place.DITCH, d), 4))
+    for d in (-.95, -.35, .1):
+        c = sh.get_coordinates(sh.segmentize(sh.offset_curve(place.DITCH, d), 3))
         rows.append(np.c_[c, np.ones(len(c))])
     for k in place._level:
         c = sh.get_coordinates(place.YARDS[k][0].buffer(1.4, quad_segs=1).segmentize(6))
@@ -333,8 +351,12 @@ def border(a, b, axis, at, lod=0):
             if err.max() <= 1:
                 m = (i+j)//2
             keep.add(m); todo += [(i, m), (m, j)]
-    i = sorted(keep)
-    return p[i]
+    p = p[sorted(keep)]
+    line = LineString([p[0], p[-1]])               # both sides of every sharp drop that crosses this edge
+    q = [np.round(sh.get_coordinates(sh.intersection(line, g)), 3) for c in place.CUTS if c.distance(line) < .1 for g in pair(c)]
+    if q:
+        p = np.unique(np.concatenate([p, *q]), axis=0)
+    return p[np.argsort(p[:, axis])]
 
 
 def triangulate(p):
@@ -350,21 +372,32 @@ def triangulate(p):
     return ix[np.abs(area) > 1e-5]
 
 
+def pair(c):
+    """The two lines 3 cm on either side of a drop."""
+    return sh.get_parts(sh.boundary(sh.buffer(c, .03, cap_style='flat', join_style='mitre')))
+
+
+def straight(c):
+    return len(sh.get_coordinates(c)) < 12
+
+
 @lru_cache(maxsize=1)
 def pit_edge():
     """Two rows of points 6 cm apart along every sharp drop, so the mesh falls straight down there."""
-    pair = lambda c: sh.get_parts(sh.boundary(sh.buffer(c, .03, cap_style='flat', join_style='mitre')))
-    return np.concatenate([np.round(sh.get_coordinates(sh.segmentize(g, 1.)), 3) for c in place.CUTS for g in pair(c)])
+    return np.concatenate([np.round(sh.get_coordinates(sh.segmentize(g, 2.4 if straight(c) else 1.)), 3) for c in place.CUTS for g in pair(c)])
 
 
 @lru_cache(maxsize=3)
-def bank_edge(lod):
-    """Rows of points up the rough face of the laterite bank beside Block 16's road."""
-    u = np.linspace(0, place.BANK_FACE.length, (45, 23, 12)[lod])
-    a, b = (sh.get_coordinates(sh.line_interpolate_point(place.BANK_FACE, np.clip(u+e, 0, place.BANK_FACE.length))) for e in (-.3, .3))
-    d = (b-a)/np.hypot(*(b-a).T)[:, None]
-    m = sh.get_coordinates(sh.line_interpolate_point(place.BANK_FACE, u))
-    return np.round(np.concatenate([m+np.c_[-d[:, 1], d[:, 0]]*(place.bank_wear(u)+k)[:, None] for k, _ in place.BANK_STEPS[::(1, 2, 5)[lod]]]), 3)
+def face_edge(lod):
+    """Rows of points along the drop behind each cut laterite face."""
+    rows = []
+    for line in place.FACES:
+        u = np.linspace(0, line.length, int(line.length/(1., 2., 5.)[lod])+2)
+        a, b = (sh.get_coordinates(sh.line_interpolate_point(line, np.clip(u+e, 0, line.length))) for e in (-.3, .3))
+        d = (b-a)/np.hypot(*(b-a).T)[:, None]
+        m = sh.get_coordinates(sh.line_interpolate_point(line, u))
+        rows += [m+np.c_[-d[:, 1], d[:, 0]]*k for k, _ in place.FACE_STEPS]
+    return np.round(np.concatenate(rows), 3)
 
 
 def mesh_tile(c, r, rim, lod):
@@ -379,12 +412,13 @@ def mesh_tile(c, r, rim, lod):
     pts = np.concatenate([rim]+p)
     q = np.unique(np.floor(pts[len(rim):]/.6).astype(int), axis=0, return_index=True)[1]
     pts = np.concatenate([rim, pts[len(rim):][np.sort(q)]])
-    pit = np.concatenate([pit_edge(), bank_edge(lod)])
+    pit = np.concatenate([pit_edge(), face_edge(lod)])
     pit = pit[sh.contains_xy(box(x0, y0, x0+SIZE, y0+SIZE), pit[:, 0], pit[:, 1])]
     if len(pit):
-        cuts = sh.union_all([*place.CUTS, sh.offset_curve(place.BANK_FACE, .5)])
-        away = lambda s: sh.distance(cuts, sh.points(s)) > .75
-        pts, keep = np.concatenate([pts[away(pts)], np.unique(pit, axis=0)]), away(cand)
+        cuts = sh.union_all([*(c for c in place.CUTS if not straight(c)), *(sh.offset_curve(f, .6) for f in place.FACES)])
+        long = sh.union_all([c for c in place.CUTS if straight(c)])          # wider spacing needs a wider empty strip beside it
+        away = lambda s: (sh.distance(cuts, sh.points(s)) > .75) & (sh.distance(long, sh.points(s)) > 1.35)
+        pts, keep = np.concatenate([rim, pts[len(rim):][away(pts[len(rim):])], np.unique(pit, axis=0)]), away(cand)          # the shared border always stays
         cand, czs, tol = cand[keep], czs[keep], tol[keep]
     z = place.grounds(pts)
     for _ in range(9 if lod == 0 else 6):
@@ -459,7 +493,8 @@ def normals(p):
     e = .7
     h = lambda dx, dy: place.grounds(p+[dx, dy], pit=False)
     n = np.c_[(h(-e, 0)-h(e, 0))/(2*e), (h(0, -e)-h(0, e))/(2*e), np.ones(len(p))]
-    n[sh.contains_xy(place.PIT, p[:, 0], p[:, 1])] = 0, 0, 1
+    for g in (place.PIT, *(g for g, _ in place.SUNK)):
+        n[sh.contains_xy(g, p[:, 0], p[:, 1])] = 0, 0, 1
     return n/np.linalg.norm(n, axis=1)[:, None]
 
 
@@ -482,7 +517,7 @@ def dress(xy, z, bary_n, face_n, cover, moss, earth=None):
     fade = 1+var*((smoothnoise(x, y, 31)-.5)*1.1+(smoothnoise(x, y, 8, 3)-.5)*.9)
     col = np.array(tint)[None, None]*fade[..., None]
     if KINDS[kind] in ('asphalt', 'paver'):          # grime and moss in shade
-        g = np.clip(moss*(smoothnoise(x, y, 6, 7)*1.3-.15), 0, .55)[..., None]*(.12 if name in ('worn asphalt', 'concrete path') or mat == 'paint' else 1)
+        g = np.clip(moss*(smoothnoise(x, y, 6, 7)*1.3-.15), 0, .55)[..., None]*(.12 if name in ('worn asphalt', 'concrete path') or mat == 'paint' else .35 if mat == 'concrete' else 1)
         col = col*(1-g)+np.array([168, 186, 140])*g
     if KINDS[kind] in ('grass', 'lawn_short'):       # drier, yellower swells
         g = np.clip(smoothnoise(x, y, 44, 5)*1.5-.75, 0, .5)[..., None]
@@ -499,9 +534,6 @@ def dress(xy, z, bary_n, face_n, cover, moss, earth=None):
     if earth is not None and mat in MEAN:
         col = col*(1-earth[..., None])+EARTH/MEAN[mat]*255*earth[..., None]
     col = np.where(wall[:, None, None], np.array([168, 240, 214] if soft else [190, 214, 206])*fade[..., None], col)
-    if name == 'cut bank':                           # dark, streaked earth
-        streak = smoothnoise(u*2.2, z*.5, 1., 11)*.6+smoothnoise(u*.5, z*1.4, 1., 12)*.55
-        col = np.array([146, 166, 156])*(.5+.85*streak)[..., None]
     rows = np.empty((n*3, 8), 'f4')
     rows[:, 0], rows[:, 1], rows[:, 2] = x.ravel(), y.ravel(), z.ravel()
     rows[:, 3:6] = nor.reshape(-1, 3)
@@ -766,7 +798,7 @@ def build_minimap():
         fence=[[float(a), float(-b)] for a, b in FENCE.exterior.coords[:-1]],
         woods=flat(cover['woods'].buffer(1).intersection(FENCE.buffer(30)), 1.5, 150), lawns=flat(cover['lawn'].intersection(FENCE), 1.2, 120), bare=flat(cover['plot'], .8, 60),
         paving=flat(pick('ab plaza', 'ab1 front', 'ab5 court', 'ab5 parking', 'fc1 forecourt', 'fc1 south', 'techshop court', 'workshop yard', 'fc2 deck', 'gate 2 strip', 'library bay'), .6, 30),
-        sports=[dict(k=k, p=flat(cover[k], .5, 30)) for k in ('running track', 'football', 'hockey', 'cricket', 'courts')], water=flat(cover['pool water'], .3, 10),
+        sports=[dict(k=k, p=flat(g, .5, 30)) for k, g in sports().items()], water=flat(sh.union_all([place.rect(-112, -23, 34, 14, 1), place.POOL.buffer(5.5), place.TRENCH]), .3, 10),
         plaza=dict(r=place.PLAZA_R, ring=roads.RING_R, w=roads.RING_W),
         roads=[dict(c=r['cls'], w=r['w'], p=line(r)) for r in sorted(net, key=lambda r: ('path', 'track', 'lane', 'town', 'main').index(r['cls']))],
         buildings=[dict(n='' if k.startswith('Annex') else k, c=category(k), p=rings(b['poly'].simplify(.4))) for k, b in place.B.items() if b['floors'] > 0]

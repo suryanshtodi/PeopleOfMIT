@@ -35,7 +35,7 @@ try{for(const [out,...args] of shots){
   await mkdir(dirname(resolve(out)),{recursive:true});await page.screenshot({path:out});
   // eval prints the value of an expression; lum=x,y,x,y.. prints the linear light (r g b) of 9x9 pixels around screen points given in 0..1
   if(opt.eval)console.log('  ',opt.eval.slice(0,60),'->',JSON.stringify(await page.evaluate(opt.eval)));
-  if(opt.lum)console.log('   light',await page.evaluate(l=>{const r=gfx.ctx.renderer,rt=gfx.ctx.gfx.post.target(),o=[];const a=l.split(',').map(Number);
+  if(opt.lum)console.log('   light',await page.evaluate(l=>{const r=ctx.renderer,rt=gfx.post.target(),o=[];const a=l.split(',').map(Number);
     const h=v=>{const s=v>>15?-1:1,e=v>>10&31,m=v&1023;return s*(e?2**(e-15)*(1+m/1024):2**-14*m/1024);};
     for(let i=0;i<a.length;i+=2){const b=new Uint16Array(9*9*4),c=[0,0,0];r.readRenderTargetPixels(rt,Math.round(a[i]*rt.width)-4,Math.round((1-a[i+1])*rt.height)-4,9,9,b);for(let k=0;k<b.length;k+=4)for(let j=0;j<3;j++)c[j]+=h(b[k+j])/81;o.push([...c,c[0]*.2126+c[1]*.7152+c[2]*.0722].map(v=>v.toPrecision(3)).join(' '));}return o.join(' | ');},opt.lum));
   // try="js;;js" runs each snippet and measures again, to find out what costs what

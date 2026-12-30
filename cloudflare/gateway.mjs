@@ -1,6 +1,6 @@
 // Only these account operations cross the origin boundary. The game client
 // cannot choose a backend path, send a query string or relay browser cookies.
-const endpoints=new Set(['/status','/join','/leave','/account','/party','/intent','/confirm','/session-heartbeat','/realtime-token','/owner']);
+const endpoints=new Set(['/status','/join','/leave','/account','/party','/intent','/confirm','/session-heartbeat','/realtime-token','/owner','/mission']);
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export function backend(env,url){
   if(!(env.PLAZA_ORIGIN_KEY?.length>=32&&env.PLAZA_REALTIME_SECRET?.length>=32))return null;

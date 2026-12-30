@@ -347,8 +347,6 @@ def core(p, a, b, n, ends):
         # short links from the piers back to the wings
         ang = atan2(b[1]-a[1], b[0]-a[0])
         loc = [((q[0]-a[0])*cos(ang)+(q[1]-a[1])*sin(ang), -(q[0]-a[0])*sin(ang)+(q[1]-a[1])*cos(ang)) for q in ends]
-        if p.low:                                          # name board on the parapet of the wing left of the core
-            p.sign(f'BLOCK-{n}', loc[0][0]-7.2, loc[0][1]-.45, WINGTOP+.15, 2.6, .7, bg='8a7458', fg='f2ead8')
         for q0, q1 in ((loc[0], (px[0]-pw/2, .9)), ((px[1]+pw/2, .9), loc[1])):
             if q1[0] > q0[0]+.05:
                 pier(q0, q1, int(q0[0])+300, WINGTOP+.75)
@@ -444,6 +442,10 @@ def tower(p, lod, n):
         end_wall(p, v[0], v[1], 21, service=-(p.entry == 1))
         wing(p, v[1], v[2], INNER, True, True, 2)
         core(p, v[5], v[6], n, (v[2], v[9]))
+        if p.low and lod < 2:                              # name board on the parapet of the wing left of the core
+            with p.along(v[1], v[2]) as L:
+                p.box(L-6.6, L-3.8, -.14, .02, WINGTOP-.24, WINGTOP+.54, 'metal', '6d5b43', skip='n')
+                p.sign(f'BLOCK-{n}', L-5.2, -.15, WINGTOP+.15, 2.6, .7, bg='8a7458', fg='f2ead8')
         wing(p, v[9], v[10], INNER, False, True, 3)
         end_wall(p, v[10], v[11], 22, service=p.entry == 4)
         wing(p, v[11], v[12], OUTER, False, True, 4)
@@ -572,7 +574,7 @@ for _n in TOWER:
 
 
 # --------------------------------------------------------------------------------------------- G: yellow deluxe blocks
-YEL, YPALE = 'd8a852', 'efd79e'
+YEL, YPALE = 'dcb155', 'f3da98'
 YWIN = dict(d=.16, frame='f0efe9', nx=1, nz=1, bar=.07, tilt=.55, curtain=(.45, '3d5a7a', '6f7f95', 'd8d2c0', '8f6f4a'),
             glass=('5f8088', '7296a0', '46626a', '87a5ad'))
 # wear, seed, entrance floor above the pad, porch depth, floors under a stained ledge (Block 20 photo: above two floors)
@@ -633,17 +635,19 @@ def yellow_wall(p, a, b, key, door=None, acs=1.):
             for i, (c, w, small, *_) in enumerate(bays):
                 if near_door(c, 5.6) or small:
                     continue
-                m = 1+int((1.5+2.5*acs)*h01(p.seed, key, i, 6)+.8*acs)
-                for k in range(min(m, 4) if h01(p.seed, key, i, 5) < .95*acs else 0):      # on concrete blocks in the strip by the wall
+                m = 1+int((1.5+2.5*acs)*h01(p.seed, key, i, 6)+1.4*acs)
+                for k in range(min(m, 4) if h01(p.seed, key, i, 5) < .97*acs else 0):      # on concrete blocks in the strip by the wall
                     x = c-1.5+k*1.02
                     zz = z_(x)
                     for u in (-.27, .27):
                         p.box(x+u-.14, x+u+.14, -.62, -.22, zz-.2, zz+.3, 'concrete', mix('a8a49a', ALGAE, .5*h01(i, k, 3)), skip='b')
                     p.ac(x, zz+.31, -.22)
                 for u, q in ((c+2.15, 9), (c-2.3, 19)):         # and bracketed to the pilasters, one above the other
-                    if h01(p.seed, key, i, q) < acs*(1. if q == 9 else .7) and .6 < u < L-.6:
-                        for k in range(1+(h01(p.seed, key, i, q+1) < .6)):
+                    if h01(p.seed, key, i, q) < acs*(1. if q == 9 else .8) and .6 < u < L-.6:
+                        for k in range(1+(h01(p.seed, key, i, q+1) < .25+.65*acs)):
                             p.ac(u, G+1.05+k*1.3, -.03)
+                            for e in (-.3, .3):         # white angle brackets
+                                p.box(u+e-.025, u+e+.025, -.44, 0, G+.95+k*1.3, G+1.+k*1.3, 'metal', 'd6d6d0', skip='n')
                             p.box(u+.5, u+.56, -.05, 0, G+1.2+k*1.3, G+3.1, 'plaster', mul(YEL, .94), skip='nb')
         p.box(0, L, -.05, 0, -3, .1, 'concrete', mix(YEL, MUD, .6), skip='nb')
 
@@ -698,7 +702,7 @@ def yellow_porch(p, n, m, F1, d, named=True):
     lod = p.lod
     x0, x1 = m-3.25, m+3.25
     z1 = F1+2.9
-    fascia = 'd4922f'
+    fascia = mix(YEL, 'd4922f', .35)
     p.box(x0-.3, x1+.3, -d-.4, 0, z1, z1+1.05, 'plaster', fascia, skip='n', top=('concrete', '9a8f7a'))
     if named:
         p.sign(f'BLOCK-{n}', m, -d-.5, z1+.66, 3.6, 1., bg='cfb099', fg='ffffff')
@@ -1020,27 +1024,27 @@ def yellow_side(p, n, tag, edge, photo):
 
 
 def lady_palm(p, x, y, k):
-    """Clump of lady palms: thin canes with fans of narrow drooping leaflets."""
+    """Dense clump of lady palms: thin canes hidden by dark fans of narrow drooping leaflets, from the knee to head height."""
     z = gz(p, x, y)
-    for i in range(11):
-        a, d = 2.4*i+k, .12+.5*h01(k, i, 1)
-        h = .55+1.15*h01(k, i, 2)
-        cx, cy = x+d*cos(a), y+d*sin(a)
-        ux, uy = cos(a), sin(a)
-        p.tube([(cx, cy, z-.05), (cx+ux*.12*h, cy+uy*.12*h, z+h)], .016, 'fabric', '5c5a38', 4)
-        for f in range(2):
-            b = a+(f*2.1-1.)*.9
-            c0 = (cx+ux*.12*h+.18*cos(b), cy+uy*.12*h+.18*sin(b), z+h+.1-f*.25)
-            g = ('6d9350', '7ea35c', '5c8246')[(i+f) % 3]
+    tones = ('55803c', '659247', '49722f', '78a354')
+    for i in range(12):
+        a, d = 2.4*i+k, .06+.36*h01(k, i, 1)
+        h = .75+1.05*h01(k, i, 2)
+        cx, cy, ux, uy = x+d*cos(a), y+d*sin(a), cos(a), sin(a)
+        p.tube([(cx, cy, z-.05), (cx+ux*.14*h, cy+uy*.14*h, z+h)], .011, 'fabric', '4d5230', 3)
+        for f in range(4):
+            b, u = a+(f*2.4-1.)*.9, h*(1.02-.24*f)
+            c0 = (cx+ux*.14*u+.2*cos(b), cy+uy*.14*u+.2*sin(b), z+u+.06)
+            g = tones[(i+2*f+k) % 4]
             for j in range(8):
-                t = b+(j-3.5)*.4
-                L = .5-.03*abs(j-3.5)
-                e = (c0[0]+L*cos(t), c0[1]+L*sin(t), c0[2]-.06-.12*h01(k, i, f, j))
-                m = [(c0[r_]+e[r_])/2+(0, 0, .09)[r_] for r_ in range(3)]
-                n = (-sin(t)*.03, cos(t)*.03)
+                t = b+(j-3.5)*.6
+                L = .44-.03*abs(j-3.5)+.07*h01(k, i, f, j)
+                e = (c0[0]+L*cos(t), c0[1]+L*sin(t), c0[2]-.12-.16*h01(k, i, f, j+9))
+                m = (c0[0]+.5*L*cos(t), c0[1]+.5*L*sin(t), c0[2]+.05)
+                n = (-sin(t)*.032, cos(t)*.032)
                 l, q = (m[0]+n[0], m[1]+n[1], m[2]), (m[0]-n[0], m[1]-n[1], m[2])
                 for tri in ((c0, q, l), (l, q, e)):
-                    p.face(list(tri), 'fabric', g); p.face(list(tri)[::-1], 'fabric', mul(g, .7))
+                    p.face(list(tri), 'fabric', g); p.face(list(tri)[::-1], 'fabric', mul(g, .72))
     p.solid(sh.Point(x, y).buffer(.45, 2), z-.2, z+1.3)
 
 

@@ -1,13 +1,17 @@
 // What a server does with one player of the new game. The local Node server and the Durable Object both call this,
 // so walking, sitting, cycling and buggies follow the same rules in both places.
 import {campus} from './physics.mjs';
-import {TICK_MS, active, newState, replay, step, validRun} from './movement-core.mjs';
+import {TICK_MS, active, newState, replay, roomToDrive, step, validRun} from './movement-core.mjs';
 import {transit, updateRider} from './buggy.mjs';
 import {isSeat, spots} from './seats.mjs';
 import {place as campusPlace} from './places.mjs';
+import {LINES, SAY_GAP, SAY_MS} from './lines.mjs';
+import {RUN_MS, mission, openRun, trackRun} from './missions.mjs';
 export {validLook} from './look.mjs';
 
 export const PROTOCOL = 2, ROOM_SIZE = 16;
+/** What this server version knows. Clients read it, because the parts of the hosted game are updated one after another. */
+export const ROOM_CAN = ['missions', 'say'], ACCOUNT_CAN = ['records', 'menus'];
 export const SIT_REACH = 2.4, MOUNT_REACH = 3;
 /** Emotes below LOOPED play once, the others run until the player moves. */
 export const EMOTES = 32, LOOPED = 16;
@@ -26,8 +30,8 @@ export function spawn(peers, count = peers.length) {
 }
 
 export function createPlayer(at, now) {
-  return {...newState(at.x, at.y, at.z, at.yaw), spot: '', buggyId: -1, buggySeat: -1, back: null,
-    seq: -1, action_ack: 0, transfer: 0, emote: 0, emoteEnd: 0, budget: START, at: now, sampled: now, origin: null};
+  return {...newState(at.x, at.y, at.z, at.yaw), spot: '', buggyId: -1, buggySeat: -1, back: null, run: null,
+    seq: -1, action_ack: 0, transfer: 0, emote: 0, emoteEnd: 0, say: 0, sayEnd: 0, budget: START, at: now, sampled: now, origin: null};
 }
 
 /** Open ground for the owner's visit tool: destination is a place id or {x, z}. Null when nothing is free there. */
@@ -43,7 +47,7 @@ export function landing(destination, peers) {
 
 /** Put a player somewhere else. The transfer count tells every client to cut instead of gliding there. */
 export function place(p, at) {
-  Object.assign(p, {vx: 0, vy: 0, vz: 0, air: false, grace: 0, mode: 'walk', spot: '', buggyId: -1, buggySeat: -1, back: null}, at);
+  Object.assign(p, {vx: 0, vy: 0, vz: 0, air: false, grace: 0, rush: 0, steer: 0, mode: 'walk', spot: '', buggyId: -1, buggySeat: -1, back: null}, at);
   p.transfer++;
 }
 
@@ -58,7 +62,44 @@ function stand(p, peers) {
   place(p, b && h !== null ? {x: b[0], y: h, z: b[2]} : world.openSpot(p.x, p.z, seat, 12, null, 3) ?? spawn(peers));
 }
 
-const ACTION = /^(sit|stand|mount|dismount|board|alight|stop)(?::([\w-]{1,64}))?$/;
+/** Start of a mission: its place, a buggy for the driver, and the note that the result is checked against. */
+function startRun(p, text, now, peers) {
+  const run = openRun(text, now);
+  if (!run) return false;
+  const m = mission(run.id), at = m.start(run.variant), world = campus(), y = world.terrain(at.x, at.z);
+  const taken = (x, z) => peers.some(q => Math.hypot(q.x - x, q.z - z) < (m.drive ? 4 : .9));
+  let spot = null;
+  if (m.drive) {
+    // Several drivers line up behind each other along the kerb.
+    for (let i = 0; i < 16 && !spot; i++) {
+      const x = at.x - Math.sin(at.yaw) * i * 4.6, z = at.z - Math.cos(at.yaw) * i * 4.6, h = world.height(x, z, y ?? 0);
+      if (h !== null && !taken(x, z) && roomToDrive(x, z, h, at.yaw, world)) spot = {x, y: h, z};
+    }
+  } else spot = world.openSpot(at.x, at.z, y ?? 0, 14, taken, 3);
+  if (!spot) return false;
+  place(p, {...spot, yaw: at.yaw});
+  p.run = run;
+  if (m.drive) p.mode = 'drive'; else p.rush = m.id === 'temple-run' || m.id === 'floodlight-lap' ? 9000 : 0;
+  return true;
+}
+/** Ends a mission for this player; a driver gets out beside the buggy. */
+function endRun(p) {
+  if (!p.run) return false;
+  p.run = null;
+  p.rush = 0;
+  if (p.mode === 'drive') getOut(p);
+  return true;
+}
+function getOut(p) {
+  const world = campus();
+  for (const d of [1.7, -1.7, 2.6, -2.6]) {
+    const x = p.x - Math.cos(p.yaw) * d, z = p.z + Math.sin(p.yaw) * d, y = world.height(x, z, p.y);
+    if (y !== null && Math.abs(y - p.y) < 1) return place(p, {x, y, z});
+  }
+  place(p, world.openSpot(p.x, p.z, p.y, 12, null, 3) ?? {x: p.x, y: p.y, z: p.z});
+}
+
+const ACTION = /^(sit|stand|mount|dismount|board|alight|stop|mission)(?::([\w.-]{1,64}))?$/;
 /** Runs one action. Returns true when it changed the player. peers: everybody else in the room. */
 export function act(p, action, now, peers) {
   const [, name, id] = ACTION.exec(action) ?? [];
@@ -79,7 +120,9 @@ export function act(p, action, now, peers) {
     p.vx = p.vz = 0;
     return true;
   }
+  if (name === 'mission') return id === 'end' ? endRun(p) : startRun(p, id ?? '', now, peers);
   if (name === 'dismount') {
+    if (p.mode === 'drive') return endRun(p);
     if (p.mode !== 'cycle' || p.air) return false;
     p.mode = 'walk';
     p.vx = p.vz = 0;
@@ -110,7 +153,7 @@ export function applyInput(p, msg, now, peers, frozen = false) {
   p.at = Math.max(p.at, now);
   const trail = [], from = [p.x, p.y, p.z];
   let ticks = 0;
-  if (runs.length && !frozen && (p.mode === 'walk' || p.mode === 'cycle')) {
+  if (runs.length && !frozen && (p.mode === 'walk' || p.mode === 'cycle' || p.mode === 'drive')) {
     const bodies = peers.filter(q => q.mode !== 'sit' && q.mode !== 'ride' && Math.abs(q.x - p.x) < 14 && Math.abs(q.z - p.z) < 14);
     ticks = replay(p, runs, Math.floor(p.budget), campus(), bodies, trail);
     p.budget -= ticks;
@@ -122,6 +165,7 @@ export function applyInput(p, msg, now, peers, frozen = false) {
     p.emote = msg.emote;
     p.emoteEnd = now + (msg.emote < LOOPED ? 2800 : 60000);
   }
+  if (Number.isInteger(msg.say) && msg.say >= 0 && msg.say < LINES.length && now >= (p.sayEnd ?? 0) - SAY_MS + SAY_GAP) { p.say = msg.say; p.sayEnd = now + SAY_MS; }
   let acted = false;
   if (Number.isSafeInteger(msg.actionId) && msg.actionId > p.action_ack) {
     p.action_ack = msg.actionId;
@@ -129,12 +173,16 @@ export function applyInput(p, msg, now, peers, frozen = false) {
   }
   p.sampled = sampleTime(p, msg.stamp, now);
   updateRider(p, now);
+  if (p.run) {
+    if (now - p.run.at > RUN_MS) endRun(p);
+    else for (const [ago, x, , z] of [...trail, [0, p.x, 0, p.z]]) trackRun(p.run, x, z, p.sampled - ago * TICK_MS);
+  }
   return {ticks, acted, trail: trail.map(([n, x, y, z]) => [n * TICK_MS, r3(x), r3(y), r3(z)])};
 }
 
 /** A player whose client went silent in mid-air still comes down, and does not keep running. */
 export function settle(p, now) {
-  if (now - p.at < 1500 || !(p.mode === 'walk' || p.mode === 'cycle') || !active(p)) return false;
+  if (now - p.at < 1500 || !(p.mode === 'walk' || p.mode === 'cycle' || p.mode === 'drive') || !active(p)) return false;
   for (let i = 0; i < 600 && active(p); i++) step(p, -1, 0, campus());
   p.vx = p.vz = 0;
   return true;
@@ -145,7 +193,7 @@ const r3 = v => Math.round(v * 1000) / 1000;
 export function motion(p, id, exact = false) {
   const f = exact ? v => v : r3;
   return {id, t: p.sampled, x: f(p.x), y: f(p.y), z: f(p.z), yaw: f(p.yaw), vx: f(p.vx), vy: f(p.vy), vz: f(p.vz), air: p.air, mode: p.mode,
-    spot: p.spot, buggyId: p.buggyId, buggySeat: p.buggySeat, emote: p.emote, emoteEnd: p.emoteEnd, transfer: p.transfer};
+    spot: p.spot, buggyId: p.buggyId, buggySeat: p.buggySeat, emote: p.emote, emoteEnd: p.emoteEnd, ...(p.sayEnd > p.at ? {say: p.say, sayEnd: p.sayEnd} : {}), transfer: p.transfer};
 }
 /** What a player's own client needs to continue its prediction. */
-export const ack = p => ({seq: p.seq, actionAck: p.action_ack, grace: p.grace});
+export const ack = p => ({seq: p.seq, actionAck: p.action_ack, grace: p.grace, rush: p.rush, steer: p.steer, run: p.run ?? null});

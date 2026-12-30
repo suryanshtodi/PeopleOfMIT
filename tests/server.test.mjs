@@ -6,7 +6,7 @@ const {origin, join} = await local(4303);
 
 test('only public files are served', async () => {
   for (const path of ['/', '/classic', '/home', '/game/main.js', '/shared/room.mjs', '/play.js', '/three/build/three.module.js', '/fonts/plus-jakarta-sans.woff2']) assert.equal((await fetch(origin + path)).status, 200, path);
-  for (const path of ['/data/pilot.sqlite', '/package.json', '/.env', '/scripts/play.mjs', '/game/', '/game', '/game/..%2fpackage.json', '/game/%2e%2e/package.json', '/shared/.hidden.mjs', '/shared//room.mjs', '/world/build.py', '/tests/world.mjs', '/public/world/../../package.json', '/game/main.js.map', '/three/build/../../../package.json'])
+  for (const path of ['/data/pilot.sqlite', '/package.json', '/.env', '/scripts/play.mjs', '/game/', '/game', '/game/..%2fpackage.json', '/game/%2e%2e/package.json', '/shared/.hidden.mjs', '/shared//room.mjs', '/world/build.py', '/tests/world.mjs', '/public/world/../../package.json', '/game/main.js.map', '/public/ui/../../package.json', '/public/assets/', '/three/build/../../../package.json'])
     assert.equal((await fetch(origin + path)).status, 404, path);
   const page = await fetch(origin + '/');
   assert.match(await page.text(), /The MIT Game/);

@@ -3,8 +3,8 @@
 import * as T from 'three';
 import {G} from './shared.js';
 
-const KIND={ // reach m, intensity, downward cone 0..1, halo m
-  street:{r:19,i:34,cone:.85,halo:1.5},flood:{r:52,i:330,cone:.9,halo:3.2},wall:{r:7.5,i:5.5,cone:0,halo:.55},tube:{r:8,i:8,cone:.35,halo:.0},
+const KIND={ // reach m, intensity, downward cone 0..1 (negative: upward), halo m
+  wash:{r:26,i:150,cone:-1,halo:.45},  street:{r:19,i:34,cone:.85,halo:1.5},flood:{r:52,i:110,cone:.9,halo:2.4},wall:{r:7.5,i:6,cone:0,halo:.55},tube:{r:8,i:3.6,cone:.35,halo:.0},
   bollard:{r:5.5,i:3.2,cone:.3,halo:.35},string:{r:4.5,i:1.6,cone:0,halo:.28}};
 const W=64,CELL=6,MAX=8;
 

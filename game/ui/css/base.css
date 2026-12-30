@@ -1,0 +1,79 @@
+/* The MIT Game interface. One idea: signs outside, slips in hand.
+   What belongs to the world is painted board, kerb and white paint. What you open is paper: hall ticket, coupon, receipt. */
+@font-face{font-family:'MIT Sign';src:url('../fonts/sign.woff2') format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:swap}
+#ui{
+  --board:#0d3b2e;--board-deep:#07251d;--board-lift:#17543f;
+  --kerb:#11805b;--paint:#f8f9f2;--concrete:#8f958b;
+  --laterite:#b03f27;--laterite-deep:#75281a;
+  --sodium:#ffc44d;--sodium-deep:#8f5c00;
+  --paper:#f7f8f3;--paper-2:#e9ece3;--rule:#bfc7ba;
+  --ink:#13211b;--ink-2:#46554d;
+  --pink:#f6d0d6;--yellow:#f8e18d;--sky:#cbe0ed;--mint:#cfe8d3;
+  --stamp:#52359a;--red:#ab1f19;--good:#0f6f4c;
+  --sign:'MIT Sign','Bricolage Grotesque',system-ui,sans-serif;--text:'Plus Jakarta Sans',system-ui,sans-serif;--mono:ui-monospace,'Cascadia Mono',Menlo,Consolas,monospace;
+  --fast:.12s;--move:.22s;--ease:cubic-bezier(.2,.8,.2,1);
+  --sl:max(1.25rem,env(safe-area-inset-left));--sr:max(1.25rem,env(safe-area-inset-right));--st:max(1.1rem,env(safe-area-inset-top));--sb:max(1.25rem,env(safe-area-inset-bottom));
+  --kerbs:repeating-linear-gradient(90deg,var(--kerb) 0 calc(1.5rem - 1px),#0b2a20 calc(1.5rem - 1px) 1.5rem,var(--paint) 1.5rem calc(3rem - 1px),#0b2a20 calc(3rem - 1px) 3rem);
+  position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;color:var(--ink);font:500 1rem/1.45 var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased
+}
+#ui[data-safe]{--kerb:#0b5fa8;--laterite:#a34a00;--good:#0b5fa8;--red:#8a3b00;--mint:#cbdff2;--pink:#ffdcb8}
+#ui *,#ui *::before,#ui *::after{box-sizing:border-box}
+#ui [hidden]{display:none!important}
+#ui button,#ui input,#ui select,#ui textarea{font:inherit;color:inherit;letter-spacing:inherit}
+#ui button{margin:0;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#ui h1,#ui h2,#ui h3,#ui h4,#ui p,#ui ul,#ui ol,#ui dl,#ui dd{margin:0;padding:0}
+#ui ul,#ui ol{list-style:none}
+#ui .ico{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:miter}
+#ui .ico .f{fill:currentColor;stroke:none}
+#ui .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Focus is always the same: a yellow line with a dark one around it, seen on board and on paper. */
+#ui :focus-visible{outline:.19rem solid var(--sodium);outline-offset:.12rem;box-shadow:0 0 0 .5rem #07251dcc;border-radius:.2rem;z-index:2}
+#ui input:focus-visible,#ui textarea:focus-visible{box-shadow:0 0 0 .1rem var(--ink)}
+
+/* Painted board: green enamel with the thin white line every campus sign has. */
+#ui .board{background:var(--board);color:var(--paint);border-radius:.25rem;box-shadow:inset 0 0 0 .16rem var(--board),inset 0 0 0 .24rem #f8f9f2d9,0 .15rem .6rem #04120d59}
+/* Paper: flat stock with one torn or punched edge. */
+#ui .paper{background:var(--paper);color:var(--ink);border-radius:.15rem;box-shadow:0 .1rem .2rem #04120d33,0 .9rem 2.2rem #04120d59}
+#ui .torn{--t:.42rem;-webkit-mask:radial-gradient(circle at 50% 100%,#0000 calc(var(--t)*.62),#000 calc(var(--t)*.66)) 50% 1px/calc(var(--t)*2) 100% repeat-x;mask:radial-gradient(circle at 50% 100%,#0000 calc(var(--t)*.62),#000 calc(var(--t)*.66)) 50% 1px/calc(var(--t)*2) 100% repeat-x}
+#ui .kerb{height:.4rem;background:var(--kerbs)}
+
+#ui .sign{font-family:var(--sign);font-weight:700;font-stretch:80%;letter-spacing:.005em;line-height:1.05}
+#ui .form{font-size:.8rem;color:var(--ink-2)}
+#ui .stamp{display:inline-block;border:.22rem solid currentColor;border-radius:.35rem;padding:.1rem .6rem .16rem;font:800 1.7rem/1 var(--sign);font-stretch:78%;color:var(--stamp);transform:rotate(-7deg);mix-blend-mode:multiply;text-transform:uppercase;letter-spacing:.03em}
+#ui .stamp.dt{color:var(--red)}
+
+/* Buttons are kerb stones: a face and the darker side below it. */
+#ui .btn{--face:var(--paper-2);--side:#aab4a6;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:2.75rem;padding:.5rem 1.1rem .55rem;border-radius:.25rem;background:var(--face);color:var(--ink);font-weight:700;line-height:1.15;text-align:center;box-shadow:inset 0 -.22rem 0 var(--side);transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease),filter var(--fast)}
+#ui .btn:hover{filter:brightness(1.05)}
+#ui .btn:active{transform:translateY(.12rem);box-shadow:inset 0 -.08rem 0 var(--side)}
+#ui .btn:focus-visible{box-shadow:inset 0 -.22rem 0 var(--side),0 0 0 .5rem #07251dcc}
+#ui .btn.main{--face:var(--laterite);--side:var(--laterite-deep);color:#fff}
+#ui .btn.go{--face:var(--kerb);--side:#07503a;color:#fff}
+#ui .btn.small{min-height:2.25rem;padding:.3rem .75rem .4rem;font-size:.875rem;box-shadow:inset 0 -.16rem 0 var(--side)}
+#ui .btn.bare{background:none;box-shadow:none;text-decoration:underline;text-underline-offset:.22em;text-decoration-thickness:.09em;padding-inline:.4rem}
+#ui .btn.danger{color:var(--red)}
+#ui .btn[aria-pressed=true],#ui .btn[aria-checked=true]{--face:var(--ink);--side:#000;color:#fff}
+#ui .btn:disabled{filter:none;opacity:.55;cursor:default;transform:none}
+#ui [aria-busy=true]{pointer-events:none}
+#ui .btn[aria-busy=true]{background-image:repeating-linear-gradient(115deg,#0000 0 .7rem,#ffffff38 .7rem 1.4rem);background-size:1.545rem 100%;animation:ui-busy .5s linear infinite}
+@keyframes ui-busy{to{background-position-x:1.545rem}}
+#ui .touch .btn{min-height:2.9rem}
+
+#ui .field{display:grid;gap:.3rem;font-weight:700;font-size:.875rem}
+#ui .field small{font-weight:500;color:var(--ink-2);font-size:.8rem}
+#ui .field input,#ui .field textarea,#ui .field select{width:100%;min-height:2.75rem;padding:.55rem .7rem;border:.1rem solid #6c7a71;border-radius:.2rem;background:#fff;color:#1b3a8f;font-weight:600;font-size:max(1rem,16px)}
+#ui .field input::placeholder{color:#6b776f;font-weight:500}
+#ui .tick{display:flex;gap:.65rem;align-items:center;font-size:.9rem;min-height:2.75rem;cursor:pointer}
+#ui .tick input{appearance:none;flex:none;width:1.4rem;height:1.4rem;margin:0;border:.12rem solid var(--ink);border-radius:.15rem;background:#fff;cursor:pointer}
+#ui .tick input:checked{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b3a8f' stroke-width='4'%3E%3Cpath d='M4 12.5l5.5 5.5L20 6'/%3E%3C/svg%3E") 50%/85% no-repeat}
+#ui .error{color:var(--red);font-weight:700}
+#ui .muted{color:var(--ink-2)}
+#ui kbd{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;padding:0 .4em;border-radius:.2em;background:var(--paint);color:var(--ink);box-shadow:inset 0 -.14em 0 #a9b3a5;font:700 .875em/1 var(--sign);font-stretch:85%}
+#ui .paper kbd{background:#fff;box-shadow:inset 0 0 0 .08em #8b978c,inset 0 -.18em 0 #a9b3a5}
+#ui kbd.pad{border-radius:50%;background:var(--ink);color:#fff;box-shadow:0 0 0 .12em var(--paint);padding:0 .1em;min-width:1.7em}
+#ui kbd.wide{border-radius:.8em;padding:0 .6em}
+
+/* Scrolling areas keep a thin bar that is visible on paper. */
+#ui .scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8b978c #0000;-webkit-overflow-scrolling:touch;pointer-events:auto}
+#ui .live{pointer-events:auto}
+#ui[data-still] *,#ui[data-still] *::before,#ui[data-still] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}

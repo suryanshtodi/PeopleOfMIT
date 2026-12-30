@@ -42,7 +42,7 @@ void main(){vec3 s=vec3(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)s+=texture
 const EXPO=/*glsl*/`uniform sampler2D t,tP;uniform vec4 uX;uniform float uRate;
 void main(){float s=0.,w=0.;for(int y=0;y<9;y++)for(int x=0;x<12;x++){vec2 u=(vec2(x,y)+.5)/vec2(12.,9.);vec2 c=u-vec2(.5,.45);float k=exp(-dot(c,c)*3.2);s+=k*log(max(dot(textureLod(t,u,0.).rgb,vec3(.2126,.7152,.0722)),1e-5));w+=k;}
   float e=clamp(uX.x/exp(s/w),uX.y,uX.z),p=textureLod(tP,vec2(.5),0.).r;o=vec4(uRate>=1.||p<=0.||isnan(p)?e:exp(mix(log(p),log(e),uRate)));}`;
-const FINAL=NOISE+/*glsl*/`uniform sampler2D tC,tB,tA,tH,tE,tS;uniform vec4 uP,uG,uV;uniform vec3 uTint,uLift;uniform vec2 px;uniform float uTime;
+const FINAL=NOISE+/*glsl*/`uniform sampler2D tC,tB,tA,tH,tE,tS;uniform vec4 uP,uG,uV;uniform vec2 uLoc,pxL;uniform sampler2D tL;uniform vec3 uTint,uLift;uniform vec2 px;uniform float uTime;
 vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
 vec3 tone(vec3 c){ // filmic curve, with part of the original hue kept in the highlights
   vec3 a=aces(c*1.28);float l=dot(c,vec3(.2126,.7152,.0722));vec3 k=c/max(l,1e-5)*aces(vec3(l*1.28)).g;return mix(a,clamp(k,0.,1.),.22);}
@@ -57,10 +57,14 @@ void main(){vec2 u=uv;vec4 s=textureLod(tC,u,0.);vec3 c=s.rgb;
 #endif
   c=mix(c,textureLod(tB,u,0.).rgb,uP.y);
   c*=textureLod(tE,vec2(.5),0.).r*uP.z;
+  { // the eye opens up a little where it looks into shade; neighbours across a brightness edge do not count
+    const vec3 W=vec3(.2126,.7152,.0722);float e=textureLod(tE,vec2(.5),0.).r*uP.z,l0=log(max(dot(c,W),1e-4)),s=l0*.6,w=.6;
+    for(int i=0;i<5;i++){vec2 d=i==0?vec2(0.):i==1?vec2(1.3,.5):i==2?vec2(-.5,1.3):i==3?vec2(-1.3,-.5):vec2(.5,-1.3);float l=log(max(dot(textureLod(tL,u+d*pxL,0.).rgb,W)*e,1e-4)),k=exp(-(l-l0)*(l-l0)*.45);s+=l*k;w+=k;}
+    c*=exp(clamp((log(uLoc.y)-s/w)*uLoc.x,0.,.95));}
   vec2 v=(u-.5)*vec2(1.,.82);c*=mix(1.,smoothstep(.98,.18,length(v)*1.05),uP.w);
   c*=uTint;c=tone(c);
   c=pow(c,vec3(1./2.2));
-  float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,uG.x*mix(1.12,.96,l));                // richer shadows, calmer highlights
+  float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,uG.x*mix(1.03,.96,l));                // richer shadows, calmer highlights
   c=mix(c,c*c*(3.-2.*c),uG.y);c+=uLift*(1.-c)*(1.-c);
   c+=(mHash(gl_FragCoord.xy+fract(uTime)*61.)-.5)*uG.z;
   o=vec4(clamp(c,0.,1.),dot(c,vec3(.299,.587,.114)));}`;
@@ -78,7 +82,7 @@ void main(){vec4 s=textureLod(tC,uv,0.);float z=textureLod(tH,uv,0.).a,r=coc(z);
   o=vec4(c/w,s.a);}`;
 
 export function createPost(ctx,q){
-  const {renderer:r,camera}=ctx,size=new T.Vector2(),P={q,scale:1,grade:{ao:1,bloom:.055,exposure:1,vignette:.42,sat:1.10,contrast:.26,grain:.010,tint:new T.Vector3(1,1,1),lift:new T.Vector3(0,0,0)},dof:null,expo:{key:.2,lo:.05,hi:4}};
+  const {renderer:r,camera}=ctx,size=new T.Vector2(),P={q,scale:1,grade:{ao:1,bloom:.055,exposure:1,vignette:.42,sat:1.10,contrast:.26,grain:.010,local:.34,tint:new T.Vector3(1,1,1),lift:new T.Vector3(0,0,0)},dof:null,expo:{key:.2,lo:.05,hi:4}};
   let w=0,h=0,rt,half,ao,ao2,shaft,mips=[],ups=[],ldr,dofRT;const cam=new T.Vector4(),v2=()=>new T.Vector2();
   const ex=[0,1].map(()=>target(1,1,{format:T.RedFormat,minFilter:T.NearestFilter,magFilter:T.NearestFilter}));
   const pHalf=new Pass(HALF,{tC:{value:null},tZ:{value:null},px:{value:v2()},uCam:{value:cam}});
@@ -87,7 +91,7 @@ export function createPost(ctx,q){
   const pShaft=q.shafts&&new Pass(SHAFT,{tH:{value:null},uCam:{value:cam},mShadow:G.mShadow,mShMat:G.mShMat,mShC:G.mShC,mShP:G.mShP,uInv:{value:new T.Matrix4()},uEye:{value:new T.Vector3()},uL:{value:new T.Vector3()},uC:{value:new T.Color()},uDens:{value:0},uSkip:{value:0}});
   const pDown=new Pass(DOWN,{t:{value:null},px:{value:v2()},uFirst:{value:0}}),pUp=new Pass(UP,{t:{value:null},tB:{value:null},px:{value:v2()},uMix:{value:.5}});
   const pEx=new Pass(EXPO,{t:{value:null},tP:{value:null},uX:{value:new T.Vector4()},uRate:{value:1}});
-  const pF=new Pass((q.ao?'#define M_AO\n':'')+(q.shafts?'#define M_SHAFT\n':'')+FINAL,{tC:{value:null},tB:{value:null},tA:{value:null},tH:{value:null},tE:{value:null},tS:{value:null},uP:{value:new T.Vector4()},uG:{value:new T.Vector4()},uV:{value:new T.Vector4()},uTint:{value:P.grade.tint},uLift:{value:P.grade.lift},px:{value:v2()},uTime:G.mTime});
+  const pF=new Pass((q.ao?'#define M_AO\n':'')+(q.shafts?'#define M_SHAFT\n':'')+FINAL,{tC:{value:null},tB:{value:null},tA:{value:null},tH:{value:null},tE:{value:null},tS:{value:null},tL:{value:null},pxL:{value:v2()},uLoc:{value:v2()},uP:{value:new T.Vector4()},uG:{value:new T.Vector4()},uV:{value:new T.Vector4()},uTint:{value:P.grade.tint},uLift:{value:P.grade.lift},px:{value:v2()},uTime:G.mTime});
   const pFX=new Pass(FXAA,{t:{value:null},px:{value:v2()},uSharp:{value:.12},uAA:{value:1}});
   const pDof=new Pass(DOF,{tC:{value:null},tH:{value:null},uF:{value:new T.Vector4()},px:{value:v2()},uCam:{value:cam}});
   const free=()=>{for(const t of [rt,half,ao,ao2,shaft,ldr,dofRT,...mips,...ups])t?.dispose();rt?.depthTexture?.dispose();mips=[];ups=[];dofRT=null;};
@@ -118,7 +122,7 @@ export function createPost(ctx,q){
     const e0=ex[flip],e1=ex[flip^=1];pEx.u.t.value=mips.at(-2>=-mips.length?-2:-1).texture;pEx.u.tP.value=e0.texture;pEx.u.uX.value.set(P.expo.key,P.expo.lo,P.expo.hi,0);pEx.u.uRate.value=first||P.snap?1:1-Math.exp(-dt*1.7);pEx.render(r,e1);first=false;
     let col=rt.texture;
     if(P.dof){dofRT??=target(w,h);const u=pDof.u;u.tC.value=col;u.tH.value=half.texture;u.uF.value.set(P.dof.focus||4,P.dof.aperture||1,P.dof.sharp||.08,P.dof.radius||h*.016);u.px.value.set(1/w,1/h);pDof.render(r,dofRT);col=dofRT.texture;}
-    const u=pF.u,g=P.grade;u.tC.value=col;u.tB.value=up.texture;u.tA.value=ao2?.texture;u.tH.value=half.texture;u.tE.value=e1.texture;u.tS.value=shaft?.texture;u.px.value.set(1/w,1/h);
+    const u=pF.u,g=P.grade;u.tC.value=col;u.tB.value=up.texture;u.tA.value=ao2?.texture;u.tH.value=half.texture;u.tE.value=e1.texture;u.tS.value=shaft?.texture;u.px.value.set(1/w,1/h);{const m=mips[Math.min(2,mips.length-1)];u.tL.value=m.texture;u.pxL.value.set(1/m.width,1/m.height);}u.uLoc.value.set(g.local,.17);
     u.uP.value.set(g.ao,g.bloom,g.exposure,g.vignette);u.uG.value.set(g.sat,g.contrast,g.grain,0);
     const two=q.fxaa||P.scale<.99||q.sharpen||q.skipAO;pF.render(r,two?ldr:null);
     if(two){pFX.u.t.value=ldr.texture;pFX.u.px.value.set(1/w,1/h);pFX.u.uAA.value=q.fxaa?1:0;pFX.u.uSharp.value=q.sharpen||0;pFX.render(r,null);}

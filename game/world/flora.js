@@ -55,7 +55,7 @@ class Mesh{
 function broad(m,s,h,w,trunk,R,lod){
   const low=lod>0,rx=w/2,cb=h*s.base,C=[0,cb+(h-cb)*.42,0],ry=h-C[1],rd=C[1]-cb,fork=h*s.fork,lobes=[],bark=[1.05,1,.95],leaf=id[s.card];
   const lean=[(R()-.5)*h*.07,0,(R()-.5)*h*.07],outer=.36+.16*(1-s.flat);
-  for(let i=0;i<s.lobes;i++){const f=(i+.5)/s.lobes,y=1-1.38*f,a=i*2.39996+R()*.5,q=Math.sqrt(Math.max(0,1-y*y*.92)),L=rx*outer*(.88+.34*R());
+  for(let i=0;i<s.lobes;i++){const f=(i+.5)/s.lobes,y=1-1.38*f,a=i*2.39996+R()*.5,q=Math.sqrt(Math.max(0,1-y*y*.92)),L=rx*outer*(.76+.56*R());
     lobes.push({c:[C[0]+Math.cos(a)*q*(rx-L*.95),C[1]+(y>0?y*(ry-L*.72):y*(rd-L*.35)),C[2]+Math.sin(a)*q*(rx-L*.95)],r:L,a});}
   // trunk, then one limb per lobe and twigs inside it
   const top=[lean[0],fork+(C[1]-fork)*.8,lean[2]],tr=[];const rings=low?5:10;
@@ -67,13 +67,18 @@ function broad(m,s,h,w,trunk,R,lod){
     m.tube(path,low?3:6,id.bark,bark,{rep:1,ao:(q,t)=>.62-.25*t,flex:.15,phase:R()});
     if(!low)for(let k=0;k<5;k++){const v=norm([R()-.5,R()*.9-.2,R()-.5]),e=add(L.c,v,L.r*.8),a=path[segs-1-(k%2)],g=mix(a,e,.5);g[1]+=L.r*.12;m.tube([[...a.slice(0,3),r0*.24+.008],[...g,r0*.13+.006],[...e,.008]],3,id.bark,bark,{ao:()=>.45,flex:.3,phase:R()});}}
   if(s.roots)for(let i=0;i<(low?6:s.roots);i++){const L=lobes[i%lobes.length],a=R()*6.28,x=L.c[0]*.75+Math.cos(a)*L.r*.4,z=L.c[2]*.75+Math.sin(a)*L.r*.4,r=.03+R()*.1;m.tube([[x+(R()-.5)*.6,L.c[1],z,r*.6],[x+(R()-.5)*.3,L.c[1]*.5,z,r*.7],[x,-.2,z,r*1.5]],low?3:5,id.bark,bark,{ao:()=>.5});}
-  const n=low?Math.round(s.n*.15):s.n,k=low?2.15:1;m.cut=m.ix.length;
-  for(let i=0;i<n;i++){
+  // Leaves sit in tufts at the ends of twigs, with air between the tufts and a thin dark filling behind them.
+  const n=low?Math.round(s.n*.15):s.n,k=low?2.15:1,per=low?3:9,tufts=[];m.cut=m.ix.length;
+  for(let i=0;i<n/per;i++){
     const L=lobes[i%lobes.length],from=norm(add(L.c,C,-1));let d;for(let t=0;t<6;t++){d=norm([R()*2-1,R()*2-1,R()*2-1]);if(dot(d,from)>-.25+R()*.3-.35*(R()<.25))break;}
-    const p=add(L.c,[d[0],d[1]*.78,d[2]],L.r*(low?.82:.62+.42*Math.sqrt(R()))),rel=[(p[0]-C[0])/rx,(p[1]-C[1])/(p[1]>C[1]?ry:rd*1.3),(p[2]-C[2])/rx],out=norm([rel[0],rel[1]+.25,rel[2]]);
-    const N=norm(add(add(mul(d,.62),out,.5),[0,.18,0])),ao=clamp(.34+.72*Math.pow(clamp(len(rel)),1.6))*(.74+.26*clamp((p[1]-cb)/(h-cb)*1.4)),face=norm(add(add(d,[R()-.5,R()-.5,R()-.5],1.9),[0,.25,0]));
-    const b=.82+.36*R(),y=.94+.14*R(),tone=[s.tone[0]*b*y,s.tone[1]*b,s.tone[2]*b],q=s.size*(.78+.44*R())*k;
-    m.card(p,face,norm([R()-.5,R()-.5,R()-.5]),q,q,leaf,N,tone,ao,R(),.35+.5*clamp(len(rel)));}
+    const p=add(L.c,[d[0],d[1]*.8,d[2]],L.r*(low?.82:.72+.34*Math.sqrt(R()))),rel=[(p[0]-C[0])/rx,(p[1]-C[1])/(p[1]>C[1]?ry:rd*1.3),(p[2]-C[2])/rx];
+    tufts.push({p,d,L,out:norm([rel[0],rel[1]+.25,rel[2]]),far:clamp(len(rel)),r:s.size*(low?.62:.50+.30*R()),b:.86+.28*R(),y:.90+.26*R()});}
+  for(let i=0;i<n;i++){
+    const T=tufts[i%tufts.length],fill=!low&&i%8===0,e=norm([R()*2-1,R()*2-1,R()*2-1]),q0=T.r*Math.sqrt(R()),p=fill?add(T.L.c,e,T.L.r*(.25+.4*R())):add(T.p,[e[0],e[1]*.62,e[2]],q0),up=fill?-1:e[1]*q0/T.r;
+    const N=norm(add(add(add(mul(T.d,.5),T.out,.45),e,fill?0:.35),[0,.22,0])),deep=.34+.72*Math.pow(T.far,1.6);
+    const ao=clamp(deep*(.74+.26*clamp((p[1]-cb)/(h-cb)*1.4))*(fill?.55:.84+.30*up)),face=norm(add(add(T.d,[R()-.5,R()-.5,R()-.5],1.9),[0,.25,0]));
+    const tip=fill?0:clamp(.45+.5*dot(e,T.out)+.25*up)*T.far,b=T.b*(.88+.20*R())*(.90+.24*tip),y=T.y*(.96+.12*tip),tone=[s.tone[0]*b*y,s.tone[1]*b,s.tone[2]*b*(1.04-.16*tip)],q=s.size*(.78+.44*R())*k;
+    m.card(p,face,norm([R()-.5,R()-.5,R()-.5]),q,q,leaf,N,tone,ao,R(),.35+.5*T.far);}
 }
 function spire(m,s,h,w,trunk,R,lod){ // mast trees and casuarinas
   const low=lod>0,cone=s.shape==='cone',rx=w/2,path=[],bark=[.95,.92,.9],leaf=id[s.card],cb=h*(cone?.16:.07);
@@ -117,7 +122,7 @@ function bush(m,s,h,w,R,lod){
   for(let i=0;i<n;i++){const y=(i+.5)/n,a=i*2.39996+R()*.6,q=Math.sqrt(1-y*y),r=.62+.40*Math.sqrt(R()),bump=1+.16*Math.sin(a*3+y*5),d=[Math.cos(a)*q,y,Math.sin(a)*q],p=[d[0]*rx*r*bump,Math.max(s.size*.18,(.10+.90*d[1]*r)*ry),d[2]*rx*r*bump];
     if(s.arch){p[1]=Math.max(.2,p[1]*(1-.18*q));p[0]*=1.08;p[2]*=1.08;}
     const N=norm([d[0],d[1]+.35,d[2]]),b=.84+.34*R(),z=s.size*(.75+.45*R())*k;
-    m.card(p,norm(add(N,[R()-.5,R()-.5,R()-.5],1.1)),norm([R()-.5,R()-.2,R()-.5]),z,z,leaf,N,[b,b,b],clamp(.28+.5*r*r+.35*y),R(),.35+.3*y);}
+    m.card(p,norm(add(N,[R()-.5,R()-.5,R()-.5],1.1)),norm([R()-.5,R()-.2,R()-.5]),z,z,leaf,N,[b*1.10,b,b*.96],clamp(.28+.5*r*r+.35*y),R(),.35+.3*y);}
 }
 function fern(m,s,h,w,R,lod){const n=lod?7:15;for(let i=0;i<n;i++){const b=.75+.4*R(),f=i/n;m.frond([0,.02,0],i*2.39996+R()*.4,1.25-.55*f,w*(.52+.16*R()),w*.22*(lod?1.5:1),1.1+.7*R(),lod?2:5,id.areca,[.82*b,1.0*b,.75*b],.6+.4*(1-f),R(),lod?0:.10);}}
 function hedge(m,s,h,w,R,lod,L=1.5){

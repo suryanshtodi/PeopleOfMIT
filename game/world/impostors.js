@@ -65,7 +65,7 @@ vec4 pTap(sampler2D t,float w,vec2 gx,vec2 gy){return mix(textureGrad(t,pUv(vCel
 {float n=mIGN(gl_FragCoord.xy);if(n>=vFadeP.x||n<vFadeP.y)discard;}
 P_GRAD float pw=smoothstep(.25,.75,vMixA);vec4 tx=pTap(uCol,pw,gx,gy),tn=pTap(uNor,pw,gx,gy);
 float pm=log2(max(length(gx)*${W}.,1.));float pa=tx.a*(1.12+.20*pm);
-diffuseColor.rgb=tx.rgb*tx.rgb*mix(vec3(.84,.90,.84),vec3(1.14,1.08,.96),vVar);mLeafThin=.8;mLeafShift=vHalf*.75;float pAo=mix(.55,1.,tn.a);
+diffuseColor.rgb=tx.rgb*tx.rgb*mix(vec3(.80,.89,.88),vec3(1.24,1.12,.88),vVar);mLeafThin=.8;mLeafShift=vHalf*.75;float pAo=mix(.55,1.,tn.a);
 vec3 pn=normalize(tn.xyz*2.-1.+vec3(0.,.002,0.));pn.x*=vCell.w;pn=vec3(pn.x*vRot.x+pn.z*vRot.y,pn.y,pn.z*vRot.x-pn.x*vRot.y);
 `;
   const lit=()=>{const m=leafMaterial(msaa,U,VERT,'pBoard()','vec3(0.,1.,0.)',PARS,COLOUR,'far'+kinds.length+'-'+px);const f=m._obc;m.onBeforeCompile=function(sh,rr){f.call(this,sh,rr);sh.fragmentShader=sh.fragmentShader.replace('vec3 normal=normalize(vNormal+vec3(0.,1e-4,0.));','vec3 normal=normalize((viewMatrix*vec4(pn,0.)).xyz);');};return m;};

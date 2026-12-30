@@ -24,7 +24,7 @@ vec3 pPlace(){
   p+=pSway(p.y,ph)+f*vec3(sin(t*(1.7+data.y)+a+ph),.7*sin(t*(2.6+data.y*1.3)+a*1.7),cos(t*(2.1+data.y)+a*1.3+ph));
   pFade();vTone=tone;vLeafUv=uv;vKind=vec3(data.x,data.z,data.y);
   float v=fract(iB.z*7.31);
-  vTone.rgb*=2.*mix(vec3(.84,.90,.84),vec3(1.14,1.08,.96),v);
+  vTone.rgb*=2.*mix(vec3(.80,.89,.88),vec3(1.24,1.12,.88),v);
   vPaint=data.z<.5&&iB.w>.5?1.3-position.y*s:-9.; // whitewashed foot
   return p+iA.xyz;
 }`;

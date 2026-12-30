@@ -56,11 +56,11 @@ road('Highway east', 'town', 8.6, [(-336, 666.5), (-290.9, 684.5), (-251.5, 699.
 # South from the plaza
 road('Hostel road', 'main', 7, [(11.1, -32.8), (14.9, -42), (20.4, -71.4), (24.3, -92.7), (33.2, -132), (35.5, -144.1), (45.2, -180.8), (47.8, -195.8), (53.5, -224), (58.8, -243)],
      left=(1.9, RED), right=(1.9, STRIPE), kerb='gw', paint='ce')
-road('Tech Shop road', 'main', 6, [(58.8, -243), (62.6, -255), (63.9, -263), (61.5, -272), (53, -285.5), (46, -296), (38, -299.5), (22, -298), (9.5, -292.5), (-20, -290), (-57.8, -292.2)],
+road('Tech Shop road', 'main', 6, [(58.8, -243), (66, -257), (69.5, -265.5), (69, -272.5), (64.5, -278), (47, -287.5), (31, -296), (22, -298.5), (9.5, -292.5), (-20, -290), (-57.8, -292.2)],
      left=(1.4, GREY), right=(1.6, 'cobble'), kerb='bw', paint='ce')
 road('Temple road', 'main', 7, [(-57.8, -292.2), (-93.2, -293.7), (-115.6, -288.5), (-146.5, -271.9), (-197.3, -251), (-227.7, -238.5), (-242, -232.2), (-251, -234.5), (-269.6, -271.5), (-273.9, -281), (-284.9, -298.4)],
      left=(1.6, GREY), right=(1.8, RED), kerb='gw', paint='ce', free=True)
-road('Workshop road', 'main', 6, [(62, -271), (70, -273.4), (107.6, -264.8), (150.6, -254.8), (199.7, -243.5)], right=(1.6, GREY), kerb='bw', paint='e')
+road('Workshop road', 'main', 6, [(69.5, -268.5), (80, -270.6), (107.6, -264.8), (150.6, -254.8), (199.7, -243.5)], right=(1.6, GREY), kerb='bw', paint='e')
 road('Workshop street west', 'lane', 5.4, [(94, -186), (111, -264)], left=(1.8, 'cobble'), right=(1.8, 'cobble'), kerb='plain')
 road('Workshop street east', 'lane', 5.4, [(139, -176.5), (147.5, -216), (150.6, -254.8)], left=(1.6, 'cobble'), right=(1.2, 'cobble'), kerb='plain')
 road('Workshop end road', 'lane', 5.6, [(199.7, -243.5), (190, -207), (183, -174)], kerb='gw')
@@ -277,12 +277,17 @@ def tower_side():
 
 
 def beside16(side, s0, s1, wide):
-    """Band beside the ridge road between Block 16 and Food Court 2; side 1 is Food Court 2, -1 is Block 16."""
+    """Band beside the ridge road; near Block 16 side 1 is Food Court 2 and -1 is Block 16."""
     r = next(r for r in network() if r['name'] == 'Hostel ridge road')
     return sh.ops.substring(r['line'], s0, s1).buffer(side*(r['w']/2+wide), single_sided=True)
 
 
-WORN = (483, 592)                                  # stretch of the ridge road with bare, cracked asphalt (owner's pictures)
+WORN = (483, 592)                                  # stretches of the ridge road with bare, cracked asphalt (owner's pictures): Block 16
+WORN14 = (146, 262)                                # and Blocks 14 and 15
+
+
+def worn_road(wide):
+    return sh.union_all([beside16(side, *w, wide) for w in (WORN, WORN14) for side in (1, -1)])
 
 
 @lru_cache(maxsize=1)
@@ -314,6 +319,9 @@ def paving():
     strips[RED] = [strips[RED][0].difference(beside16(1, *WORN, 2.6)).difference(beside16(-1, 566, 606, 2.6)), beside16(-1, 519, 566, 7).intersection(yard)]
     strips['worn'] = [beside16(-1, 566, 606, 11).intersection(yard)]
     strips['concrete'] = [beside16(1, *WORN, 1.62)]
+    temple = next(r for r in net if r['name'] == 'Temple road')['line']
+    quiet = temple.intersection(Polygon([(-250, -224), (-190, -238), (-190, -262), (-250, -250)])).buffer(7, cap_style='flat')       # gate posts and garden come straight to the asphalt
+    strips = {k: [sh.union_all(v).difference(quiet)] if k in (RED, GREY) else v for k, v in strips.items()}
     open_pads = sh.union_all([place.B[k]['poly'] for k in ('Sports Park track', 'Sports Park courts', 'Sports Park hockey', 'Sports Park cricket', 'Sports Park stand', 'Older courts')])
     taken = sh.union_all([asphalt, solid.buffer(.3), Point(0, 0).buffer(RING_R)])
     for mat in ('paver_temple', RED, 'worn', 'concrete', STRIPE, 'cobble', GREY, 'laterite'):
@@ -339,7 +347,7 @@ def _dash(line, on=3., gap=4.5, w=.13, skip=None):
 # Zebra crossings: (road, position nearest to, walking length along the road)
 ZEBRAS = [('Academic avenue', (-6, 48), 3.4), ('FC1 road', (45, -20), 3.2), ('Hostel road', (24, -88), 3.2), ('Academic avenue', (-30.5, 162), 3.2),
           ('Library road', (-52, 400.4), 3.4), ('Library road', (24, 478), 3.2), ('Gate 1 road', (-45, 662), 3.2), ('AB1 east road', (9, 522), 3.2),
-          ('Tech Shop road', (61, -250), 3.2), ('Hostel ridge road', (318, -113), 3.2), ('Temple road', (-219, -242), 3.4),
+          ('Tech Shop road', (61, -250), 3.2), ('Hostel ridge road', (318, -113), 3.2),
           ('Hostel ridge road', (56, -194), 3.), ('Hostel ridge road', (240, -164.5), 3.)]
 HUMPS = [('Academic avenue', (-20, 116)), ('Academic avenue', (-47, 233)), ('Hostel road', (17.7, -57)), ('Hostel road', (40, -161)), ('Hostel ridge road', (103, -183)),
          ('Hostel ridge road', (300, -222)), ('Library road', (25, 440)), ('West avenue', (-110, 400)), ('Gate 1 road', (-125, 627)), ('Workshop road', (128, -260)),
@@ -395,14 +403,14 @@ def paint():
     for k, v in (('white', white), ('zebra', zebra), ('hump', hump)):
         u = sh.union_all(v).intersection(inside)
         out[k] = sh.set_precision(u, .001)
-    bare = beside16(1, *WORN, 1).union(beside16(-1, *WORN, 1))
+    bare = worn_road(1)
     out['white'] = out['white'].difference(out['zebra']).difference(out['hump']).difference(bare)
     line = next(r for r in net if r['name'] == 'Hostel ridge road')['line']
     at = lambda s, o: (lambda a, b: ((a.x+b.x)/2-(b.y-a.y)*o, (a.y+b.y)/2+(b.x-a.x)*o))(line.interpolate(s-.5), line.interpolate(s+.5))
     rng = np.random.default_rng(16)
     out['patch'] = LineString([at(551.2, 3.3), at(551, 1.2), at(551.6, -.9), at(552.2, -3.3)]).buffer(.13, cap_style='flat').intersection(inside)    # filled trench
     cracks = []
-    for s in np.arange(WORN[0]+3, WORN[1]-3, 2.6):
+    for s in np.r_[np.arange(WORN[0]+3, WORN[1]-3, 2.6), np.arange(WORN14[0]+3, WORN14[1]-3, 2.6)]:
         o, a = rng.uniform(-2.6, 2.6), rng.uniform(-.5, .5)+(pi/2 if rng.random() < .35 else 0)
         a0 = a
         q = []

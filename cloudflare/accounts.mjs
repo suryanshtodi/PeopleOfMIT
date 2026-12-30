@@ -3,7 +3,9 @@ import {createStore} from '../scripts/accounts.mjs';
 import {partyService} from '../scripts/parties.mjs';
 import {signed,verify} from './tickets.mjs';
 import {withLook} from '../scripts/store-look.mjs';
-import {PROTOCOL} from '../shared/room.mjs';
+import {withMissions} from '../scripts/store-missions.mjs';
+import {carryOf,withMenus} from '../scripts/store-menus.mjs';
+import {ACCOUNT_CAN,PROTOCOL} from '../shared/room.mjs';
 import {shopNear} from '../shared/seats.mjs';
 
 const reply=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
@@ -27,7 +29,8 @@ export class PilotAccounts extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
     const db=database(ctx.storage);
-    this.store=withLook(createStore(db,fn=>ctx.storage.transactionSync(fn)));
+    const transaction=fn=>ctx.storage.transactionSync(fn);
+    this.store=withMenus(withMissions(withLook(createStore(db,transaction)),db),db,transaction);
     this.passes=JSON.parse(env.PLAZA_PASSES);
     const {players=[],groups=[],invites=[]}=ctx.storage.kv.get('lobby')||{};
     this.players=new Map(players);
@@ -58,7 +61,7 @@ export class PilotAccounts extends DurableObject {
 
   ticket(p){
     const a=this.store.settle(this.store.getAccount(p.id));
-    const effect=a.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart,useEnd:a.useEnd,lastUsed:a.lastUsed}:{chai:0,noodles:0};
+    const effect=a.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart,useEnd:a.useEnd,lastUsed:a.lastUsed,carry:carryOf(a)}:{chai:0,noodles:0};
     return signed({uid:String(p.id),room:p.room,epoch:p.epoch,exp:Date.now()+deadline,
       profile:this.store.publicProfile(a),blockedIds:a.blocked.map(String),equipped:a.equipped,effect},this.env.PLAZA_REALTIME_SECRET);
   }
@@ -100,7 +103,7 @@ export class PilotAccounts extends DurableObject {
     this.players.set(token,p);
     this.save();
     if(updates.length)await this.notify(updates);
-    return reply({token,id,name:a.name,owner,room,realtimeUrl:'/realtime',realtimeToken:await this.ticket(p)});
+    return reply({token,id,name:a.name,owner,room,can:ACCOUNT_CAN,realtimeUrl:'/realtime',realtimeToken:await this.ticket(p)});
   }
 
   async fetch(request){
@@ -137,9 +140,10 @@ export class PilotAccounts extends DurableObject {
         return reply({token:await this.ticket(p),room:p.room});
       }
       const current=proof?.uid===String(p.id)&&proof.room===p.room&&proof.epoch===p.epoch&&Math.abs(Date.now()-proof.iat)<10000;
-      const nearShop=current&&(proof.v===PROTOCOL?!!shopNear(proof):proof.y<2&&Math.hypot(proof.x-24.05*Math.cos(223*Math.PI/180),proof.z-24.05*Math.sin(223*Math.PI/180))<2.2);
+      const counter=current&&proof.v===PROTOCOL?shopNear(proof):null;
+      const nearShop=current&&(proof.v===PROTOCOL?!!counter:proof.y<2&&Math.hypot(proof.x-24.05*Math.cos(223*Math.PI/180),proof.z-24.05*Math.sin(223*Math.PI/180))<2.2);
       const owner=p.id===ownerId;
-      const context={nearShop:owner||nearShop,room:p.room,epoch:p.epoch};
+      const context={nearShop:owner||nearShop,room:p.room,epoch:p.epoch,...(proof?.v===PROTOCOL?{menus:true,counter}:{})};
       const {getAccount,accountAction,settle,issueIntent,confirmIntent}=this.store;
       let result;
       const prior=new Map([...this.players.values()].map(q=>[q,q.room]));
@@ -162,6 +166,8 @@ export class PilotAccounts extends DurableObject {
         this.store.saveAccount(a);
         result={ok:true};
       }
+      // The room signs what it saw of the run together with the position.
+      if(path==='/mission')return reply(this.store.mission(p.id,body,current?proof.run:null));
       if(path==='/intent')return reply(issueIntent(p.id,body,context));
       if(path==='/confirm')result=confirmIntent(p.id,body.intent,context);
       if(path==='/party'){

@@ -38,7 +38,7 @@ vec3 gBlade(){
   float wid=mix(1.,1.7,wild)*(1.+d*.045);
   vec3 p=vec3(at.x,g.r,at.y)+vec3(R*position.xz*spread,0.).xzy+vec3(bend.x*h,position.y*h*(1.-.35*dot(bend,bend)),bend.y*h)+vec3(side.x,0.,side.y)*wid;
   if(h<.004)p=vec3(0.,-1e4,0.);
-  vec3 lush=mix(vec3(.050,.105,.016),vec3(.085,.135,.026),gH(c+11.)),dry=vec3(.19,.165,.062),wd=mix(vec3(.055,.095,.022),vec3(.115,.15,.040),gH(c+12.));
+  vec3 lush=mix(vec3(.070,.098,.026),vec3(.118,.142,.042),gH(c+11.)),dry=vec3(.20,.17,.080),wd=mix(vec3(.064,.088,.028),vec3(.128,.142,.050),gH(c+12.));
   vec3 col=mix(lush,wd,max(wild,wood));col=mix(col,dry,smoothstep(.58,.86,n.g+.22*(n2.r-.5))*.60*(.35+.65*wild));
   vTone=vec4(col*(.55+.75*t),mix(.45,1.,t));
   vGn=normalize(vec3(dir.x*.45,1.,dir.y*.45));

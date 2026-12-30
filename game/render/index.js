@@ -84,8 +84,8 @@ export async function create(ctx){
     sun.position.copy(sky.key).multiplyScalar(100);sun.color.copy(sky.keyColor);
     if(flash>0){sun.color.r+=flash*5;sun.color.g+=flash*6;sun.color.b+=flash*8;}
     const dark=ss(.075,-.045,sky.sun.y),lampsOn=Math.max(dark,.55*ss(.75,1,w.cloud)*ss(.4,.9,w.rain)*ss(.5,.2,sky.sun.y));
+    G.mAmb.value.set(1.3+1.45*sky.day,.24+.10*sky.day,E*.050+A*.06+dark*.05,A*.10+.002);
     lamps.update(lampsOn);
-    G.mAmb.value.set(1.3,.24,E*.030+A*.02,A*.10+.002);
     G.mFog.value.set(.00013+.00016*w.cloud+.0024*w.rain*w.rain+.0004*w.rain,.011,-5,.985);
     const glow=dark*.0065;G.mFogAdd.value.set(glow*1.25,glow*.95,glow*.7);
     G.mCloud.value.set(G.mWind.value.x*time*7,G.mWind.value.y*time*7,Math.min(1,w.cloud*1.05),sky.isMoon?.5:.86*ss(.02,.16,w.cloud)*(1-ss(.72,.95,w.cloud)));
@@ -94,7 +94,7 @@ export async function create(ctx){
     const L=.17*(E*1.05+A)/Math.PI+dark*.016,key=.205-.115*dark;post.expo.key=key;const e0=key/Math.max(L,1e-4);post.expo.lo=e0*.50;post.expo.hi=Math.min(e0*1.75,9);
     post.shaft=(.0009+.0010*w.cloud+.002*w.rain)*(1-sky.over*.9)*(sky.isMoon?.6:1);
     const gold=ss(.38,.02,sky.sun.y)*ss(-.12,.03,sky.sun.y)*(1-sky.over),g=post.grade;
-    g.sat=1.10+.05*gold-.05*w.rain-.10*dark;g.contrast=.16+.06*gold;g.tint.set(1+.030*gold-.012*w.rain,1-.004*gold,1-.045*gold+.02*w.rain);g.lift.set(.002*dark,.004*dark,.010*dark+.004*gold);
+    g.sat=1.05+.05*gold-.05*w.rain-.10*dark;g.contrast=.16+.06*gold;g.tint.set(1+.030*gold-.012*w.rain,1-.004*gold,1-.045*gold+.02*w.rain);g.lift.set(.002*dark,.004*dark,.010*dark+.004*gold);
     stream.update(dt,now);
     for(const p of parts)p.update?.(dt,now,{sky,w,night:dark,first});
     shadows.update(sky,stream.version+(extra.plants?.version||0),now);

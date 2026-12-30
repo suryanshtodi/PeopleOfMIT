@@ -1,0 +1,123 @@
+/* ---- What is on screen while playing ---- */
+#ui .hud{position:absolute;inset:0;transition:opacity var(--move)}
+#ui .hud.off{opacity:0;visibility:hidden;transition:opacity var(--move),visibility 0s var(--move)}
+#ui .cut{color:var(--paint);-webkit-text-stroke:.17em #08271f;paint-order:stroke fill;stroke-linejoin:round}
+#ui .cut kbd{-webkit-text-stroke:0}
+
+/* Compass: the kerb itself is the tape, one stone is fifteen degrees. */
+#ui .compass{position:absolute;left:50%;top:var(--st);width:min(27rem,calc(100vw - 30rem));height:3.6rem;margin-left:calc(min(27rem,100vw - 30rem)/-2);contain:layout style;-webkit-mask:linear-gradient(90deg,#0000,#000 12% 88%,#0000);mask:linear-gradient(90deg,#0000,#000 12% 88%,#0000);overflow:hidden}
+#ui .tape{position:absolute;left:50%;top:.85rem;height:.44rem;width:calc(48*var(--stone));--stone:3.3rem;margin-left:calc(-24*var(--stone));will-change:transform;border-radius:.06rem;background:repeating-linear-gradient(90deg,var(--kerb) 0 calc(var(--stone) - 1.5px),#08271f calc(var(--stone) - 1.5px) var(--stone),var(--paint) var(--stone) calc(2*var(--stone) - 1.5px),#08271f calc(2*var(--stone) - 1.5px) calc(2*var(--stone)));box-shadow:0 0 0 1.5px #08271fe6}
+#ui .tape b{position:absolute;top:.62rem;width:3rem;margin-left:-1.5rem;text-align:center;font:800 .95rem/1.2 var(--sign)}
+#ui .tape b.minor{font-size:.72rem;top:.68rem}
+#ui .compass .here{position:absolute;left:50%;top:0;width:0;height:0;margin-left:-.42rem;border:.42rem solid #0000;border-top:.62rem solid var(--paint);filter:drop-shadow(0 0 1px #08271f) drop-shadow(0 0 1px #08271f)}
+#ui .compass i{position:absolute;left:50%;top:0;will-change:transform;font-style:normal;white-space:nowrap}
+#ui .compass i.name{top:2.35rem;width:10rem;margin-left:-5rem;text-align:center;font:700 .82rem/1.2 var(--sign);font-stretch:85%}
+#ui .compass i.mark{top:.62rem;width:.9rem;height:.9rem;margin-left:-.45rem;background:var(--sodium);border:2px solid #08271f;transform-origin:50% 50%}
+#ui .compass i.mark::before{content:'';position:absolute;inset:0}
+#ui .compass i.mark.user{background:#ff7a59}
+#ui .compass i.mark.person{background:#8fd0ff;border-radius:50%}
+
+/* Clock and weather, upper right */
+#ui .clock{position:absolute;right:var(--sr);top:var(--st);display:grid;justify-items:end;gap:.35rem}
+#ui .clock .board{display:flex;align-items:center;gap:.55rem;padding:.5rem .8rem .52rem .7rem;font:700 1.2rem/1 var(--sign);font-stretch:85%}
+#ui .clock .board .ico{color:var(--sodium);font-size:1.05rem}
+#ui .clock .phase{font-size:.82rem;font-weight:700;transition:opacity .5s}
+#ui .clock .phase.gone{opacity:0}
+
+/* The place you are in, upper left. A board swings in on arrival, then only the name stays. */
+#ui .place{position:absolute;left:var(--sl);top:var(--st);max-width:min(24rem,38vw)}
+#ui .place .now{display:flex;align-items:center;gap:.5rem;font:700 1.1rem/1.15 var(--sign);font-stretch:85%;transition:opacity var(--move)}
+#ui .place .now .ico{font-size:.95rem;stroke-width:2.4;filter:drop-shadow(0 0 1px #08271f) drop-shadow(0 0 1px #08271f)}
+#ui .place .arrive{position:absolute;left:0;top:0;width:max-content;max-width:min(24rem,60vw);padding:.85rem 1.25rem .95rem;transform-origin:0 0;opacity:0;visibility:hidden}
+#ui .place .arrive strong{display:block;font:800 1.75rem/1.05 var(--sign);font-stretch:78%}
+#ui .place .arrive span{display:block;font-size:.85rem;margin-top:.25rem;color:#d5e6d8}
+#ui .place.new .now{opacity:0}
+#ui .place.new .arrive{visibility:visible;animation:ui-board .5s var(--ease) both}
+#ui .place.old .arrive{visibility:visible;animation:ui-board-out .3s ease-in both}
+@keyframes ui-board{from{opacity:0;transform:translateY(-1.2rem) rotate(-3deg)}60%{opacity:1;transform:rotate(1deg)}to{opacity:1;transform:none}}
+@keyframes ui-board-out{from{opacity:1}to{opacity:0;transform:translateY(-.5rem)}}
+
+/* What the use key does */
+#ui .prompt{position:absolute;left:50%;bottom:calc(var(--sb) + 15vh);transform:translateX(-50%);display:grid;justify-items:center;gap:.5rem;max-width:min(34rem,90vw)}
+#ui .prompt button,#ui .prompt .ask{pointer-events:auto;display:flex;align-items:center;gap:.65rem;padding:.6rem 1.05rem .62rem .7rem;font:700 1.12rem/1.15 var(--sign);font-stretch:88%;text-align:left;animation:ui-rise .16s var(--ease)}
+#ui .prompt kbd{font-size:1rem}
+@keyframes ui-rise{from{opacity:0;transform:translateY(.4rem)}}
+#ui .ring{position:relative;display:grid;place-items:center;width:2.5rem;height:2.5rem;margin:-.4rem 0 -.4rem -.2rem;flex:none}
+#ui .ring svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:3.4}
+#ui .ring .rail{stroke:#ffffff3d}#ui .ring .run{stroke:var(--sodium);stroke-dasharray:100 100;stroke-dashoffset:100}
+
+/* Breath and speed: only when they matter */
+#ui .breath{position:absolute;left:50%;bottom:calc(var(--sb) + 10.5vh);width:12rem;margin-left:-6rem;height:.42rem;background:#08271fb3;box-shadow:0 0 0 1.5px #08271fe6;overflow:hidden;opacity:0;transition:opacity .35s}
+#ui .breath.on{opacity:1}
+#ui .breath i{display:block;height:100%;background:var(--kerbs);will-change:transform}
+#ui .breath.low i{filter:sepia(1) saturate(6) hue-rotate(-35deg)}
+#ui .going{position:absolute;right:var(--sr);bottom:var(--sb);display:flex;align-items:baseline;gap:.4rem;font:800 2.1rem/1 var(--sign);font-stretch:80%}
+#ui .going small{font-size:.9rem;font-weight:700}
+#ui .going .next{display:block;font-size:1rem;text-align:right}
+
+/* Slips: short messages, torn off a pad */
+#ui .slips{position:absolute;right:var(--sr);top:calc(var(--st) + 5.2rem);width:min(21rem,72vw);display:grid;gap:.5rem;justify-items:end}
+#ui .slip{--tint:var(--paper);display:flex;align-items:center;gap:.65rem;padding:.65rem .9rem .85rem .8rem;background:var(--tint);color:var(--ink);font-size:.92rem;font-weight:600;line-height:1.35;pointer-events:auto;animation:ui-slip .28s var(--ease)}
+#ui .slip.good{--tint:var(--mint)}#ui .slip.error{--tint:var(--pink)}#ui .slip.ask{--tint:var(--yellow)}
+#ui .slip.bye{opacity:0;transform:translateX(1rem);transition:.2s}
+#ui .slip .row{display:flex;gap:.4rem;margin-top:.45rem}
+@keyframes ui-slip{from{opacity:0;transform:translateX(2.5rem)}}
+
+#ui .lost{position:absolute;left:50%;top:calc(var(--st) + 4.2rem);transform:translateX(-50%);display:flex;align-items:center;gap:.6rem;padding:.6rem 1rem;font-weight:700;background:var(--yellow);color:var(--ink);animation:ui-rise .2s}
+#ui .caption{position:absolute;left:50%;bottom:calc(var(--sb) + 1.5rem);transform:translateX(-50%);max-width:min(38rem,86vw);padding:.35rem .8rem;border-radius:.2rem;background:#07140fe0;color:#fff;font-weight:600;text-align:center}
+#ui .fps{position:absolute;right:var(--sr);top:.2rem;font-size:.7rem;font-weight:700}
+
+/* Mini map in an arch of the plaza */
+#ui .mini{position:absolute;left:var(--sl);bottom:var(--sb);width:10.5rem;height:12rem;border-radius:5.25rem 5.25rem .25rem .25rem;overflow:hidden;background:#b7cf9f;box-shadow:0 0 0 .18rem var(--paint),0 0 0 .5rem var(--laterite),0 0 0 .6rem #08271f99,0 .4rem 1rem #04120d66;contain:strict;transform:translateZ(0)}
+#ui .mini .turn{position:absolute;left:50%;top:60%;width:0;height:0;will-change:transform}
+#ui .mini canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;max-width:none}
+#ui .mini i{position:absolute;left:0;top:0;width:.72rem;height:.72rem;margin:-.36rem 0 0 -.36rem;border-radius:50%;background:#fff;border:2px solid #08271f;will-change:transform}
+#ui .mini i.friend{background:var(--sodium)}#ui .mini i.mark{border-radius:.1rem;background:var(--sodium)}#ui .mini i.mark.user{background:#ff7a59}
+#ui .mini .me{position:absolute;left:50%;top:60%;width:1.3rem;height:1.3rem;margin:-.72rem 0 0 -.65rem;fill:var(--laterite);stroke:#fff;stroke-width:2}
+#ui .mini .north{position:absolute;left:50%;top:60%;width:0;height:0;will-change:transform}
+#ui .mini .north b{position:absolute;left:-.6rem;top:-6.35rem;width:1.2rem;text-align:center;font:800 .82rem/1.200 var(--sign)}
+
+/* Names over heads and marks on the world */
+#ui .world{position:absolute;inset:0;contain:strict;overflow:hidden}
+#ui .tag{position:absolute;left:0;top:0;will-change:transform,opacity;width:16rem;margin:-3.9rem 0 0 -8rem;height:3.9rem;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;transition:opacity .15s;opacity:0}
+#ui .tag .who{display:flex;gap:.3rem;align-items:center;max-width:15rem;font:700 .95rem/1.2 var(--sign);font-stretch:88%}
+#ui .tag .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ui .tag .ico{font-size:.8rem;color:var(--sodium);filter:drop-shadow(0 0 1px #08271f) drop-shadow(0 0 1px #08271f)}
+#ui .tag.friend .who{color:var(--sodium)}
+#ui .tag .says{max-width:15rem;margin-bottom:.25rem;padding:.3rem .65rem .36rem;border-radius:.2rem;background:var(--paper);color:var(--ink);font-size:.8rem;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ui .way{position:absolute;left:0;top:0;will-change:transform;width:0;height:0}
+#ui .way .pin{position:absolute;left:-.9rem;top:-.9rem;width:1.8rem;height:1.8rem;display:grid;place-items:center;background:var(--sodium);color:var(--ink);border:2px solid #08271f;transform:rotate(45deg)}
+#ui .way .pin .ico{transform:rotate(-45deg);font-size:.85rem;stroke-width:2.600}
+#ui .way.user .pin{background:#ff7a59}#ui .way.person .pin{background:#8fd0ff;border-radius:50%}
+#ui .way .txt{position:absolute;top:1.35rem;left:-7rem;width:14rem;text-align:center;font:700 .85rem/1.150 var(--sign);font-stretch:88%}
+#ui .way .txt small{display:block;font-size:.8rem}
+#ui .way .arrow{position:absolute;left:0;top:0;opacity:0}
+#ui .way.edge .arrow{opacity:1}
+#ui .way .arrow::before{content:'';position:absolute;left:1.45rem;top:-.4rem;border:.4rem solid #0000;border-left:.6rem solid var(--paint);filter:drop-shadow(0 0 1px #08271f) drop-shadow(0 0 1px #08271f)}
+
+#ui .keys{position:absolute;right:var(--sr);bottom:var(--sb);display:flex;gap:1rem;font:700 .9rem/1 var(--sign);font-stretch:88%;transition:opacity .4s}
+#ui .keys span{display:flex;align-items:center;gap:.4rem}
+#ui .keys.gone{opacity:0}
+
+/* First steps: a slip that ticks itself off */
+#ui .steps{position:absolute;right:var(--sr);bottom:calc(var(--sb) + 3.2rem);width:min(17.5rem,70vw);padding:.95rem 1.1rem 1.3rem;background:var(--yellow);pointer-events:auto;animation:ui-slip .4s var(--ease)}
+#ui .steps h2{font:800 1.3rem/1.1 var(--sign);font-stretch:80%}
+#ui .steps li{display:flex;align-items:center;gap:.6rem;margin-top:.55rem;font-size:.92rem;font-weight:600;line-height:1.300}
+#ui .steps kbd+kbd{margin-left:.2em}
+#ui .steps li .ico{color:#8d7a2c}#ui .steps li.done{color:#5c5320}#ui .steps li.done .ico{color:var(--good);stroke-width:3.200}
+#ui .steps .btn{margin-top:.6rem;min-height:2.2rem;padding:0;font-size:.875rem}
+
+@media (max-width:900px){
+  #ui .compass{width:min(20rem,calc(100vw - 25rem));margin-left:calc(min(20rem,100vw - 25rem)/-2)}
+}
+@media (max-width:640px){
+  /* Portrait phones: name and clock in the first line, compass below them */
+  #ui .compass{top:calc(var(--st) + 3.1rem);width:calc(100vw - 7.5rem);left:var(--sl);margin-left:0;right:auto}
+  #ui .place{max-width:52vw}
+  #ui .slips{top:calc(var(--st) + 7rem)}
+  #ui .lost{top:calc(var(--st) + 6.8rem);width:max-content;max-width:92vw}
+}
+@media (max-height:520px){
+  #ui .prompt{bottom:calc(var(--sb) + 4.5rem)}
+  #ui .breath{bottom:calc(var(--sb) + 2.6rem)}
+}

@@ -2,7 +2,7 @@
 // folds its answer back in without a visible jump.
 import * as T from 'three';
 import {campus} from '../shared/physics.mjs';
-import {F_JUMP, MODES, TICK, active, copyState, newState, quantise, replay, step} from '../shared/movement-core.mjs';
+import {F_JUMP, MODES, TICK, active, copyState, driveCode, newState, quantise, replay, step} from '../shared/movement-core.mjs';
 import {passenger, sampleBuggy} from '../shared/buggy.mjs';
 import {areaName, nearestPlace} from '../shared/places.mjs';
 
@@ -24,6 +24,12 @@ export function createPlayer({bus, net, input, settings, clock}) {
     holds: new Set(),
     /** Extra limit on speed, for example while carrying something: 0 to 1. */
     pace: 1,
+    /** A mission may steer the body: a function returning {x, z, sprint} in world axes, length at most 1, or null for the player's own input. */
+    guide: null,
+    /** Always at full speed and never out of breath: the player is late. */
+    haste: false,
+    /** The mission run as the server sees it: {id, variant, at, step, done} or null. */
+    run: null,
     state: s, error,
     get asleep() { return (net.me?.info.effect?.napEnd ?? 0) > clock.now(); },
     act: action => { hold = 30; return net.act(action); },
@@ -41,6 +47,7 @@ export function createPlayer({bus, net, input, settings, clock}) {
   };
 
   net.onSelf = (row, full) => {
+    player.run = row.run ?? null;
     while (pending.length && pending[0].seq <= row.seq) pending.shift();
     if (row.transfer !== transfer || !net.me || net.status !== 'online') {
       // Teleport, seat, vehicle or a new room: take it as it is.
@@ -85,13 +92,19 @@ export function createPlayer({bus, net, input, settings, clock}) {
   /** The direction and flags for the coming ticks. */
   function wish() {
     if (player.holds.size || player.asleep || hold > 0 || !net.ready()) return [-1, 0];
+    const led = player.guide?.();
+    if (led) { player.sprinting = !!led.sprint; return quantise(led.x * player.pace, led.z * player.pace, led.sprint, false, true); }
     const {x, y} = input.move, k = player.pace;
+    if (s.mode === 'drive') {
+      const pedal = input.held('jump') ? -1 : input.device === 'gamepad' && input.sprint && !y ? 1 : y;
+      return x || pedal ? [driveCode(x * Math.abs(x) ** .4, pedal), 0] : [-1, 0];
+    }
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
     const moving = x || y;
     // Full speed costs breath on foot; it comes back while walking.
-    const wants = input.sprint && moving && Math.hypot(x, y) > .6;
-    player.sprinting = wants && !winded;
-    return quantise((fx * y - fz * x) * k, (fz * y + fx * x) * k, player.sprinting, false);
+    const wants = (input.sprint || player.haste) && moving && Math.hypot(x, y) > .6;
+    player.sprinting = wants && (!winded || player.haste);
+    return quantise((fx * y - fz * x) * k, (fz * y + fx * x) * k, player.sprinting, false, k < 1);
   }
 
   function tick(dir, flags) {
@@ -102,7 +115,8 @@ export function createPlayer({bus, net, input, settings, clock}) {
     copyState(s, prev);
     const impact = step(s, dir, flags, world, peers);
     if (impact > 2.5) bus.emit('land', {impact, self: true});
-    if (impact) { urgent = true; stride = 0; }
+    if (impact < -.4) bus.emit('bump', {power: -impact});
+    if (impact) { urgent = impact > 0 || impact < -2; stride = 0; }
     if (jump > 0) jump--;
     if (!s.air && s.mode === 'walk') {
       const v = Math.hypot(s.x - prev.x, s.z - prev.z);
@@ -147,13 +161,13 @@ export function createPlayer({bus, net, input, settings, clock}) {
     player.pos.set(prev.x + (s.x - prev.x) * k + error.x, prev.y + (s.y - prev.y) * k + error.y, prev.z + (s.z - prev.z) * k + error.z);
     const flat = s.mode === 'ride' ? sampleBuggy(player.buggyId, now / 1000).speedMps : Math.hypot(s.vx, s.vz);
     speed += (flat - speed) * (1 - Math.exp(-dt * 18));
-    shownYaw += Math.atan2(Math.sin(s.yaw - shownYaw), Math.cos(s.yaw - shownYaw)) * (1 - Math.exp(-dt * (s.mode === 'cycle' ? 25 : 14)));
-    Object.assign(player, {yaw: shownYaw, speed, vy: s.vy, air: s.air});
+    shownYaw += Math.atan2(Math.sin(s.yaw - shownYaw), Math.cos(s.yaw - shownYaw)) * (1 - Math.exp(-dt * (s.mode === 'cycle' ? 25 : s.mode === 'drive' ? 40 : 14)));
+    Object.assign(player, {yaw: shownYaw, speed, vy: s.vy, air: s.air, steer: s.steer});
     breathe(dt);
     const me = net.me;
     if (me) {
       me.pos.copy(player.pos);
-      Object.assign(me, {yaw: shownYaw, speed, vy: s.vy, air: s.air, mode: player.mode, spot: player.spot, buggyId: player.buggyId ?? -1, buggySeat: player.buggySeat ?? -1});
+      Object.assign(me, {yaw: shownYaw, speed, vy: s.vy, air: s.air, steer: s.steer, mode: player.mode, spot: player.spot, buggyId: player.buggyId ?? -1, buggySeat: player.buggySeat ?? -1});
     }
     if ((checkArea -= dt) < 0) {
       checkArea = .4;
@@ -166,7 +180,7 @@ export function createPlayer({bus, net, input, settings, clock}) {
   const crowded = () => peers.some(p => Math.abs(p.y - s.y) < 1.4 && Math.hypot(p.x - s.x, p.z - s.z) < .68);
 
   function breathe(dt) {
-    const running = player.sprinting && s.mode === 'walk' && speed > 5;
+    const running = player.sprinting && !player.haste && s.mode === 'walk' && speed > 5;
     player.stamina = Math.min(1, Math.max(0, player.stamina + (running ? -dt / 16 : dt / (speed > 1 ? 9 : 5))));
     if (player.stamina <= 0) winded = true;
     if (winded && player.stamina > .25) winded = false;

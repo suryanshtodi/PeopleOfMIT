@@ -15,7 +15,7 @@ export function createInteract({bus, net, input, player, clock}) {
     get spot() { return current; }, get prompt() { return prompt; },
     /** Text of a prompt for a spot; a spot's own `verb` wins. */
     promptFor: spot => spot.verb ?? (spot.kind === 'buggy' ? 'Board the buggy' : spot.kind === 'stand' || spot.kind === 'dismount' || spot.kind === 'alight' ? spot.label : VERBS[spot.kind] ?? 'Use'),
-    /** Temporary spots of missions and games: {id, kind, x, y, z, reach?, verb?, label?}. The object may move. */
+    /** Temporary spots of missions and games: {id, kind, x, y, z, reach?, verb?, label?, around?}. The object may move; `around`: usable in any direction. */
     add(spot) { extra.set(spot.id, spot); return spot; },
     remove(id) { extra.delete(id); wait = 0; },
     get: id => extra.get(id) ?? spots.get(id),
@@ -50,7 +50,7 @@ export function createInteract({bus, net, input, player, clock}) {
     const consider = (s, d, reach, bonus = 0) => {
       if (d > reach || Math.abs(s.y - y) > 1.9) return;
       // Near and in view wins. Directly underfoot the direction says nothing.
-      const facing = d < .5 ? 1 : ((s.x - x) * fx + (s.z - z) * fz) / d;
+      const facing = d < .5 || s.around ? 1 : ((s.x - x) * fx + (s.z - z) * fz) / d;
       const value = d / reach + (1 - facing) * .55 - bonus - (s === current ? .12 : 0);
       if (value < score && (facing > -.35 || d < 1)) { score = value; found = s; }
     };

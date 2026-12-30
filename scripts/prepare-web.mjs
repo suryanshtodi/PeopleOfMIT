@@ -2,7 +2,7 @@
 import {readFile,writeFile,mkdir,readdir,lstat,rm} from 'node:fs/promises';
 import {resolve,dirname,relative,sep} from 'node:path';
 import {createHash} from 'node:crypto';
-import {assets,FOLDERS,HOSTED_GAME,isPublicFile} from './web-assets.mjs';
+import {assets,FOLDERS,HOSTED_GAME,LANDING,isPublicFile} from './web-assets.mjs';
 
 const out=resolve('.web-assets'),ledger='.wrangler/web-assets.json';
 const files=new Map();
@@ -29,21 +29,20 @@ for(const family of ['bricolage-grotesque','plus-jakarta-sans']){
   add('fonts/'+family+'-license.txt','node_modules/@fontsource-variable/'+family+'/LICENSE');
   known.add('fonts/'+family+'-license.txt');
 }
-if(HOSTED_GAME==='new'){
-  const skipped=[];
-  async function folder(name){
-    const info=await lstat(name).catch(()=>null);
-    if(!info)return;
-    if(info.isSymbolicLink())throw Error('Link in a public folder: '+name);
-    if(info.isDirectory()){
-      if(name==='public/models/campus')return;          // only the old game reads it
-      for(const entry of (await readdir(name)).sort())await folder(name+'/'+entry);
-    }else if(isPublicFile(name))add(name,name);
-    else skipped.push(name);
-  }
-  for(const name of FOLDERS)await folder(name);
-  if(skipped.length)console.warn('Not published because of their name or type: '+skipped.join(', '));
-}else for(const name of classicFiles(manifest))add(name,name);
+const skipped=[];
+async function folder(name){
+  const info=await lstat(name).catch(()=>null);
+  if(!info)return;
+  if(info.isSymbolicLink())throw Error('Link in a public folder: '+name);
+  if(info.isDirectory()){
+    if(name==='public/models/campus')return;            // only the old game reads it
+    for(const entry of (await readdir(name)).sort())await folder(name+'/'+entry);
+  }else if(isPublicFile(name))add(name,name);
+  else skipped.push(name);
+}
+for(const name of HOSTED_GAME==='new'?FOLDERS:LANDING)await folder(name);
+if(HOSTED_GAME!=='new')for(const name of classicFiles(manifest))add(name,name);
+if(skipped.length)console.warn('Not published because of their name or type: '+skipped.join(', '));
 
 // Three.js modules: exactly the ones the published scripts reach.
 const three=new Set(['build/three.module.js']),links=/(?:from\s*|import\s*\(?\s*)(['"])([^'"]+)\1/g;

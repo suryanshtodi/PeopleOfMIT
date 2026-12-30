@@ -93,7 +93,13 @@ if(M_STO[L]>.5&&dot(gx,gx)+dot(gy,gy)<.04){ // two shifted copies chosen by slow
 }else
 #endif
 {A=textureGrad(mA,vec3(q,L),gx,gy);B=textureGrad(mB,vec3(q,L),gx,gy);}
-vec3 alb=A.rgb*vTint.rgb;vec2 nt=B.xy*2.-1.;float rough=B.z,ao=B.w;
+vec3 base=vTint.rgb;
+if((L==${id.grass}||L==${id.laterite}||L==${id.forest_floor})&&far<150.&&mGroundP.w>0.){ // lawn and soil grow into each other, by map, slope and chance, instead of along triangle edges
+  vec3 w=texture(mNoise,Wp.xz/2.3).rgb;float c=w.r*.45+w.g*.25+texture(mNoise,Wp.xz/.61+.2).g*.30-.5,g=textureLod(mGround,(Wp.xz+(w.rg-.5)*1.1-mGroundP.xy)*mGroundP.zw,0.).g;bool soil=L==${id.laterite};
+  float veg=(soil?smoothstep(.13,.42,g+c*.55):smoothstep(-.02,.20,g+c*.30))*smoothstep(.52,.74,Nw.y+c*.30),k=(soil?veg:1.-veg)*(1.-smoothstep(110.,150.,far));
+  if(k>.004){int O=soil?${id.grass}:${id.laterite};vec2 s=M_RATE[O]/vec2(M_RATE[L]);A=mix(A,textureGrad(mA,vec3(q*s,O),gx*s,gy*s),k);B=mix(B,textureGrad(mB,vec3(q*s,O),gx*s,gy*s),k);base=mix(base,soil?vec3(.80,.90,.68):vec3(.60,.72,.66),k);}
+}
+vec3 alb=A.rgb*base;vec2 nt=B.xy*2.-1.;float rough=B.z,ao=B.w;
 bool floorish=Nw.y>.7;
 vec2 W=abs(Nw.y)>.7?Wp.xz:vec2(dot(Wp.xz,vec2(-Nw.z,Nw.x)),Wp.y);
 vec4 n1=textureLod(mNoise,W/41.,0.),n2=texture(mNoise,W/9.3+.37);
@@ -185,13 +191,22 @@ float thru=clamp(.30+dot(tint,vec3(.5)),.25,.75);
 vec3 glassEm=inside*thru*mix(vec3(1.),tint/max(max(tint.r,tint.g),max(tint.b,.04)),.75)*(1.-wall)*(1.-frame);
 diffuseColor.rgb=mix(tint*.10,vTint.rgb*.82,wall);if(frame>.5)diffuseColor.rgb=vec3(.55);
 vec2 nt=(jit*.016+(texture(mNoise,m*.21).rg-.5)*.010)*(1.-wall);
+bool water=L==${id.glass}&&Nw.y>.7&&ta<.5; // a pane that looks up with vertex alpha 0 is shallow water over a painted basin
+if(water){
+  vec4 a=texture(mNoise,Wp.xz*.31+mTime*vec2(.021,.013)),b=texture(mNoise,Wp.xz*.83-mTime*vec2(.034,.027));float c=1.-abs(a.g+b.r-1.);c=c*c;c=c*c*c;
+  nt=((a.rg-.5)*.10+(b.gr-.5)*.07)*(1.-smoothstep(20.,90.,far)*.7);
+#ifndef MIT_FAST
+  if(mWet.y>.02&&far<42.)nt+=mRipple(Wp.xz)*.4*(1.-far/42.);
+#endif
+  diffuseColor.rgb=vTint.rgb*(.42+.30*c);glassEm=vTint.rgb*mNight*(.10+.16*c);
+}
 `;
   const glass=base({shadowSide:T.DoubleSide},sh=>{
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {',()=>FRAG_PARS+'uniform float mNight;\nvoid main() {');sh.uniforms.mNight=G.mNight;
-    swap(sh,{'#include <map_fragment>':GLASS,'#include <roughnessmap_fragment>':'float roughnessFactor=mix(.045+.05*mWet.y,.85,max(wall,frame));','#include <metalnessmap_fragment>':'float metalnessFactor=0.;',
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {',()=>FRAG_PARS+RIPPLE+'uniform float mNight;\nvoid main() {');sh.uniforms.mNight=G.mNight;
+    swap(sh,{'#include <map_fragment>':GLASS,'#include <roughnessmap_fragment>':'float roughnessFactor=water?.04:mix(.045+.05*mWet.y,.85,max(wall,frame));','#include <metalnessmap_fragment>':'float metalnessFactor=0.;',
       '#include <normal_fragment_maps>':NORMAL,'#include <emissivemap_fragment>':'totalEmissiveRadiance=glassEm;',
       '#include <lights_physical_fragment>':`#include <lights_physical_fragment>
-material.specularColor=mix(vec3(.05)+.16*mix(vec3(dot(tint,vec3(.33))),tint,.7)+.05,vec3(.04),max(wall,frame)); // coated glass mirrors more than plain glass`});
+material.specularColor=mix(vec3(.05)+.16*mix(vec3(dot(tint,vec3(.33))),tint,.7)+.05,vec3(.04),max(wall,frame));if(water)material.specularColor=vec3(.025); // coated glass mirrors more than plain glass`});
   },'glass');
 
   const glow=base({},sh=>{

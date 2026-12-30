@@ -1,13 +1,14 @@
 import {findAsset} from './web-assets.mjs';
 import {height,inputTime} from '../movement.mjs';
 import {transit,updateRider} from '../buggy.mjs';
-import {PROTOCOL,ack,applyInput,createPlayer,landing,motion,place,settle as settleBody,spawn} from '../shared/room.mjs';
+import {ACCOUNT_CAN,PROTOCOL,ROOM_CAN,ack,applyInput,createPlayer,landing,motion,place,settle as settleBody,spawn} from '../shared/room.mjs';
 import {shopNear} from '../shared/seats.mjs';
 import http from 'node:http';
 import { randomUUID, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId,setLook} from './pilot-store.mjs';
+import {getAccount,saveAccount,settle,blocked,publicProfile,roster,accountAction,moderate,issueIntent,confirmIntent,signInWithCollegeId,setLook,mission} from './pilot-store.mjs';
+import {carryOf} from './store-menus.mjs';
 import {partyService} from './parties.mjs';
 const adminKey=randomUUID();let pilotOpen=true;
 const realtimeSecret=process.env.PLAZA_REALTIME_SECRET||'';
@@ -178,7 +179,7 @@ const server=http.createServer(async(req,res)=>{
       const token=randomUUID();
       const player={id:account.id,room,epoch:randomUUID(),x:spawn.x,z:spawn.z,y:.6,dx:0,dz:0,yaw:0,seen:Date.now(),seat:-1};
       players.set(token,player);
-      return reply(200,{token,id:account.id,name:account.name,collegeId:account.collegeId||'',room,realtimeUrl:process.env.REALTIME_WS_URL||'',realtimeToken:realtimeToken(account,player)});
+      return reply(200,{token,id:account.id,name:account.name,collegeId:account.collegeId||'',room,can:ACCOUNT_CAN,realtimeUrl:process.env.REALTIME_WS_URL||'',realtimeToken:realtimeToken(account,player)});
     }
     const p=players.get(req.headers.authorization);
     if(!p)return reply(401,{});
@@ -188,12 +189,13 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/session-heartbeat'){p.seen=Date.now();return reply(200,{});}
     if(url.pathname==='/realtime-token')return reply(200,{token:realtimeToken(getAccount(p.id),p),room:p.room});
-    if(['/account','/intent','/confirm','/party','/owner'].includes(url.pathname)){
+    if(['/account','/intent','/confirm','/party','/owner','/mission'].includes(url.pathname)){
       let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return reply(413,{});}const body=JSON.parse(raw||'{}');
       if(players.get(req.headers.authorization)!==p||!pilotOpen||getAccount(p.id).status!=='active')return reply(401,{error:'Session changed; sign in again'});
       const positionVerified=acceptPositionProof(req.headers['x-plaza-position']||'',p);
       if(process.env.REALTIME_WS_URL&&!positionVerified&&(['intent','confirm'].includes(url.pathname)||['purchase','use','refill'].includes(body.type)))return reply(403,{error:'Reconnect to the plaza before completing this action'});
-      try{const context={nearShop:nearShop(p),room:p.room,epoch:p.epoch};let result,controlUpdates=[];
+      try{const context={nearShop:nearShop(p),room:p.room,epoch:p.epoch,...(isNew(p)?{menus:true,counter:shopNear(p)}:{})};let result,controlUpdates=[];
+      if(url.pathname==='/mission')return reply(200,mission(p.id,body,p.run));
       if(url.pathname==='/owner')result=testTool(p,body);
       else if(url.pathname==='/intent')result=issueIntent(p.id,body,context);
       else if(url.pathname==='/confirm')result=confirmIntent(p.id,body.intent,context);
@@ -292,8 +294,8 @@ function snapshotNew(p){
   const viewer=getAccount(p.id),rows=roomPeers(p).filter(q=>q===p||!blocked(viewer,getAccount(q.id)));
   const recent=[...new Set([...viewer.recent,...rows.filter(q=>q!==p).map(q=>q.id)])];
   if(recent.length!==viewer.recent.length){viewer.recent=recent;saveAccount(viewer);}
-  return {type:'state',v:PROTOCOL,time:nextStateTime(),room:p.room,epoch:p.epoch,interval:100,partial:false,players:rows.map(q=>{
-    const a=settle(getAccount(q.id)),effect=viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:nearShop(q)?a.useEnd||0:0,lastUsed:a.lastUsed||''}:{chai:0,noodles:0};
+  return {type:'state',v:PROTOCOL,time:nextStateTime(),room:p.room,epoch:p.epoch,interval:100,can:ROOM_CAN,partial:false,players:rows.map(q=>{
+    const a=settle(getAccount(q.id)),effect=viewer.effects?{...a.meters,napEnd:a.napEnd,useStart:a.useStart||0,useEnd:a.useEnd||0,lastUsed:a.lastUsed||'',carry:carryOf(a)}:{chai:0,noodles:0};
     return {...publicProfile(a),equipped:a.equipped||'none',effect,...motion(q,q.id,q===p),...(q===p?ack(q):{})};
   })};
 }

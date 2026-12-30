@@ -95,7 +95,7 @@ def forbidden():
     solid = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] > 0]+[y[0] for y in place.YARDS.values() if y[2] == 'floor'])
     courts = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] == 0 and k != 'Temple garden'])
     hard = [g for name, _, _, _, kind, g, _ in terrain.state()['covers'] if name.startswith('yard') or name in ('ab1 parking', 'chemical court', 'ab plaza', 'library bay', 'ab1 front', 'ab1 walk', 'ab5 court', 'fc1 forecourt', 'fc1 south', 'gate 2 strip',
-            'techshop court', 'techshop rear', 'fc2 deck', 'temple court', 'pool deck', 'pool water', 'gate 3 plot', 'ab5 parking')]
+            'techshop court', 'techshop rear', 'fc2 deck', 'gate 3 plot', 'ab5 parking', 'park walk', 'bay paving')]
     steps = []
     for f in (place.ROOT/'world/.meta').glob('*.json'):
         m = json.loads(f.read_text(encoding='utf8'))
@@ -103,8 +103,9 @@ def forbidden():
         steps += [Polygon(b['p']).buffer(0) for b in m.get('blocks', ()) if len(b['p']) > 2]
     steps = sh.union_all(steps) if steps else Polygon()
     ring = Point(0, 0).buffer(place.RING_OUT)
-    garden = Polygon([(-219, -236), (-211, -240), (-172, -154), (-182, -146)])       # channel down the middle of the temple garden
-    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(.8), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7)]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
+    garden = sh.union_all([place.GARDEN.buffer(1), place.POOL.buffer(9), LineString([place.garden_at(-8), place.garden_at(92)]).buffer(11.5, cap_style='flat'),      # laid out by hand below
+                           LineString([(-235, -273), place.garden_at(0)]).buffer(8, cap_style='flat')])      # nothing in front of the temple
+    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(1.2), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7), place.PARK_LOW]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
     out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d)]) for a, b, c, d in ((1., 3.2, 1.3, 2.2), (.55, 2.6, .5, 1.5), (.18, 2.6, .25, 1.2))]
     for g in out:
         sh.prepare(g)
@@ -127,13 +128,38 @@ def build():
     (no_tree, no_shrub, no_hedge), solid, paved = forbidden()
     rng, fence = f.rng, terrain.FENCE
     canopy = solid.buffer(5.6); sh.prepare(canopy)            # big crowns stay further from walls
+    ridge = next(r for r in roads.network() if r['name'] == 'Hostel ridge road')['line']
+    no_tree = sh.union_all([no_tree, place.B['Tech Shop']['poly'].buffer(7), sh.ops.substring(ridge, 158, 256).buffer(-17, single_sided=True), sh.ops.substring(ridge, 158, 256).buffer(4)]); sh.prepare(no_tree)
     hit = lambda g, x, y: bool(sh.contains_xy(g, x, y))
     net = {r['name']: r for r in roads.network()}
 
     # 1. surveyed planting from the research brief
     fixed = json.loads((Path(__file__).parent/'planting-survey.json').read_text())
+    # temple garden: mast trees in two rows on each side of the channel; palms and broad trees in the temple's compound
+    for o in (14.7, 20, -15.3, -20.3):
+        for s in np.arange(5, 86, 3.5):
+            f.put('ashoka', *place.garden_at(s+rng.normal(0, .12), o+rng.normal(0, .1)), 2.5, scale=float(rng.uniform(.8, 1.)), white=True)
+    for o in (8.8, -9.1):                          # clipped hedge and a loose bed on each side of the paths
+        for s in np.arange(3.75, 79, HEDGE_LEN):
+            f.put('hedge', *place.garden_at(s, o), .6, 'low', scale=1., yaw=degrees(atan2(.8991, .43774)))
+        for s in np.arange(3.6, 79, 1.5):
+            f.put(f.pick(dict(ixora=5, shrub=3, hibiscus=2)), *place.garden_at(s+rng.uniform(-.4, .4), rng.uniform(6., 7.7)*(1 if o > 0 else -1)), .7, 'low', scale=float(rng.uniform(.6, .9)))
+    for sp, q in (('coconut', ((-250, -262), (-252, -270.1), (-250, -279), (-222, -287.1), (-214, -280))), ('broadleaf_a', ((-259, -283), (-211, -256), (-203.5, -259), (-207, -277)))):
+        for x, y in q:
+            f.put(sp, x, y, 6)
+    for x, y in place.TREE_PITS:
+        f.put('broadleaf_a', x, y, 6, scale=float(rng.uniform(.78, .95)))
+    for k, (x, y) in enumerate(((-53., 455.6), (-52.3, 453.7), (-53.4, 452.4), (-52.6, 450.6), (-53.5, 449.2))):         # palm clump left of the AB4 steps
+        f.put('areca', x, y, 1.2, scale=.62+.09*(k*2 % 5))
+        f.put(('ixora', 'hibiscus')[k % 2], x+1.05, y-.6, .8, 'low', scale=.8)
+    court = Polygon(place.B['AB1']['poly'].interiors[0]).buffer(-3.6)
+    for k, (x, y, _) in enumerate(along(court.exterior, 2, 5.6, 0)):            # mast trees and a few palms against the wings of AB1's court
+        if not hit(no_tree, x, y):
+            f.put('areca' if k % 5 == 3 else 'ashoka', x, y, 3.5, scale=float(rng.uniform(.75, 1.05)))
     for e in fixed:
         pts, sp = e['p'], e['s']
+        if place.GARDEN.buffer(8).contains(Point(pts[0])) or sp == 'coconut':          # placed above
+            continue
         if e['k'] == 'line':
             for x, y, _ in along(LineString(pts), 1., e['gap'], 0):
                 x, y = x+rng.normal(0, .12), y+rng.normal(0, .12)
@@ -158,6 +184,11 @@ def build():
     f.scatter(lip, 1.5, dict(fern=5, shrub=4, hibiscus=1), no_shrub, 'low', tries=8)
     for x, y, s in ((375.4, -178.3, .82), (382.2, -179.9, .72)):
         f.put('broadleaf_a', x, y, 6.5, scale=s)
+    # ends of Blocks 14 and 15 (owner's picture): open lawn behind the kerb, a few palms and clipped shrubs
+    for x, y, s in ((268.6, -183.2, .56), (274.2, -186.4, .5), (206.5, -183.5, .54)):
+        f.put('coconut', x, y, 5, scale=s, white=True)
+    for x, y, s in ((264.6, -181.4, 1.3), (266.6, -179.6, 1.), (271.4, -183.6, 1.2), (209.4, -182.2, 1.1)):
+        f.put('shrub', x, y, 1.6, 'low', scale=s)
     # roads round the plaza (owner's picture): single palms with white feet on the lawn side, clipped round shrubs between them
     for name, side, a, b in (('Academic avenue', 1, 13, 124), ('West road', 1, 9, 64), ('FC1 road', -1, 12, 48), ('Block 22 road', 1, 192, 268), ('Hostel road', 1, 12, 74)):
         r = net[name]
@@ -188,8 +219,8 @@ def build():
                 f.put(kind, x, y, gap*.62, scale=float(rng.uniform(.8, 1.15)), white=True)
     # 3. columns of mast trees and palms beside the academic buildings, food court and hostels
     for name, sp, gap in (('AB1', 'ashoka', 4.6), ('AB2', 'ashoka', 6.5), ('Central Library', 'areca', 5), ('AB3', 'areca', 4.4), ('AB4 Innovation Centre', 'areca', 4.8), ('NLH', 'ashoka', 5.5), ('Food Court 1', 'areca', 6), ('Chemical Block', 'ashoka', 5.5),
-                          ('AB5', 'ashoka', 6.5), ('Block 22', 'areca', 9), ('14th Block', 'ashoka', 8), ('15th Block', 'ashoka', 8), ('16th Block', 'areca', 9), ('17th Block', 'areca', 9), ('Block 13', 'ashoka', 7), ('Temple', 'ashoka', 5), ('10th Block', 'coconut', 13),
-                          ('9th Block', 'coconut', 12), ('Tech Shop', 'areca', 7), ('5th Block', 'areca', 9), ('6th Block', 'areca', 9), ('Block 20', 'coconut', 12), ('Block 18', 'coconut', 13), ('Faculty quarters', 'coconut', 10)):
+                          ('AB5', 'ashoka', 6.5), ('Block 22', 'areca', 9), ('14th Block', 'ashoka', 8), ('15th Block', 'ashoka', 8), ('16th Block', 'areca', 9), ('17th Block', 'areca', 9), ('Block 13', 'ashoka', 7), ('10th Block', 'coconut', 13),
+                          ('9th Block', 'coconut', 12), ('5th Block', 'areca', 9), ('6th Block', 'areca', 9), ('Block 20', 'coconut', 12), ('Block 18', 'coconut', 13), ('Faculty quarters', 'coconut', 10)):
         for ring in sh.get_parts(place.B[name]['poly'].buffer(3.7).boundary):
             for x, y, _ in along(ring, 1.5, gap, 0):
                 if rng.random() < .68 and not hit(no_tree, x, y) and f.free(x, y, gap*.7, 'tree'):
@@ -213,7 +244,7 @@ def build():
     f.scatter(fence.difference(sh.union_all(terrain.WOODS)), 14.5, LAWN, no_tree, tries=5)
     # 6. hedges: the FC1 bend, avenue lengths, AB1 front, library, hostels
     for name, side, a, b in (('Academic avenue', 1, 12, 95), ('Academic avenue', -1, 60, 120), ('Academic avenue', 1, 150, 262), ('Gate 1 road', 1, 40, 190), ('Gate 1 road', -1, 120, 200), ('Library road', -1, 20, 96), ('Library road', 1, 200, 285), ('FC1 road', -1, 12, 70),
-                             ('Hostel ridge road', 1, 20, 130), ('Hostel ridge road', -1, 180, 260), ('Hostel ridge road', 1, 330, 420), ('West road', 1, 12, 60), ('West road', -1, 70, 180), ('Temple road', -1, 130, 230), ('Tech Shop road', 1, 70, 150),
+                             ('Hostel ridge road', 1, 20, 130), ('Hostel ridge road', 1, 330, 420), ('West road', 1, 12, 60), ('West road', -1, 70, 180), ('Temple road', -1, 130, 230), ('Tech Shop road', 1, 70, 150),
                              ('Block 22 road', -1, 20, 230), ('Hostel road', 1, 150, 205), ('West avenue', -1, 20, 240), ('Gate 3 road', 1, 20, 150), ('Sports Park road', 1, 15, 230)):
         r = net[name]
         key = 'left' if side > 0 else 'right'

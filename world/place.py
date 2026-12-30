@@ -58,20 +58,29 @@ edit('Gate 2', base=.35)                  # the hut stands on the paved strip be
 
 # Sports Park axes, measured from the contractor's drone photo. +x runs to the east side, +y to the north end.
 PARK_DEG = 22.5
+
+
+def park(u, v):
+    """Sports Park axes to campus: u metres towards the south end, v towards the east side, from the centre of the track."""
+    return 90+.38268*u+.92388*v, -392-.92388*u+.38268*v
+
+
+# Track level continues under the promenade, stand and services building; behind them the hockey side stands 2.5 m higher.
+PARK_LOW = Polygon([park(*q) for q in ((-91, -66.12), (13.12, -66.12), (13.12, -85.88), (61, -85.88), (61, -51), (-91, -51))])
 _park = [rect(90, -392, 104, 190, PARK_DEG), rect(-18, -392, 63, 102, PARK_DEG), Point(-26, -528).buffer(67),
-         rect(117, -509, 118, 34, PARK_DEG), rect(34, -435, 20, 72, PARK_DEG)]
+         rect(116.6, -509.2, 122, 36, PARK_DEG), PARK_LOW]
 
 # name: polygon, base elevation above the plaza roadway, floors, eave height
 NEW = {
-    'Tech Shop': (rect(37, -268, 31, 37, 62-90), 1.9, 5, 16.),
+    'Tech Shop': (rect(37, -268, 37, 31, 28), 1.9, 5, 16.),
     'Temple': (rect(-235, -273, 30, 30, 63.3-90), 4.7, 1, 9.),
-    'Temple garden': (rect(-206, -214, 62, 100, -26.7), 4.6, 0, 0),
+    'Temple garden': (Polygon([(-236, -227), (-200, -245), (-158, -159), (-195, -145)]), 4.55, 0, 0),
     'Older courts': (rect(-83, 160, 46, 44, -11), 3.2, 0, 0),
     'Sports Park track': (_park[0], 1.5, 0, 0),
     'Sports Park hockey': (_park[1], 4.0, 0, 0),
     'Sports Park cricket': (_park[2], 3.4, 0, 0),
     'Sports Park courts': (_park[3], 1.3, 0, 0),
-    'Sports Park stand': (_park[4], 2.0, 0, 0),
+    'Sports Park stand': (_park[4], 1.5, 0, 0),
 }
 for name, (poly, base, floors, metres) in NEW.items():
     B[name] = dict(name=name, id='new-'+name, poly=poly, base=base, floors=floors, metres=metres)
@@ -100,12 +109,29 @@ YARDS = {
     'Ananya front': (_q([(.5, 228.5), (4.4, 210.1), (8.6, 211), (4.7, 229.4)]), 6.55, 'paver'),
     'Annapoorna yard': (_q([(190.5, -408.4), (199.3, -449.5), (208.6, -447.5), (199.8, -406.4)]), -3.74, 'paver'),
     'Sindhi yard': (_q([(130.6, -14.3), (133.2, -29.6), (139.7, -28.5), (137.1, -13.2)]), -8.82, 'earth'),
+    'Tech Shop court': (_q([(46.1, -245.6), (52.5, -242), (63.5, -263.5), (65, -271), (60.6, -273)]), 1.85, 'lawn'),
+    'Tech Shop rear': (_q([(13.4, -263), (27.9, -290.4), (21, -294), (6.5, -267)]), 1.85, 'lawn'),
+    'Tennis courts': (rect(172.4, -283, 46, 43, -12), -2.1, 'concrete'),
+    'Pool deck': (rect(-112, -28, 47, 37, 1), 2.0, 'concrete'),
+    'Older courts steps': (rect(-80.6, 156.5, 52, 50, -11), 3.15, 'concrete'),
+    'Hockey edge': (_q([park(*q) for q in ((-91, -73), (9, -73), (9, -92), (13.12, -92), (13.12, -66.12), (-91, -66.12))]), 3.95, 'concrete'),
+    'Services back': (_q([park(*q) for q in ((13, -91), (61, -91), (61, -85.88), (13, -85.88))]), 3.45, 'earth'),
+    'Sports gatehouse': (rect(175, -462, 6, 5.5, PARK_DEG), 1.2, 'concrete'),
+    'Cricket pavilion': (rect(-103, -562.5, 36, 40, PARK_DEG), 3.9, 'concrete'),
+    'Practice nets': (rect(-113, -505, 16, 32, -28), 8.2, 'earth'),
+    'Temple forecourt': (rect(-226, -257, 15, 15, -26.7), 4.6, 'lawn'),
+    'Temple shrine west': (Point(-244.5, -245).buffer(4.5), 4.6, 'lawn'),
+    'Temple shrine east': (Point(-212, -270.5).buffer(4.5), 4.6, 'lawn'),
     'Shed 931 yard': (box(67, 406, 101, 440), -6.45, 'concrete'),
     'Shed 537 yard': (box(70, 364, 103, 402), -6.65, 'concrete'),
     'Shed 864 yard': (box(50, 360.5, 62, 389.5), -.25, 'earth'),
     'Shed 860 yard': (rect(54, 424, 15, 31, 8), -.95, 'earth'),
     'Ridge guard hut': (rect(260.2, -157.8, 4.4, 4.4), -13.8, 'earth'),
 }
+
+
+# Trees asked for in the middle of paving, each in a small bed of soil: the copy shops stand under trees at the mouth of the AB plaza.
+TREE_PITS = [(-55.2, 473.6), (-46., 479.4), (-36.6, 484.2)]
 
 
 def get(name):
@@ -127,7 +153,7 @@ for _i, _k in enumerate(B):                        # a small building inside a y
     for _y in _level:
         if _pads[_i].intersection(YARDS[_y][0]).area > .5*_pads[_i].area:
             _base[_i] = YARDS[_y][1]+PAD_DROP
-_firm = np.array([3e6 if B[k]['floors'] > 0 else 1e4 for k in B]+[3e6]*len(_level))   # buildings win over open courts and gardens
+_firm = np.array([3e6 if B[k]['floors'] > 0 else 1e-3 if k == 'Temple garden' else 1e4 for k in B]+[3e6]*len(_level))   # buildings win over open courts and gardens
 _tree = sh.STRtree(_pads)
 _ab1, _fc2 = _names.index('AB1'), _names.index('Food Court 2')
 # AB5's courtyard is one sloping lawn, fitted to its W, N and S corners (heights above the base).
@@ -155,22 +181,22 @@ sh.prepare(PIT)
 FORE_Z = 4.9
 FORE = Polygon([(-67.4, 642.4), (-63.3, 628), (-60.8, 626.6), (-81.3, 607.3), (-87.5, 613.7), (-90, 628), (-84, 640), (-76, 648)])
 _under = sh.buffer(B['AB1']['poly'], -.5, join_style='mitre')
-# Garden beside Block 14 (owner's photo): a grass shelf on the laterite bank north of the ridge road, with a ditch at its foot.
+# Cut laterite faces. The visible face is a fine mesh in streets.py that may reach .3 m in front of the drop in the ground.
+FACE_STEPS = [(.34, 0), (.42, .92), (1.1, 1)]         # (metres behind the line, share of the height)
+# 1. Garden beside Block 14 (owner's photo): a grass shelf above a ditch along the north side of the ridge road.
 MEADOW_AT = (216.5, -157.1)
 MEADOW = rect(*MEADOW_AT, 25, 8, 12)
 DITCH = LineString([(192.7, -167.6), (194.9, -167.9), (199.2, -167.8), (203.7, -167.1), (227.6, -162.1), (238.7, -159.5), (242.7, -159.), (254.3, -158.5)])
-# Laterite cut bank between the ridge road and Food Court 2's north end (owner's pictures of Block 16's road). Heights and
-# lines agreed with dining.py: its cross wall and the hall's north wall stand on BANK_WALL, the face runs beside the footpath.
+DITCH_FACE = sh.offset_curve(DITCH, .3)
+_north = DITCH_FACE.buffer(16, single_sided=True)
+_shelf = sh.union_all([MEADOW, _north.intersection(rect(MEADOW_AT[0]+.9, MEADOW_AT[1]-5, 25, 12, 12))]).buffer(.05)
+# 2. Bank between the ridge road and Food Court 2's north end (owner's pictures of Block 16's road). Heights and lines
+# agreed with dining.py: its cross wall and the hall's north wall stand on BANK_WALL, the face runs beside the footpath.
 BANK_FACE = LineString([(345.5, -157.6), (343.2, -154.2), (340.83, -151.02), (338.31, -147.88), (335.82, -144.73), (333.33, -141.58), (330.85, -138.43), (328.38, -135.28), (325.91, -132.12), (323.56, -129.17)])
 BANK_WALL = sh.offset_curve(LineString([(345.5, -157.6), (339.5, -162.5), (327, -171.3), (314.8, -179.7)]), .12)      # just inside the walls
 BANK = Polygon([*BANK_FACE.coords, (318, -121), (305, -125), (296, -150), (300, -170), *list(BANK_WALL.coords)[::-1]])
-BANK_STEPS = [(0, 0), (.08, .38), (.2, .62), (.42, .72), (.55, .93), (.95, 1)]        # (metres into the bank, share of its height)
-sh.prepare(BANK)
-
-
-def bank_wear(u):
-    """How far the face has crumbled back at u metres along it."""
-    return .62*np.clip(np.asarray(u)/2.5, 0, 1)*(.5+.24*np.sin(u*2.1+.7)+.16*np.sin(u*3.7+2)+.1*np.sin(u*.83))
+FACES = [BANK_FACE, DITCH_FACE]
+sh.prepare(BANK); sh.prepare(_north); sh.prepare(_shelf)
 
 
 def _bank(x, y, z):
@@ -179,10 +205,42 @@ def _bank(x, y, z):
     v = np.clip((-(x-339.5)*.818-(y+162.5)*.576-15.2)/14.6, 0, 1)
     top = top-1.55*v*v*(3-2*v)
     high = np.maximum(z, top)+np.maximum(.5-np.abs(z-top), 0)**2/2
-    return z+(high-z)*np.interp(d-bank_wear(u), *zip(*BANK_STEPS))
+    return z+(high-z)*np.interp(d, *zip(*FACE_STEPS))
 
 
-CUTS = [PIT.exterior, BANK_WALL, _under.exterior.intersection(Polygon([(-72, 644), (-66.2, 642.6), (-56, 626), (-86, 598), (-95, 604)]))]     # lines where the ground drops sharply
+def _meadow(x, y, z):
+    pts = sh.points(x, y)
+    u, d, north = sh.line_locate_point(DITCH, pts), sh.distance(DITCH_FACE, pts), sh.contains_xy(_north, x, y)
+    low = z-.5*np.clip((.95-sh.distance(DITCH, pts))/.6, 0, 1)*np.clip(np.minimum(u, DITCH.length-u)/3, 0, 1)
+    f = np.clip(1-sh.distance(_shelf, pts)/2.6, 0, 1)
+    f = f*f*(3-2*f)
+    high = z*(1-f)+(-7.75-.055*((x-MEADOW_AT[0])*.978+(y-MEADOW_AT[1])*.208))*f
+    foot = np.where(d < 1.2, low, z)
+    return np.where(north, foot+(high-foot)*np.interp(d, *zip(*FACE_STEPS)), low)
+
+
+# Temple garden: the lawn falls 1.2 m from the elephants to the round pool, with a water channel down the axis.
+GARDEN = B['Temple garden']['poly']
+_garden_rim = GARDEN.exterior
+
+
+def garden_at(s, o=0.):
+    """Point s metres down the garden's axis and o metres to its west side."""
+    return -214+.43774*s-.8991*o, -231+.8991*s+.43774*o
+
+
+def garden_box(s0, s1, o0, o1):
+    return Polygon([garden_at(s0, o0), garden_at(s0, o1), garden_at(s1, o1), garden_at(s1, o0)])
+
+
+TRENCH = garden_box(0, 84, 1.6, -1.6)                 # 1 m deep; temple.py draws the basins in it
+POOL = Point(-174, -148.7)
+SUNK = [(PARK_LOW, 1.45), (POOL.buffer(8.5), 3.3)]
+sh.prepare(TRENCH)
+for _g, _ in SUNK:
+    sh.prepare(_g)
+CUTS = [PIT.exterior, BANK_WALL, _under.exterior.intersection(Polygon([(-72, 644), (-66.2, 642.6), (-56, 626), (-86, 598), (-95, 604)])),       # lines where the ground drops sharply
+        LineString([park(*q) for q in ((-91, -66.12), (13.12, -66.12), (13.12, -85.88), (61, -85.88))]), LineString(TRENCH.exterior.coords)]
 
 
 def dems(x, y):
@@ -281,11 +339,20 @@ def grounds(p, roads=True, pit=True):
         f = np.clip(1-sh.distance(FORE, pts[k])/reach, 0, 1)*~sh.contains_xy(_under, x[k], y[k])
         f = f*f*(3-2*f)
         z[k] = z[k]*(1-f)+FORE_Z*f
-    k = np.nonzero((x > 188) & (x < 268) & (y > -172) & (y < -145))[0]
-    if len(k):
-        shelf = -7.75-.055*((x[k]-MEADOW_AT[0])*.978+(y[k]-MEADOW_AT[1])*.208)
-        f = np.clip(1-sh.distance(MEADOW, pts[k])/2.4, 0, 1)
-        z[k] = z[k]*(1-f)+shelf*f-.5*np.clip(1-sh.distance(DITCH, pts[k])/.65, 0, 1)
+    if pit:
+        k = np.nonzero((x > 188) & (x < 258) & (y > -172) & (y < -145))[0]
+        if len(k):
+            z[k] = _meadow(x[k], y[k], z[k])
+        k = np.nonzero(sh.contains_xy(GARDEN, x, y))[0]
+        if len(k):
+            f = np.clip(sh.distance(_garden_rim, pts[k])/3, 0, 1)
+            f = f*f*(3-2*f)
+            z[k] = z[k]*(1-f)+(4.5-1.2*((x[k]+214)*.43774+(y[k]+231)*.8991)/84.5)*f-sh.contains_xy(TRENCH, x[k], y[k])
+        k = np.nonzero(np.hypot(x+174, y+148.7) < 14)[0]          # the pool sits on the garden's edge: ease the bank behind it
+        f = np.clip((14-np.hypot(x[k]+174, y[k]+148.7))/5.5, 0, 1)
+        z[k] = z[k]*(1-f)+3.3*f
+        for g, level in SUNK:
+            z = np.where(sh.contains_xy(g, x, y), level, z)
     return np.where(r <= PLAZA_R, -PAD_DROP, np.where(r <= RING_OUT, 0., z))
 
 

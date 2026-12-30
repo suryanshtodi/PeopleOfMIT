@@ -3,36 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#14211d">
+  <meta name="theme-color" content="#0d3b2e">
   <title>The MIT Game</title>
   <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans.woff2" crossorigin>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314211d'/%3E%3Cpath d='M6 25V12h3v13zM14.5 25V9h3v16zM23 25V12h3v13zM5 11q11-7 22 0v-3q-11-7-22 0z' fill='%23e9b44c'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/woff2" href="/game/ui/fonts/sign.woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230d3b2e'/%3E%3Cpath d='M4 21V7h5l3.5 7L16 7h5v14h-4v-7l-3 6h-3l-3-6v7zM24 7h4v14h-4z' fill='%23f8f9f2'/%3E%3Cpath d='M0 26h8v6H0zM16 26h8v6h-8z' fill='%2311a071'/%3E%3Cpath d='M8 26h8v6H8zM24 26h8v6h-8z' fill='%23f8f9f2'/%3E%3C/svg%3E">
   <link rel="modulepreload" href="/three/build/three.module.js">
   <link rel="modulepreload" href="/game/main.js">
   <style>
     @font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans.woff2') format('woff2');font-weight:200 800;font-display:swap}
     @font-face{font-family:'Bricolage Grotesque';src:url('/fonts/bricolage-grotesque.woff2') format('woff2');font-weight:200 800;font-display:swap}
+    @font-face{font-family:'MIT Sign';src:url('/game/ui/fonts/sign.woff2') format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:swap}
     *{box-sizing:border-box}
-    html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#14211d;color:#f4efe3;font-family:'Plus Jakarta Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+    html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0d3b2e;color:#f8f9f2;font-family:'Plus Jakarta Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
     #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;user-select:none;-webkit-user-select:none}
-    #boot{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:clamp(24px,6vw,72px);background:#14211d;transition:opacity .6s}
-    #boot.done{opacity:0;pointer-events:none}
-    #boot h1{margin:0;font:700 clamp(40px,8vw,92px)/.95 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.03em}
-    #boot p{margin:0;font-size:15px;color:#c9d2c4;min-height:1.5em}
-    #boot div{height:3px;background:#ffffff24;overflow:hidden}
-    #boot-bar{display:block;height:100%;background:#e9b44c;transform:scaleX(0);transform-origin:left;transition:transform .25s}
-    #boot.failed p{color:#ffc3ae}
+    /* A painted board above, laterite below, and between them a kerb that gets its paint while the campus loads. */
+    #boot{--edge:clamp(1.25rem,5vw,5rem);--stone:clamp(2.6rem,4.6vw,5rem);position:fixed;inset:0;z-index:50;display:grid;grid-template-rows:1fr auto auto;background:#0d3b2e;transition:opacity .6s,visibility 0s .6s}
+    #boot.done{opacity:0;visibility:hidden;pointer-events:none}
+    #boot h1{align-self:end;margin:0;padding:0 var(--edge) clamp(1.2rem,4vh,3rem);font:800 min(27vw,52vh)/.8 'MIT Sign','Bricolage Grotesque',system-ui,sans-serif;font-stretch:75%;letter-spacing:.004em;white-space:nowrap}
+    #boot h1 span{display:block;font-size:.3em;line-height:1.05;margin-left:.08em}
+    #boot .way{position:relative;height:clamp(1.1rem,3.2vh,1.8rem);background:#4a5a52;overflow:hidden;isolation:isolate}
+    #boot-bar{position:absolute;inset:0;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
+    #boot .way::after{content:'';position:absolute;inset:0;mix-blend-mode:multiply;background:repeating-linear-gradient(90deg,#11a071 0 calc(var(--stone) - 2px),#0b2a20 calc(var(--stone) - 2px) var(--stone),#fff var(--stone) calc(2*var(--stone) - 2px),#0b2a20 calc(2*var(--stone) - 2px) calc(2*var(--stone)))}
+    #boot .soil{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem 3rem;min-height:clamp(6.5rem,19vh,11rem);align-content:start;padding:clamp(1rem,3vh,1.8rem) var(--edge) calc(1.2rem + env(safe-area-inset-bottom));background:#7c2d1c;font-size:clamp(.95rem,1.1vw,1.2rem);line-height:1.45}
+    #boot p{margin:0}
+    #boot-text{font-weight:700}
+    #boot .tips{display:grid;max-width:34rem;margin:0;padding:0;list-style:none;color:#ffe7dc}
+    #boot .tips li{grid-area:1/1;opacity:0;animation:tip 28s infinite}
+    #boot .tips li:nth-child(2){animation-delay:7s}#boot .tips li:nth-child(3){animation-delay:14s}#boot .tips li:nth-child(4){animation-delay:21s}
+    @keyframes tip{0%{opacity:0}2.5%,22%{opacity:1}25%,100%{opacity:0}}
+    #boot.failed .tips{display:none}#boot.failed .soil{background:#f7f8f3;color:#9d1a15}
+    #boot noscript p{font-weight:700}
+    @media (prefers-reduced-motion:reduce){#boot-bar{transition:none}#boot .tips li{animation:none}#boot .tips li:first-child{opacity:1}}
   </style>
   <script type="module" src="/game/main.js"></script>
 </head>
 <body>
   <canvas id="view" tabindex="0" aria-label="The campus. Move with W, A, S, D, look around with the mouse."></canvas>
   <section id="boot" aria-live="polite">
-    <h1>The MIT Game</h1>
-    <p id="boot-text">Loading</p>
-    <div><span id="boot-bar"></span></div>
-    <noscript><p>Turn on JavaScript to play.</p></noscript>
+    <h1><span>The</span> MIT Game</h1>
+    <div class="way"><span id="boot-bar"></span></div>
+    <div class="soil">
+      <p id="boot-text">Loading</p>
+      <ul class="tips" aria-hidden="true">
+        <li>Hostels lock at 11:30 PM. On the campus clock that is never more than 48 minutes away.</li>
+        <li>Buggies wait nine seconds at every stop. Count them.</li>
+        <li>The arcade around Student Plaza is the driest place to wait for the rain to end.</li>
+        <li>Any cycle that stands free is yours until you leave it somewhere.</li>
+      </ul>
+      <noscript><p>Turn on JavaScript to play.</p></noscript>
+    </div>
   </section>
 </body>
 </html>

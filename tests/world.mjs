@@ -42,7 +42,8 @@ export const blocks = [
 export const trunks = [{x: 8, z: 12, y: 0, r: .3}, {x: -8, z: 14, y: 0, r: .5}];
 export const spotList = [
   ...Array.from({length: 24}, (_, i) => ({id: 'seat-' + i, kind: 'seat', p: [-8 + (i % 12) * 1.1, 34 + Math.floor(i / 12) * 1.2, .45], deg: -90})),
-  {id: 'counter', kind: 'shop', p: [0, -12, 0], deg: 90, label: 'Counter'},
+  {id: 'canteen', kind: 'shop', p: [0, -12, 0], deg: 90, label: 'Counter'},                 // open all day
+  {id: 'home-16', kind: 'door', p: [-24, -8, 0], deg: 0, label: 'Block 16', block: '16'},
   {id: 'rack', kind: 'cycle', p: [8, 6, 0], deg: 0},
   {id: 'board-1', kind: 'info', p: [-6, 6, 0], deg: 0}
 ];

@@ -82,9 +82,9 @@ test('buggies keep to the speed limit and wait at every stop', () => {
     last = b;
   }
   for (const stop of getBuggySchedule(1000)) {
-    const b = sampleBuggy(stop.buggyIndex, 1000 + stop.etaSec + .5);
+    const at = 1000 + stop.etaSec + (stop.etaSec ? .5 : 0), b = sampleBuggy(stop.buggyIndex, at);     // one that stands there already may leave at any moment
     assert.equal(b.atStop?.id, stop.id);
-    const p = createPlayer({x: stop.wx, y: stop.wy, z: stop.wz, yaw: 0}, 0), now = (1000 + stop.etaSec + .5) * 1000;
+    const p = createPlayer({x: stop.wx, y: stop.wy, z: stop.wz, yaw: 0}, 0), now = at * 1000;
     assert.ok(transit(p, 'stop:' + stop.id, now, []), 'stand at ' + stop.id);
     assert.ok(campus().clear(p.x, p.z, p.y));
     assert.ok(transit(p, 'board:' + stop.buggyIndex, now, []), 'board at ' + stop.id);

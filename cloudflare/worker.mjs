@@ -2,7 +2,7 @@ import {forward} from './gateway.mjs';
 import {transit,updateRider} from '../buggy.mjs';
 import {height,inputTime} from '../movement.mjs';
 import {landing} from './landing.mjs';
-import {PROTOCOL,ack,applyInput,createPlayer,landing as openLanding,motion,place,settle,spawn} from '../shared/room.mjs';
+import {PROTOCOL,ROOM_CAN,ack,applyInput,createPlayer,landing as openLanding,motion,place,settle,spawn} from '../shared/room.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
 import {signed,verify,unb64url} from './tickets.mjs';
@@ -249,8 +249,8 @@ export class PlazaRoom extends DurableObject {
     data.credit=credit-1;data.lastFrameAt=now;
     if(msg.type==='proof'){
       ws.serializeAttachment(data);
-      const {x,y,z}=player;
-      ws.send(JSON.stringify({type:'proof',positionProof:await signed({kind:'position',v:PROTOCOL,exp:now+10000,iat:now,uid:claims.uid,room:claims.room,epoch:claims.epoch,x,y,z},this.env.PLAZA_REALTIME_SECRET)}));
+      const {x,y,z,run}=player;
+      ws.send(JSON.stringify({type:'proof',positionProof:await signed({kind:'position',v:PROTOCOL,exp:now+10000,iat:now,uid:claims.uid,room:claims.room,epoch:claims.epoch,x,y,z,...(run?{run}:{})},this.env.PLAZA_REALTIME_SECRET)}));
       return;
     }
     const others=this.rowsNew().filter(row=>row.data.claims.uid!==claims.uid);
@@ -270,7 +270,7 @@ export class PlazaRoom extends DurableObject {
   }
   sendFull(){
     const rows=this.rowsNew(),time=this.nextSnapshotTime();
-    for(const {ws,data:{claims}} of rows)ws.send(JSON.stringify({type:'state',v:PROTOCOL,time,room:claims.room,epoch:claims.epoch,interval:333,partial:false,
+    for(const {ws,data:{claims}} of rows)ws.send(JSON.stringify({type:'state',v:PROTOCOL,time,room:claims.room,epoch:claims.epoch,interval:333,can:ROOM_CAN,partial:false,
       players:rows.filter(row=>this.sees(claims,row.data.claims)).map(({data:{claims:c,player}})=>({...c.profile,equipped:c.equipped||'none',effect:c.effect||{chai:0,noodles:0},
         ...motion(player,Number(c.uid),c.uid===claims.uid),...(c.uid===claims.uid?ack(player):{})}))}));
   }

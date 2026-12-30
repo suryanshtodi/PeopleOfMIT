@@ -96,14 +96,17 @@ float mOpen(vec3 wp){ // 1 where rain can reach
 }
 float mSkyVis(vec3 wp,vec3 n){ // share of the sky seen from here, from heights around the point
   if(mCoverP.w<.5)return 1.;
-  vec3 p=wp+n*.8;p.y+=.4;vec2 u=mCoverUv(p);float edge=max(abs(u.x-.5),abs(u.y-.5));if(edge>.49)return 1.;
-  float h=max(textureLod(mCover,u,2.).r-p.y,0.),o=1.7*h/sqrt(h*h+.8),w=1.7;
+  // a wall only looks at what stands in front of it, never at its own coarse outline in the height map
+  float side=length(n.xz);vec2 nx=side>.01?n.xz/side:vec2(0.);side=smoothstep(.2,.7,side);
+  vec3 p=wp+n*.8;p.y+=.4;vec2 u=mCoverUv(p),fr=nx*side*mCoverP.z;float edge=max(abs(u.x-.5),abs(u.y-.5));if(edge>.49)return 1.;
+  float h=max(textureLod(mCover,u+fr*1.4,2.).r-p.y,0.),o=1.7*h/sqrt(h*h+.8+side*2.),w=1.7;
   for(int i=0;i<4;i++){vec2 d=i==0?vec2(1.,.35):i==1?vec2(-.35,1.):i==2?vec2(-1.,-.35):vec2(.35,-1.);
-    h=max(textureLod(mCover,u+d*2.6*mCoverP.z,3.).r-p.y,0.);o+=h/sqrt(h*h+7.);
+    float k=mix(1.,clamp(1.2*dot(d,nx)-.1,0.,1.),side);if(k<=0.)continue;
+    h=max(textureLod(mCover,u+d*2.6*mCoverP.z+fr*1.2,3.).r-p.y,0.);o+=k*h/sqrt(h*h+7.);
 #ifndef MIT_FAST
-    h=max(textureLod(mCover,u+vec2(d.x-d.y,d.x+d.y)*6.*mCoverP.z,4.6).r-p.y,0.);o+=.9*h/sqrt(h*h+60.);w+=.9;
+    h=max(textureLod(mCover,u+vec2(d.x-d.y,d.x+d.y)*mix(6.,3.,side)*mCoverP.z+d*side*5.*mCoverP.z,4.6).r-p.y,0.);o+=.9*k*h/sqrt(h*h+60.);w+=.9*k;
 #endif
-    w+=1.;}
+    w+=k;}
   return mix(1.-o/w,1.,smoothstep(.40,.49,edge));
 }
 float mUnder(vec3 wp){ // how much foliage hangs above this point
@@ -143,7 +146,7 @@ vec3 mNw=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
 float mVis=mix(.3,1.,mOpen(mWp));
 #else
 float mVis=mSkyVis(mWp,mNw);
-  float mTree=mUnder(mWp);mVis*=1.-.60*mTree;
+  float mTree=mUnder(mWp);mVis*=1.-.42*mTree;
 #endif`)
     .replace('getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
 #if UNROLLED_LOOP_INDEX == 0
@@ -161,9 +164,9 @@ float mVis=mSkyVis(mWp,mNw);
   #ifdef MIT_LEAF
   { // light through the leaf: strongest when looking towards the sun
     float bl=saturate(dot(-geometryNormal,directLight.direction)),fw=pow(saturate(dot(geometryViewDir,-directLight.direction)),3.);
-    reflectedLight.directDiffuse+=directLight.color*(bl*.42+fw*.38)*mLeafThin*BRDF_Lambert(material.diffuseColor*vec3(1.35,1.25,.45));
+    reflectedLight.directDiffuse+=directLight.color*(bl*.42+fw*.38)*mLeafThin*BRDF_Lambert(material.diffuseColor*vec3(1.30,1.20,.62));
     float gz=pow(saturate(dot(geometryNormal,normalize(directLight.direction+geometryViewDir))),20.);
-    reflectedLight.directDiffuse+=directLight.color*gz*(.012+.05*mWet.x)*mLeafThin; // waxy glint
+    reflectedLight.directDiffuse+=directLight.color*gz*(.005+.05*mWet.x)*mLeafThin; // waxy glint
   }
   #endif
 #endif`)
@@ -176,7 +179,7 @@ if(mLampP.w>0.){
       vec4 la=texelFetch(mLampD,ivec2(0,int(id)),0),lb=texelFetch(mLampD,ivec2(1,int(id)),0);
       vec3 l=la.xyz-mWp;float d2=dot(l,l),q=d2/(la.w*la.w);if(q>=1.)continue;
       l*=inversesqrt(d2);q=1.-q*q;
-      directLight.color=lb.rgb*(q*q*mLampP.w/(d2+.35))*mix(1.,smoothstep(-.05,.45,l.y),lb.w);
+      directLight.color=lb.rgb*(q*q*mLampP.w/(d2+MIT_LS))*mix(1.,smoothstep(-.05,.45,lb.w<0.?-l.y:l.y),abs(lb.w));
       directLight.direction=normalize((viewMatrix*vec4(l,0.)).xyz);
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
@@ -184,19 +187,22 @@ if(mLampP.w>0.){
 }
 #endif
 #if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )`);
-  C.lights_pars_begin+='\n#ifndef MIT_LAMPS\n#define MIT_LAMPS 8\n#endif\n#ifdef MIT_CROWN\n#define MIT_LN 3\n#else\n#define MIT_LN MIT_LAMPS\n#endif\n#ifdef MIT_LEAF\nfloat mLeafThin=1.,mLeafShift=0.;\n#endif\n';
+  C.lights_pars_begin+='\n#ifndef MIT_LAMPS\n#define MIT_LAMPS 8\n#endif\n#ifdef MIT_CROWN\n#define MIT_LN 3\n#define MIT_LS 5.\n#else\n#define MIT_LN MIT_LAMPS\n#define MIT_LS 1.\n#endif\n#ifdef MIT_LEAF\nfloat mLeafThin=1.,mLeafShift=0.;\n#endif\n';
   // Under cover the sky contributes less, but light still bounces in from the sunlit ground outside.
   C.lights_fragment_maps+=`
 #if defined( RE_IndirectDiffuse )
-{ float k=mix(mAmb.y,1.,mVis)*mAmb.x;
+{ float k=mix(mAmb.y,1.,mVis)*mAmb.x;vec3 bounce=vec3(1.,.86,.66)*mAmb.z*(1.-mVis*.6)*(1.15-.35*mNw.y);
 #ifndef STANDARD // these have no environment map, so give them the average sky
-  {vec3 sa=mix(textureLod(mSky,vec2(.25,.62),0.).rgb,textureLod(mSky,vec2(.75,.8),0.).rgb,.5);irradiance+=PI*mix(vec3(dot(sa,vec3(.2126,.7152,.0722))),sa,.42)*(.65+.35*mNw.y);}
+  {vec3 sa=mix(textureLod(mSky,vec2(.25,.62),0.).rgb,textureLod(mSky,vec2(.75,.8),0.).rgb,.5);irradiance+=PI*mix(vec3(dot(sa,vec3(.2126,.7152,.0722))),sa,.26)*(.65+.35*mNw.y);}
+  irradiance=irradiance*k+bounce;
+#else
+  irradiance*=k;
 #endif
-  iblIrradiance=mix(vec3(dot(iblIrradiance,vec3(.2126,.7152,.0722))),iblIrradiance,.66);   // light bounced between walls and ground is less blue than the open sky
-  iblIrradiance=iblIrradiance*k+vec3(1.,.86,.66)*mAmb.z*(1.-mVis*.75);irradiance*=k; }
+  iblIrradiance=mix(vec3(dot(iblIrradiance,vec3(.2126,.7152,.0722))),iblIrradiance,.30);   // light bounced between walls and ground is less blue than the open sky
+  iblIrradiance=iblIrradiance*k+bounce; }
 #endif
 #if defined( RE_IndirectSpecular )
-  radiance*=mix(.3,1.,smoothstep(.0,.7,mVis))*mAmb.x;
+  radiance*=mix(.3,1.,smoothstep(.0,.7,mVis))*min(mAmb.x,1.3);
 #endif
 `;
   C.lights_fragment_end+='\nmAmbLum=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,vec3(.2126,.7152,.0722));\n';

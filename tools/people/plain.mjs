@@ -1,0 +1,8 @@
+// Unpacks EXT_meshopt_compression and quantised accessors of a GLB into plain float JSON: node plain.mjs outdir a.glb b.glb ...  (run where meshoptimizer is installed)
+import {readFileSync,writeFileSync} from 'node:fs';import {MeshoptDecoder as D} from 'meshoptimizer';await D.ready;
+for(const inp of process.argv.slice(3)){const out=process.argv[2]+'/'+inp.split(/[\\/]/).pop().replace('.glb','.json'),d=readFileSync(inp),k=d.readUInt32LE(12),j=JSON.parse(d.subarray(20,20+k)),b=d.subarray(28+k);
+const views=j.bufferViews.map(v=>{const e=v.extensions?.EXT_meshopt_compression;if(!e)return b.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength);const o=new Uint8Array(e.count*e.byteStride);D.decodeGltfBuffer(o,e.count,e.byteStride,b.subarray(e.byteOffset||0,(e.byteOffset||0)+e.byteLength),e.mode,e.filter);return o;});
+const C={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},T={5120:['getInt8',1,127],5121:['getUint8',1,255],5122:['getInt16',2,32767],5123:['getUint16',2,65535],5125:['getUint32',4,1],5126:['getFloat32',4,1]};
+j.data=j.accessors.map(a=>{const v=views[a.bufferView],n=C[a.type],[g,s,q]=T[a.componentType],st=j.bufferViews[a.bufferView].byteStride||j.bufferViews[a.bufferView].extensions?.EXT_meshopt_compression?.byteStride||n*s,dv=new DataView(v.buffer,v.byteOffset,v.byteLength),o=[];
+  const stride=a.type==='SCALAR'&&!j.bufferViews[a.bufferView].byteStride&&!j.bufferViews[a.bufferView].extensions?s:st;for(let i=0;i<a.count;i++)for(let c=0;c<n;c++){const x=dv[g]((a.byteOffset||0)+i*stride+c*s,true);o.push(a.normalized?Math.max(x/q,-1):x);}return o;});
+writeFileSync(out,JSON.stringify({nodes:j.nodes,animations:j.animations,meshes:j.meshes,skins:j.skins,accessors:j.accessors,data:j.data}));}

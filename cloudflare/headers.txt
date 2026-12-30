@@ -22,3 +22,9 @@
 
 /plaza.glb
   Cache-Control: public, max-age=0, must-revalidate
+
+/public/ui/*
+  Cache-Control: public, max-age=3600
+
+/public/audio/*
+  Cache-Control: public, max-age=86400

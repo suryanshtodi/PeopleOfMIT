@@ -5,14 +5,15 @@ Rebuild with `python world/build.py @streets` after the road network or the grou
 """
 from functools import lru_cache
 from math import atan2, cos, degrees, hypot, pi, sin
-import json, pickle
+from array import array
+import json, pickle, random
 import numpy as np
 import shapely as sh
 import shapely.ops
 from shapely.geometry import LineString, Point, Polygon
 import place, roads
 from build import piece
-from kit import lerp
+from kit import GROUP, lerp, rgb
 
 CELL, C0, R0 = 120, -400, -880
 STONE = .6                                         # length of one painted kerb stone
@@ -299,7 +300,7 @@ def kerbs(asphalt, solid, zebra, inside):
     lots = [solid.buffer(.62), zebra.buffer(.5), Point(0, 0).buffer(33)]
     cache = place.ROOT/'world/.meta/ground.pkl'
     if cache.exists():                             # open the kerb where parking lots and paved yards join the road
-        lots += [c[5] for c in pickle.loads(cache.read_bytes())['covers'] if c[0].startswith('yard') or c[0] in ('library bay', 'ab5 court', 'ab1 parking', 'gate 3 plot', 'ab5 parking', 'fc2 deck', 'track road', 'leaf strip')]
+        lots += [c[5] for c in pickle.loads(cache.read_bytes())['covers'] if c[0].startswith('yard') or c[0] in ('library bay', 'ab5 court', 'ab1 parking', 'gate 3 plot', 'ab5 parking', 'fc2 deck', 'track road', 'gravel', 'shoulder', 'park walk', 'gate mouth')]
     lots = sh.union_all(lots)
     worn = roads.beside16(1, roads.WORN[0], 606, .6).union(roads.beside16(-1, roads.WORN[0], 606, .6))      # low kerb, paint nearly gone
     sh.prepare(lots); sh.prepare(ends); sh.prepare(worn)
@@ -469,6 +470,100 @@ def make_cell(c, r):
 
 for _c, _r in cells():
     make_cell(_c, _r)
+
+
+# --- cut laterite banks ------------------------------------------------------------------------
+def fbm(x, y, seed):
+    """Smooth noise in about -1..1 with three octaves."""
+    from terrain import smoothnoise
+    return sum((smoothnoise(x, y, 1/f, seed+k)*2-1)*w for k, (f, w) in enumerate(((1, .6), (2.3, .3), (5.1, .16))))
+
+
+def cut_face(p, lod, line, u0, u1, seed):
+    """Vertical earth face along a line, warped and smoothly shaded, from its foot up over the lip onto the ground behind."""
+    fine = lod == 0
+    step, rows = (.24, 13) if fine else (.8, 5) if lod == 1 else (2.6, 3)
+    n = max(2, round((u1-u0)/step))
+    u = np.linspace(u0, u1, n+1)
+    at = lambda s: sh.get_coordinates(sh.line_interpolate_point(line, np.clip(s, 0, line.length)))
+    mid, d = at(u), at(u+.5)-at(u-.5)
+    d /= np.hypot(*d.T)[:, None]
+    into = np.c_[-d[:, 1], d[:, 0]]
+    foot, top = place.grounds(mid+into*.05), place.grounds(mid+into*1.12)
+    tall = np.maximum(top-foot, 0)
+    ends = np.clip(np.minimum(u-u0, u1-u)/.6, 0, 1)
+    t = np.linspace(0, 1, rows)
+    lip = 1-np.array([.0, .06]) if fine else np.array([1.])
+    U, T = np.meshgrid(u, t, indexing='ij')
+    Z = foot[:, None]-.12+(tall[:, None]+.1)*T
+    depth = .15+.13*fbm(U*.55, Z*.5, seed)+.05*fbm(U*1.9, Z*2.4, seed+5)+.03*np.sin(Z*9.5+1.4*fbm(U*.35, Z*.2, seed+9))      # broad hollows, crumbs, layers
+    depth = np.clip(depth, .0, .3)*np.minimum(1, tall[:, None]/.8)+.05*T
+    back = [(.45, .015), (1.05, -.05)] if lod < 2 else [(1.05, -.05)]           # the lip rolls over onto the lawn or wood behind
+    P = np.stack([mid[:, None, 0]+into[:, None, 0]*depth, mid[:, None, 1]+into[:, None, 1]*depth, Z], -1)
+    over = [np.c_[mid+into*b, place.grounds(mid+into*max(b, .5))+z+(.05*fbm(u*.9, u*0, seed+3) if b < 1 else 0)] for b, z in back]
+    P = np.concatenate([P, np.stack(over, 1)], 1)
+    P[:, :, 2] = np.where(tall[:, None] < .12, np.minimum(P[:, :, 2], foot[:, None]-.06), P[:, :, 2])          # sinks away where there is no bank
+    du, dv = np.gradient(P, axis=0), np.gradient(P, axis=1)
+    N = np.cross(du, dv)
+    N *= -np.sign((N[..., :2]*into[:, None]).sum(-1).sum()) if (N[..., :2]*into[:, None]).sum() > 0 else 1
+    N /= np.maximum(np.linalg.norm(N, axis=2), 1e-9)[..., None]
+    m = P.shape[1]
+    F = np.minimum(np.arange(m)/(rows-1), 1)[None]
+    layer = .5+.5*np.sin(P[..., 2]*6.3+1.6*fbm(U[:, :1]*.3, U[:, :1]*0, seed+2)+.8)
+    blot = fbm(P[..., 0]*.8+P[..., 1]*.5, P[..., 2]*1.1, seed+7)
+    shade = np.clip(.84+.26*layer+.42*blot-.22*(depth.mean()-np.pad(depth, ((0, 0), (0, m-rows)), mode='edge'))*-4, .55, 1.25)
+    col = np.array([214, 216, 204])*shade[..., None]*np.array([1, .95, .9])**(1-shade[..., None])
+    stain = np.clip(fbm(P[..., 0]*2.1+P[..., 1]*1.4, P[..., 2]*.35, seed+11)*1.5-.25, 0, .75)*np.clip(F*1.5-.45, 0, 1)      # dark streaks of washed-down soil and algae
+    col = col*(1-stain[..., None])+np.array([92, 96, 84])*stain[..., None]
+    col[:, rows-1] = col[:, rows-1]*.62
+    col[:, rows:] = [118, 128, 92]
+    foul = np.clip(1-(P[..., 2]-foot[:, None])/.3, 0, 1)[..., None]*.35
+    col = np.clip(col*(1-foul)+np.array([150, 118, 92])*foul, 0, 255)
+    hexa = lambda c: '%02x%02x%02x' % tuple(int(v) for v in c)
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(mid, axis=0).T))]
+    for i in range(n):
+        for j in range(m-1):
+            q = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]
+            quad(p, [tuple(P[k]) for k in q], 'laterite', [hexa(col[k]) for k in q], [tuple(N[k]) for k in q], [(s[k[0]], P[k][2] if k[1] < rows else P[k][2]+.5*(k[1]-rows+1)) for k in q])
+    if lod == 0:
+        rnd = random.Random(seed)
+        look = lambda a, h: (lambda i, j: (P[i, j], N[i, j]))(min(n, max(0, round((a-u0)/(u1-u0)*n))), min(rows-1, max(0, round(h*(rows-1)))))
+        for k in range(int((u1-u0)*5)):            # pick marks: short slanting grooves
+            a, h = rnd.uniform(u0+.3, u1-.3), rnd.uniform(.12, .86)
+            (q, nn), i = look(a, h), min(n, max(0, round((a-u0)/(u1-u0)*n)))
+            if tall[i] < .5 or nn[2] > .5:
+                continue
+            L, w, s1 = rnd.uniform(.07, .17), rnd.uniform(.006, .012), rnd.choice((1, 1, 1, -.6))
+            e = np.array([d[i, 0]*.35*s1, d[i, 1]*.35*s1, 1.]); e -= nn*(e@nn); e /= np.linalg.norm(e)
+            r, c = np.cross(nn, e)*w, q+nn*.012
+            p.face([tuple(c-e*L-r*.4), tuple(c-e*L+r*.4), tuple(c+e*L+r), tuple(c+e*L-r)][::-1 if np.cross(r, e)@nn < 0 else 1], 'laterite', rnd.choice(('8f8375', '9c8f80', '82766a')))
+        for k in range(int((u1-u0)*1.5)):          # roots hanging from the lip
+            i = rnd.randrange(1, n)
+            if tall[i] < .7:
+                continue
+            q, nn = P[i, rows-1]+N[i, rows-1]*.02, N[i, rows-2]
+            L, w = rnd.uniform(.2, min(.9, tall[i]*.5)), rnd.uniform(-.25, .25)
+            pts = [tuple(q+nn*(.02+.07*sin(3*f))+np.r_[d[i]*w*f*L, -L*f]) for f in (0, .35, .7, 1)]
+            p.tube(pts, rnd.uniform(.004, .009), 'wood', rnd.choice(('a58a68', '8d7152', 'b89a76')), 3)
+
+
+def quad(p, pts, mat, tints, normals, uv):
+    """Quad with its own colour, normal and texture position at every corner."""
+    g = GROUP.get(mat, 'solid')
+    n = len(p.c.get(g, ()))
+    p.face(pts, mat, tints[0], normals=normals, uv=uv)
+    c = p.c.get(g, ())
+    if len(c) > n:                                 # a face without area is left out
+        for k, t in enumerate(tints):
+            c[n+5*k+1:n+5*k+4] = array('B', rgb(t))
+
+
+for _name, _line, _seed in (('bank-fc2', place.BANK_FACE, 3), ('bank-garden', place.DITCH_FACE, 8)):
+    @piece(_name, (round(_line.centroid.x), round(_line.centroid.y), round(place.ground(_line.centroid.x, _line.centroid.y))), ranges=(70, 220, 900), group='streets')
+    def bank(p, lod, line=_line, seed=_seed):
+        """Laterite bank beside Food Court 2's road; low one below the Block 14 garden."""
+        with p.at(-p.origin[0], -p.origin[1], -p.origin[2]):
+            cut_face(p, lod, line, .02, line.length-.3, seed)
 
 
 @piece('temple-walk', (285, -30), ranges=(110, 320, 1000), group='streets')

@@ -2,17 +2,18 @@
 import * as T from 'three';
 import {passenger, sampleBuggy} from '../shared/buggy.mjs';
 import {campus} from '../shared/physics.mjs';
+import {LINES} from '../shared/lines.mjs';
 import {PROTOCOL} from '../shared/room.mjs';
 
-const SIGN_IN = 'mitgame.signin', FIELDS = ['t', 'x', 'y', 'z', 'yaw', 'vx', 'vy', 'vz', 'air', 'mode', 'spot', 'buggyId', 'buggySeat', 'emote', 'emoteEnd', 'transfer', 'seq', 'actionAck', 'grace', 'trail'];
-const POSITION = new Set(['/intent', '/confirm']);
+const SIGN_IN = 'mitgame.signin', FIELDS = ['t', 'x', 'y', 'z', 'yaw', 'vx', 'vy', 'vz', 'air', 'mode', 'spot', 'buggyId', 'buggySeat', 'emote', 'emoteEnd', 'transfer', 'seq', 'actionAck', 'grace', 'rush', 'steer', 'run', 'say', 'sayEnd', 'trail'];
+const POSITION = new Set(['/intent', '/confirm', '/mission']);
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export function createNet({bus, clock}) {
   const players = new Map(), query = new URLSearchParams(location.search), hosted = 'hosted' in document.body.dataset;
   let token = '', url = '', ticket = '', socket = null, retry = 0, retries = 0, seq = 0, actionId = 0, credit = 3, creditAt = 0, lastSent = 0;
-  let proof = '', proofAt = 0, beat = 0, left = false, jitter = 40, lastArrival = 0;
+  let proof = '', proofAt = -1e9, beat = 0, left = false, jitter = 40, lastArrival = 0;
   const outbox = [];                                 // actions wait here until a message can carry them
 
   // An invite link carries its pass after the #, which browsers never send to a server.
@@ -23,6 +24,8 @@ export function createNet({bus, clock}) {
     hosted, players, id: 0, name: '', room: '', epoch: '', owner: false, account: null, me: null,
     /** offline, connecting, online, lost (trying again) or ended (sign in again). */
     status: 'offline', interval: 100, onSelf: null,
+    /** What the servers in use know already; older ones leave a part out. */
+    can: {missions: false, say: false, records: false, menus: false},
 
     /** What the sign-in screen has to ask for: 'demo' (local test accounts), 'invite' (private link) or 'college'. */
     access() {
@@ -46,6 +49,7 @@ export function createNet({bus, clock}) {
         const joined = await request('/join' + (demo ? '?account=' + encodeURIComponent(demo) : ''), body, 12000);
         token = joined.token; url = joined.realtimeUrl || ''; ticket = joined.realtimeToken || '';
         Object.assign(net, {id: joined.id, name: joined.name, room: joined.room, owner: joined.owner === true});
+        for (const part of ['records', 'menus']) net.can[part] = !!joined.can?.includes(part);
         if (!demo) try { const {pass: secret, ...keep} = body; localStorage.setItem(SIGN_IN, JSON.stringify(keep)); } catch { /* optional */ }
       } catch (error) { setStatus('offline'); throw error; }
       const first = new Promise((resolve, reject) => {
@@ -73,7 +77,9 @@ export function createNet({bus, clock}) {
     /** Any account operation: post('/account', {type: 'friend', target}). Rejects with the server's message. */
     async post(path, body = {}) {
       if (!token) throw Error('Sign in first');
-      if (url && POSITION.has(path)) await freshProof();
+      // The end of a run, or the counter just reached, has to be in the proof: an earlier one will not do.
+      if (path === '/mission' && body.type === 'finish' || /^\/(intent|confirm)$/.test(path) && performance.now() - proofAt > 1000) proofAt = -1e9;
+      if (url && POSITION.has(path) && !(path === '/mission' && body.type !== 'finish')) await freshProof();
       const result = await request(path, body, 8000, {authorization: token, ...proof && performance.now() - proofAt < 9000 ? {'x-plaza-position': proof} : {}});
       if (result.realtimeToken) adopt(result.realtimeToken, result.realtimeRoom);
       if (path === '/account' || path === '/confirm') if (result.id === net.id) { net.account = result; bus.emit('account', {account: result}); }
@@ -94,6 +100,8 @@ export function createNet({bus, clock}) {
     },
     /** 0 to 15 play once, 16 to 31 loop until the player moves. */
     emote(index) { outbox.push({emote: index}); bus.emit('net:flush'); },
+    /** Quick message by its index in shared/lines.mjs, at most one every three seconds. */
+    say(index) { if (net.can.say && LINES[index]) { outbox.push({say: index}); bus.emit('net:flush'); } },
     get acting() { return outbox.some(o => o.action); },
     get urgent() { return outbox.some(o => !o.sent); },
 
@@ -118,9 +126,10 @@ export function createNet({bus, clock}) {
     /** Sends runs of ticks plus whatever waits in the outbox. Returns the sequence number. */
     send(runs) {
       const now = performance.now(), frame = {type: 'input', seq: ++seq, stamp: Math.round(now), runs};
-      const next = outbox.find(o => o.action && !o.sent), emote = outbox.findIndex(o => 'emote' in o);
+      const next = outbox.find(o => o.action && !o.sent), emote = outbox.findIndex(o => 'emote' in o), line = outbox.findIndex(o => 'say' in o);
       if (next) { frame.action = next.action; frame.actionId = next.id; next.sent = true; }
       if (emote >= 0) frame.emote = outbox.splice(emote, 1)[0].emote;
+      if (line >= 0 && emote < 0) frame.say = outbox.splice(line, 1)[0].say;
       socket.send(JSON.stringify(frame));
       credit--; lastSent = now;
       return seq;
@@ -214,6 +223,7 @@ export function createNet({bus, clock}) {
     if (state.interval) net.interval = state.interval;
     if (!state.partial) {
       net.room = state.room; net.epoch = state.epoch;
+      for (const part of ['missions', 'say']) net.can[part] = !!state.can?.includes(part);
       const present = new Set(state.players.map(p => p.id));
       for (const [id, p] of players) if (!present.has(id)) { players.delete(id); bus.emit('player:leave', {player: p}); }
     }
@@ -230,12 +240,13 @@ export function createNet({bus, clock}) {
       if (!full) return;
       const self = row.id === net.id;
       p = {id: row.id, self, info: {}, pos: new T.Vector3(row.x, row.y, row.z), yaw: row.yaw, speed: 0, vy: 0, air: false, mode: row.mode, spot: '',
-        buggyId: -1, buggySeat: -1, emote: 0, emoteEnd: 0, transfer: row.transfer, samples: []};
+        buggyId: -1, buggySeat: -1, emote: 0, emoteEnd: 0, say: -1, sayEnd: 0, steer: 0, transfer: row.transfer, samples: []};
       players.set(p.id, p);
       if (self) net.me = p;
     }
     if (full) for (const [key, value] of Object.entries(row)) if (!FIELDS.includes(key)) p.info[key] = value;
     p.emote = row.emote; p.emoteEnd = row.emoteEnd;
+    if (row.sayEnd > p.sayEnd) { p.say = row.say; p.sayEnd = row.sayEnd; if (p.sayEnd > clock.now() && LINES[p.say]) bus.emit('say', {player: p, index: p.say, text: LINES[p.say].text}); }
     if (p.self) {
       for (const o of outbox.filter(o => o.sent && o.id <= row.actionAck)) finish(o.id, true);
       net.onSelf?.(row, full);
@@ -295,7 +306,9 @@ export function createNet({bus, clock}) {
     // Hides the small step when a guess is corrected.
     const k = p.pos.distanceToSquared(target.set(x, y, z)) > 9 ? 1 : 1 - Math.exp(-dt * 22);
     p.pos.lerp(target, k);
+    const was = p.yaw;
     p.yaw = turn(p.yaw, yaw, 1 - Math.exp(-dt * 12));
+    if (row.mode === 'drive') p.steer += (Math.max(-.58, Math.min(.58, Math.atan(-Math.atan2(Math.sin(p.yaw - was), Math.cos(p.yaw - was)) / Math.max(dt, .004) * 2.4 / Math.max(p.speed, 1.5)))) - p.steer) * (1 - Math.exp(-dt * 6));
     p.speed += (speed - p.speed) * (1 - Math.exp(-dt * 14));
     p.vy = vy;
     p.air = a.air || !!b?.air;
