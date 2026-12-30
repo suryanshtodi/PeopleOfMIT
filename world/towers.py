@@ -4,7 +4,7 @@ from math import tan as tan_
 from hostels import *
 from hostels import PATHS, _cross, _sub, _unit, contextmanager, lerp, rgb
 
-CREAM_, STRIP, TAN, BAND, FRAME, SALMON = 'f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22', '8d4a40', 'ba8674'
+CREAM_, STRIP, TAN, BAND, FRAME, SALMON = 'f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22', '74463d', 'ba8674'
 G0, TH, FLOORS = .75, 3.15, 12                          # ground floor, floor pitch
 WINGTOP = G0+FLOORS*TH
 CORETOP = WINGTOP+4.3
@@ -425,7 +425,7 @@ def tower(p, lod, n):
     dress(p, seed, wear, 5., .2, 'plaster')
     global CREAM_, STRIP, TAN, BAND             # 14 is a shade cooler than the other three
     p.porch = SALMON if n == '14' else 'b25a4e'
-    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'd6a470', 'dcab35') if n == '14' else ('efe4ca', 'e3cda4', 'cd9f6c', 'd9a840')
+    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'd2a475', 'd9a93c') if n == '14' else ('efe4ca', 'e3cda4', 'd0a071', 'd9a840') if n == '15' else ('efe4ca', 'e3cda4', 'd3ab7e', 'cda24a')
     p.low, p.number = n in LOW, n
     p.entry = {'N': 1, 'S': 4}.get(ENTRY.get(n), 0)         # key of the wing whose corridor bay is the entrance
     p.tan, p.dark = tan, dark
@@ -576,10 +576,12 @@ YEL, YPALE = 'dba238', 'ebca82'
 YWIN = dict(d=.16, frame='f0efe9', nx=1, nz=1, bar=.07, tilt=.55, curtain=(.45, '3d5a7a', '6f7f95', 'd8d2c0', '8f6f4a'),
             glass=('5f8088', '7296a0', '46626a', '87a5ad'))
 # wear, seed, entrance floor above the pad, porch depth, floors under a stained ledge (Block 20 photo: above two floors)
-YELLOW = {'18': (.15, 18, .15, 3.3, (1, 3)), '19': (.18, 19, .72, 2.9, (1, 3)), '20': (.22, 20, .52, 3.3, (2,))}
+# wear, seed, entrance floor, porch depth, ledge floors, entrance side (index of the outline edge), amount of condensers, name board.
+# The building behind Block 16 at (366, -23) is the one in photo 5290, seen along its east side. Its number is being checked with the owner.
+YELLOW = {'18': (.15, 18, .06, 3.3, (1, 3), 2, 1., 'BLOCK-18'), '19': (.18, 19, .72, 2.9, (1, 3), 0, .5, 'BLOCK-19'), '20': (.22, 20, .52, 3.3, (2,), 0, .35, 'BLOCK-20')}
 
 
-def yellow_wall(p, a, b, key, door=None, acs=True):
+def yellow_wall(p, a, b, key, door=None, acs=1.):
     """Pilasters 5.5 m apart with window bays set back between them (owner's photo, 2026): paired sliding windows over a
     paler panel, slim toilet bays, painted ledges and downpipes, rows of condensers on concrete blocks."""
     L, G, top = hypot(b[0]-a[0], b[1]-a[1]), p.lg+TH, p.top
@@ -606,12 +608,12 @@ def yellow_wall(p, a, b, key, door=None, acs=True):
         for c, w, small, f, z0, z1, i in cells:
             zs = z0+(.82 if not small else 1.0)
             if p.lod:
-                p.stripe(c-w, c+w, z0, zs, YPALE, .012, 'plaster')
+                p.stripe(c-w, c+w, z0, zs, YPALE if f else mix(YEL, YPALE, .4), .012, 'plaster')
                 p.face([(c-w+.15, -.014, zs), (c+w-.15, -.014, zs), (c+w-.15, -.014, z1), (c-w+.15, -.014, z1)], 'glass', '566a72', a=int(254*h01(p.seed, key, i, f)))
                 continue
-            win = [dict(YWIN, x0=w+s*.72-.6, x1=w+s*.72+.6, z0=zs, z1=z1-.02, d=.1, grille=1 if f == 0 else 0, tilt=.12) for s in (-1, 1)] if not small else \
-                  [dict(YWIN, x0=.13, x1=2*w-.13, z0=zs, z1=z1-.02, d=.1, nx=1, tilt=.3, curtain=None)]
-            p.skin((c-w, D), (c+w, D), z0, z1, tint=YPALE, holes=win, step=3, key=key*50+i*5+f)
+            win = [dict(YWIN, x0=w+s*.72-.6, x1=w+s*.72+.6, z0=zs, z1=z1-.02, d=.1, grille=1 if f == 0 else 0, tilt=0) for s in (-1, 1)] if not small else \
+                  [dict(YWIN, x0=.13, x1=2*w-.13, z0=zs, z1=z1-.02, d=.1, nx=1, tilt=.12, curtain=None)]
+            p.skin((c-w, D), (c+w, D), z0, z1, tint=YPALE if f else mix(YEL, YPALE, .4), holes=win, step=3, key=key*50+i*5+f)
             p.box(c-w, c+w, D-.07, D, zs-.06, zs, 'plaster', mix(YPALE, ALGAE, .18), skip='new')
         for z in led:
             t = mix(YEL, ALGAE, .12+.25*p.wear)
@@ -631,23 +633,23 @@ def yellow_wall(p, a, b, key, door=None, acs=True):
             for i, (c, w, small, *_) in enumerate(bays):
                 if near_door(c, 5.6) or small:
                     continue
-                m = 1+int(4*h01(p.seed, key, i, 6))
-                for k in range(m if h01(p.seed, key, i, 5) < .75 else 0):      # on concrete blocks in the strip by the wall
+                m = 1+int((1.5+2.5*acs)*h01(p.seed, key, i, 6)+.8*acs)
+                for k in range(min(m, 4) if h01(p.seed, key, i, 5) < .95*acs else 0):      # on concrete blocks in the strip by the wall
                     x = c-1.5+k*1.02
                     zz = z_(x)
                     for u in (-.27, .27):
                         p.box(x+u-.14, x+u+.14, -.62, -.22, zz-.2, zz+.3, 'concrete', mix('a8a49a', ALGAE, .5*h01(i, k, 3)), skip='b')
                     p.ac(x, zz+.31, -.22)
-                if h01(p.seed, key, i, 9) < .55:               # and bracketed to the pilaster, one above the other
-                    for k in range(1+(h01(p.seed, key, i, 7) < .5)):
-                        if c+2.3 < L:
-                            p.ac(c+2.15, G+1.2+k*1.35, -.03)
+                for u, q in ((c+2.15, 9), (c-2.3, 19)):         # and bracketed to the pilasters, one above the other
+                    if h01(p.seed, key, i, q) < acs*(.85 if q == 9 else .45) and .6 < u < L-.6:
+                        for k in range(1+(h01(p.seed, key, i, q+1) < .6)):
+                            p.ac(u, G+1.05+k*1.3, -.03)
+                            p.box(u+.5, u+.56, -.05, 0, G+1.2+k*1.3, G+3.1, 'plaster', mul(YEL, .94), skip='nb')
         p.box(0, L, -.05, 0, -3, .1, 'concrete', mix(YEL, MUD, .6), skip='nb')
 
 
 def yellow(p, lod, n):
-    wear, seed, F1, deep, over = YELLOW[n]
-    di = 0
+    wear, seed, F1, deep, over, di, acs, _ = YELLOW[n]
     dress(p, seed, wear, 3., .15, 'plaster')
     poly = sh.orient_polygons(place.get('Block '+n)['poly'])
     E = edges(poly)
@@ -656,7 +658,7 @@ def yellow(p, lod, n):
     with p.at(-p.origin[0], -p.origin[1]):
         for i, (a, b) in enumerate(E):
             L = hypot(b[0]-a[0], b[1]-a[1])
-            yellow_wall(p, a, b, i*17+3, L/2 if i == di else None)
+            yellow_wall(p, a, b, i*17+3, L/2 if i == di else None, acs if i == di else acs*.6)
         p.floor_grid(poly, YTOP, 'concrete', '8a8780', 4, .2)
         p.parapet(poly, YTOP, .7, .2, YEL)
         p.solid(poly, -3, YTOP+.7)
@@ -694,7 +696,7 @@ def yellow_porch(p, n, m, F1, d):
     z1 = F1+2.9
     fascia = 'd4922f'
     p.box(x0-.3, x1+.3, -d-.4, 0, z1, z1+1.05, 'plaster', fascia, skip='n', top=('concrete', '9a8f7a'))
-    p.sign(f'BLOCK-{n}', m, -d-.5, z1+.66, 3.6, 1., bg='cfb099', fg='ffffff')
+    p.sign(YELLOW[n][7], m, -d-.5, z1+.66, 3.6, 1., bg='cfb099', fg='ffffff')
     p.box(x0-.2, x1+.2, -d-.2, 0, -2, F1, 'plaster', YEL, skip='nb', top=('granite', 'e6c6b2'))
     if lod == 2:
         return
@@ -781,7 +783,7 @@ def hung_porch(p, n):
         p.face([(*q, z) for q in K][::-1], 'metal', '9a9b99')
         for q0, q1 in ((A, B), (B, C), (C, D)):          # folded edge with panel joints
             with p.along(q0, q1) as L:
-                p.face([(0, 0, z-.02), (L, 0, z-.02), (L, 0, z+t), (0, 0, z+t)], 'metal', 'c9cdcf')
+                p.face([(0, 0, z-.02), (L, 0, z-.02), (L, 0, z+t), (0, 0, z+t)], 'metal', 'b3babd')
                 p.face([(0, 0, z+t), (L, 0, z+t), (L, .06, z+t), (0, .06, z+t)], 'metal', 'dfe2e3')
                 for k in range(1, round(L/1.5)):
                     x = L*k/round(L/1.5)
@@ -970,7 +972,7 @@ def yellow_yard(n, seed):
     def fn(p):
         """Rusty green chain-link along the road, a way in at the porch, cycles against the wall (owner's photo)."""
         poly = sh.orient_polygons(place.get('Block '+n)['poly'])
-        a, b = edges(poly)[0]
+        a, b = edges(poly)[YELLOW[n][5]]
         half = hypot(b[0]-a[0], b[1]-a[1])/2
         with out_frame(p, n):
             y0, _ = gap(p, 0.)
@@ -986,10 +988,48 @@ def yellow_yard(n, seed):
                 lines.append(q if s > 0 else q[::-1])
             litter(p, 4.2, -2.2)
             pot(p, -4.1, -2.1, gz(p, -4.1, -2.1), .3, 'a8322c')
+            if n == '18':                                # lawn, dirt strip and lady palms of photo 5290
+                for s in (-1, 1):
+                    xs = [s*(4.2+k*4.) for k in range(12) if 4.2+k*4. < half]
+                    for u0, u1 in zip(xs, xs[1:]):
+                        u0, u1 = sorted((u0, u1))
+                        w0, w1 = (max(gap(p, u)[0]+.7, -3.6) for u in (u0, u1))
+                        paint_on(p, [(u0, w0), (u1, w1), (u1, -1.05), (u0, -1.05)], 'grass', 'e8efcf', .03)
+                        paint_on(p, [(u0, -1.05), (u1, -1.05), (u1, -.02), (u0, -.02)], 'forest_floor', 'a49a86', .03)
+                for x in (-22., -9.5, 12.):                  # manhole slabs on the lawn
+                    paint_on(p, [(x, -2.7), (x+1.3, -2.7), (x+1.3, -1.7), (x, -1.7)], 'concrete', '8d8777', .055)
+                for k, x in enumerate((-31., -23.5, -17., -11.5, -6.6, 7.6, 15.5, 27.)):
+                    yr = gap(p, x)[0]
+                    lady_palm(p, x, max(yr+.05, -7.4), k)
         for q in lines:
             low_fence(p, q)
-        c = road_line(n, (9.4, 14.6), .75)
-        cycles(p, c[1], c[0], 6, tag, 2, rail=True)
+        c = road_line(n, (9.4, 14.6), .75) if n != '18' else road_line(n, (-19.5, -14.5), 1.7)
+        cycles(p, c[1], c[0], 6, tag, 2, rail=n != '18')
+
+
+def lady_palm(p, x, y, k):
+    """Clump of lady palms: thin canes with fans of narrow drooping leaflets."""
+    z = gz(p, x, y)
+    for i in range(11):
+        a, d = 2.4*i+k, .12+.5*h01(k, i, 1)
+        h = .55+1.15*h01(k, i, 2)
+        cx, cy = x+d*cos(a), y+d*sin(a)
+        ux, uy = cos(a), sin(a)
+        p.tube([(cx, cy, z-.05), (cx+ux*.12*h, cy+uy*.12*h, z+h)], .016, 'fabric', '5c5a38', 4)
+        for f in range(2):
+            b = a+(f*2.1-1.)*.9
+            c0 = (cx+ux*.12*h+.18*cos(b), cy+uy*.12*h+.18*sin(b), z+h+.1-f*.25)
+            g = ('4c7434', '5b8540', '3f6630')[(i+f) % 3]
+            for j in range(7):
+                t = b+(j-3)*.42
+                L = .52-.03*abs(j-3)
+                e = (c0[0]+L*cos(t), c0[1]+L*sin(t), c0[2]-.06-.12*h01(k, i, f, j))
+                m = [(c0[r_]+e[r_])/2+(0, 0, .09)[r_] for r_ in range(3)]
+                n = (-sin(t)*.045, cos(t)*.045)
+                l, q = (m[0]+n[0], m[1]+n[1], m[2]), (m[0]-n[0], m[1]-n[1], m[2])
+                for tri in ((c0, q, l), (l, q, e)):
+                    p.face(list(tri), 'fabric', g); p.face(list(tri)[::-1], 'fabric', mul(g, .7))
+    p.solid(sh.Point(x, y).buffer(.45, 2), z-.2, z+1.3)
 
 
 def low_fence(p, pts, h=1.25):

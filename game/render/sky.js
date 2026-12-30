@@ -97,7 +97,7 @@ vec4 cl(sampler2D t,vec3 d,vec2 dr){float h=1.55/max(d.y,.02);vec3 q=normalize(v
   return .25*(texture(t,u+e*vec2(.4,1.))+texture(t,u+e*vec2(-1.,.4))+texture(t,u+e*vec2(1.,-.4))+texture(t,u+e*vec2(-.4,-1.)));}
 void main(){vec3 d=normalize(vD);
   if(uEnv>.5&&d.y<0.){vec3 hz=textureLod(tS,mSkyUv(normalize(vec3(d.x,.03,d.z))),0.).rgb;o=vec4(mix(hz*.8,uGround,smoothstep(0.,-.12,d.y)),1.);return;}
-  vec3 L=textureLod(tS,mSkyUv(vec3(d.x,max(d.y,-.02),d.z)),0.).rgb;float up=max(d.y,0.),clear=1.-uP.x;
+  vec3 L=textureLod(tS,mSkyUv(normalize(vec3(d.x,max(d.y,.012),d.z))),0.).rgb;float up=max(d.y,0.),clear=1.-uP.x;
   // stars turn slowly with the sky
   if(uP.y>.01&&d.y>0.&&uEnv<.5){float a=uTime*.00004;vec3 s=vec3(d.x*cos(a)-d.y*sin(a),d.x*sin(a)+d.y*cos(a),d.z);vec3 as=abs(s);vec2 f=as.x>as.y&&as.x>as.z?s.yz/as.x:as.y>as.z?s.xz/as.y:s.xy/as.z;
     float st=0.;for(int k=0;k<2;k++){vec2 g=f*(k==0?90.:170.)+float(k)*31.+(as.x>as.y&&as.x>as.z?0.:as.y>as.z?500.:900.),c=floor(g);vec2 h=mHash2(c);float b=mHash(c+9.1);vec2 q=fract(g)-.2-h*.6;

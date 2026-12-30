@@ -101,6 +101,8 @@ float macro=(n1.r-.5)*.34+(n2.g-.5)*.22;
 bool green=L==${id.grass}||L==${id.turf}||L==${id.forest_floor};
 alb*=1.+macro*(green?1.25:floorish?.9:.55);
 if(L==${id.grass}){alb=mix(alb,alb*vec3(1.32,1.10,.62),smoothstep(.52,.80,n1.g+.25*(n2.r-.5)));alb*=mix(1.,.8,smoothstep(.55,.8,n2.r));} // dry and lush patches
+if(green&&far>180.){vec2 gu=abs((Wp.xz-mGroundP.xy)*mGroundP.zw-.5);float k=smoothstep(180.,520.,far)*smoothstep(.49,.53,max(gu.x,gu.y)); // wooded hills around the campus
+  if(k>0.){float t=texture(mNoise,Wp.xz/210.).b*.6+texture(mNoise,Wp.xz/67.+.3).b*.4,c=textureLod(mNoise,Wp.xz/2300.,0.).g;alb=mix(alb,mix(vec3(.030,.058,.017),vec3(.095,.115,.040),smoothstep(.45,.75,c))*(1.55-1.35*t),k*.9);}}
 if(L==${id.asphalt}){float o=smoothstep(.60,.78,n2.r);alb*=1.-.22*o;alb=mix(alb,alb*vec3(1.10,1.03,.97),smoothstep(.5,.85,n1.g)*.5);}
 float open=mOpen(Wp+Nw*.3),wear=M_WEAR[L];
 #ifndef MIT_FAST
