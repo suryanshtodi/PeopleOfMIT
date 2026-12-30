@@ -54,9 +54,10 @@ async function leaf(url,px){
   for(let y=0;y<px;y++)for(let x=0,o=(px-1-y)*w*4,q=y*px*4;x<px;x++,o+=4,q+=4){d[q]=m.data[o];d[q+1]=m.data[o+1];d[q+2]=m.data[o+2];d[q+3]=m.data[o+px*4];}
   return [d,[d.buffer]];
 }
-/** Triangles of the near level in a coarse grid of vertical columns, for camera collision and dropping props. */
+/** Triangles of the near level in a coarse grid of vertical columns, for camera collision and dropping props. The hills around the
+ *  campus are 20 km wide: columns grow with the mesh, because 2 m ones took 1.2 GB there and phones ended the page. */
 function columns(buf,head){
-  const S=head.s,O=head.o,cell=2,tri={},nx=Math.max(1,Math.ceil(S/cell));let n=0;
+  const S=head.s,O=head.o,cell=Math.max(2,S/128),tri={},nx=Math.max(1,Math.ceil(S/cell));let n=0;
   for(const g of head.groups)if(g.g!=='glow')n+=g.ni/3;
   const v=new Float32Array(n*9);let t=0;
   for(const g of head.groups){if(g.g==='glow')continue;
