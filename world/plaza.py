@@ -606,7 +606,7 @@ def seating(p, a0, a1, name):
         a, b = a0+.5+(a1-a0-1)*j/n, a0+.5+(a1-a0-1)*(j+1)/n
         h, k = (.05+.035*(j % 2), .05+.035*((j+1) % 2)) if lod == 0 else (.06, .06)
         q = [P(lip, a, zz(lip)+h), P(wr, a, zz(wr)+h), P(wr, b, zz(wr)+k), P(lip, b, zz(lip)+k)]
-        p.face(q, 'plastic', SHEET); p.face(q[::-1], 'plastic', SHEET)
+        p.face(q, 'sheet_metal', SHEET); p.face(q[::-1], 'sheet_metal', SHEET)
     if lod == 0:
         x, y = P(22.9, a0+2.2 if gate else a1-2.2)
         bin_(p, x, y, FLOOR)
