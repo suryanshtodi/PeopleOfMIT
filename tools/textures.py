@@ -418,7 +418,10 @@ def stamp(cv, im, x, y, size, deg, shade=1., squash=1.):
 
 
 def blank(): return Image.new('RGBA', (S*2, S*2))
-def crop(cv): return cv.crop((S//2, S//2, S//2+S, S//2+S))
+def crop(cv):
+    """Fit the whole spray into one card, so that no leaf is cut by the card edge."""
+    a = np.asarray(cv)[..., 3] > 40; y, x = np.nonzero(a); cx, cy = (x[0:].min()+x.max())/2, (y.min()+y.max())/2; r = max(x.max()-x.min(), y.max()-y.min())/2+S*.012
+    return cv.crop((int(cx-r), int(cy-r), int(cx+r), int(cy+r))).resize((S, S), Image.LANCZOS)
 
 
 def twig(rng, cv, leaves, x, y, deg, length, size, n, spread=55, droop=0., shade=(.5, 1.), stem='5a4a30', squash=1., alt=True, curl=14):

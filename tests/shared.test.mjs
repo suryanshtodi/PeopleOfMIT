@@ -38,7 +38,8 @@ test('places are complete, unique and reachable on the current map', () => {
   for (const id of ['ab1', 'ab2', 'ab3', 'ab4', 'ab5', 'fc1', 'fc2', 'sp', 'sports-park']) assert.ok(place(id), id);
   const boys = [5, 6, 9, 10, 14, 15, 16, 17, 18, 19, 20, 23];
   for (let i = 1; i <= 23; i++) assert.equal(place('b' + i).for, boys.includes(i) ? 'boys' : 'girls', 'block ' + i);
-  for (const p of PLACES) { assert.ok(p.cat in CATEGORIES || CATEGORIES.some?.(c => c.id === p.cat || c === p.cat), p.cat); assert.ok(p.desc.length > 10); assert.ok(landing(p.id, []), 'no landing at ' + p.id); }
+  for (const p of PLACES) { assert.ok(p.cat in CATEGORIES || CATEGORIES.some?.(c => c.id === p.cat || c === p.cat), p.cat); assert.ok(p.desc.length > 10); const at = landing(p.id, []); assert.ok(at, 'no landing at ' + p.id); assert.ok(campus().support(at.x, at.z, at.y + 1.9, 0) <= at.y + .01, 'under a floor at ' + p.id); }
+  assert.ok(landing('sp', []).y > .5, 'on the plaza floor');
   assert.equal(nearestPlace(0, 0).id, 'sp');
   assert.equal(areaName(0, 0), 'Student Plaza');
   assert.ok(findPlaces('AB3').some(p => p.id === 'ab3'));

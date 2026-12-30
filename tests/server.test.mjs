@@ -68,8 +68,8 @@ test('extra ticks, old messages and nonsense gain nothing', async () => {
 
 test('a seat takes one player and lets him stand up again', async () => {
   const [a, b] = bots;
-  for (const p of [a, b]) p.seat = p === a ? [-2.5, 32.9] : [-1.4, 32.7];
-  const go = async p => { for (const [x, z] of [[-6, 0], [-6, 28], p.seat]) assert.ok(await p.walkTo(x, z, .35), `on the way to ${x}, ${z}, at ${p.me.x}, ${p.me.z}`); await p.stop(); };
+  for (const p of [a, b]) p.seat = p === a ? [-2.5, -32.9] : [-1.4, -32.7];
+  const go = async p => { for (const [x, z] of [[-6, 0], [-6, -28], p.seat]) assert.ok(await p.walkTo(x, z, .35), `on the way to ${x}, ${z}, at ${p.me.x}, ${p.me.z}`); await p.stop(); };
   assert.equal((await b.act('sit:seat-5')).mode, 'walk', 'too far away');
   await Promise.all([go(a), go(b)]);
   const seated = await a.act('sit:seat-5');
@@ -88,7 +88,7 @@ test('a seat takes one player and lets him stand up again', async () => {
 test('a cycle needs a rack, is faster and can be left anywhere', async () => {
   const [, b] = bots;
   assert.equal((await b.act('mount:rack')).mode, 'walk', 'too far away');
-  assert.ok(await b.walkTo(-6, 28) && await b.walkTo(-6, 6) && await b.walkTo(8, 7.5, 1));
+  assert.ok(await b.walkTo(-6, -28) && await b.walkTo(-6, -8) && await b.walkTo(8, -7.5, 1));
   await b.stop();
   assert.equal((await b.act('mount:rack')).mode, 'cycle');
   await b.run(768, 1, 150);
@@ -133,7 +133,7 @@ test('blocked players disappear for each other, the old game stays apart', async
   await a.post('/account', {type: 'unblock', target: b.id});
   await until(() => a.sees(b) && b.sees(a), 'both to come back');
   const old = new Bot(origin, world);
-  await old.join('/join?account=7', {}, undefined);
+  await old.join('/join?account=7', {}, 1);
   assert.equal(old.full.players.length, 1);
   assert.ok(!a.sees(old));
   old.ws.close();
@@ -147,8 +147,8 @@ test('test tools are for demo accounts on this computer; the shop checks the dis
   const [a] = bots;
   assert.equal((await a.post('/intent', {type: 'use', item: 'chai'})).status, 400, 'far from the counter');
   assert.equal((await a.post('/owner', {type: 'kit'})).status, 200);
-  assert.equal((await a.post('/owner', {type: 'visit', destination: {x: 0, z: -11}})).status, 200);
-  await until(() => gap(a.me, {x: 0, z: -11}) < 3, 'arrival');
+  assert.equal((await a.post('/owner', {type: 'visit', destination: {x: 0, z: 11}})).status, 200);
+  await until(() => gap(a.me, {x: 0, z: 11}) < 3, 'arrival');
   const intent = await a.post('/intent', {type: 'use', item: 'chai'});
   assert.equal(intent.status, 200);
   const used = await a.post('/confirm', {intent: intent.body.id});

@@ -70,7 +70,7 @@ export function createMaterials(tex){
   const tables=arr('M_RATE',m=>(tex.info[m]?.repeat||32)/64)+arr('M_STO',m=>tex.info[m]?.stoch||0)+arr('M_PUD',m=>tex.info[m]?.puddle||0)+arr('M_WEAR',m=>WEAR[m]||0)+arr('M_SOAK',m=>SOAK[m]??.5)+arr('M_MET',m=>METAL[m]||0);
   const SOLID_PARS=FRAG_PARS+RIPPLE+tables+/*glsl*/`
 uniform mediump sampler2DArray mA,mB;
-uniform highp sampler2D mGround;uniform vec4 mGroundP;
+uniform highp sampler2D mGround;
 #ifdef MIT_SSR
 ${SSR}
 #endif

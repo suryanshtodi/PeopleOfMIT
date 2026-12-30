@@ -2,7 +2,7 @@
 from hostels import *
 from hostels import _cross, _sub, _unit, lerp, rgb
 
-CREAM_, STRIP, TAN, BAND, FRAME, SALMON = 'f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22', 'c4604a', 'ba8674'
+CREAM_, STRIP, TAN, BAND, FRAME, SALMON = 'f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22', 'b85c4a', 'ba8674'
 G0, TH, FLOORS = .75, 3.15, 12                          # ground floor, floor pitch
 WINGTOP = G0+FLOORS*TH
 CORETOP = WINGTOP+4.3
@@ -10,8 +10,10 @@ CURT = (.8, 'c9b98a', 'd2c69c', 'b8a878', 'c7bfa8', 'cdbf90', 'd6cdaa', 'bfae7c'
 SLIDE = dict(d=.45, frame='dedfdb', nx=2, nz=1, bar=.05, curtain=CURT, glass=('49595f', '39474d', '5d6d70', '6e7c7b'))
 
 # number: wear, base tan floors, dark bands (unwashed), seed, lift that brings the entrance level with its road
-COATS = {'14': 'plaster'}                  # repainted; the others keep the weathered finish
-TOWER = {'14': (.10, 2, False, 14, 1.), '15': (.42, 2, True, 15, .7), '16': (.3, 2, False, 16, .15), '17': (.38, 3, True, 17, .4)}
+# number: wear, base tan floors, dark bands (unwashed), seed, lift that brings the entrance level with its road.
+# The owner's 2026 photos show all four clean. 14 and 15 are twins with a raised core; 16 and 17 have low piers and ribbon windows.
+TOWER = {'14': (.10, 2, False, 14, 1.), '15': (.12, 2, False, 15, .7), '16': (.12, 2, False, 16, .15), '17': (.14, 3, False, 17, .4)}
+LOW = ('16', '17')
 # Pattern of one wing seen from its core outwards: (kind, width). Inner segment, then the set-back outer one.
 INNER = [('S', 3.), ('R', 2.7), ('D', 7.4), ('V', 1.5)]
 DEEP = 1.                               # how far the vent strips sit behind the window panels
@@ -47,7 +49,7 @@ def strip(p, kind, x0, x1, base, bands, tan, lower, front, key):
                          grille_tint='2e3132' if f < 2 else 'e4e2da')
             holes.append(o)
         if kind in 'RV':
-            holes.append(dict(x0=w/2-.42, x1=w/2+.42, z0=z+.45, z1=z+2.8, d=.1, kind='vent'))
+            holes.append(dict(x0=w/2-.42, x1=w/2+.42, z0=z+.45, z1=z+2.8, d=.1, kind='vent', panel='8b867a' if kind == 'V' else '7d6b56'))
     holes = [o for o in holes if o['z1'] > base+.4 and (base < 0 or o['z0'] >= base)]
     nb = len(cols) or 1
     with p.at(x0, 0):
@@ -78,6 +80,8 @@ def strip(p, kind, x0, x1, base, bands, tan, lower, front, key):
                         for q in (.72, 1.6, 2.5):
                             p.stripe(cols[0]+ww/2+.05, cols[1]-ww/2-.05, zz+q, zz+q+.05, fc if q != 1.6 else mul(CREAM_, .8), .012)
                     p.box(fx0+.16, fx1-.16, -.07, 0, G0+(f+1)*TH-.06, G0+(f+1)*TH+.06, 'plaster', fc, skip='new')
+        if p.low and lod < 2:                       # maroon coping line
+            p.box(0, w, -.07, 0, WINGTOP+.66, WINGTOP+.78, 'plaster', '9c4038', skip='n' if lod == 0 else 'newtb')
         bc = mix(BAND, ALGAE, .75) if p.dark else BAND
         if lod < 2:
             for b in bands:                             # continuous yellow ledges over floors 4 and 8
@@ -181,29 +185,59 @@ def glass_tower(p, x, w, z1):
             p.face(ring, 'metal', 'a9aeb0'); p.face([(q[0], q[1], z-h) for q in out][::-1], 'metal', '6f7476')
 
 
+def splayed_core(p, L, m, dr, wo, wi, zh, zc, n):
+    """Middle of 14 and 15: blank panel with a splayed recess that holds one column of windows."""
+    lod = p.lod
+    win = [dict(x0=wi-1.15, x1=wi+1.15, z0=G0+f*TH+.85, z1=G0+f*TH+2.45, d=.3, frame='b8bdbd', nx=3, nz=2, bar=.05, glass=('4d5b60', '5e6c70', '39464b')) for f in range(2, FLOORS)]
+    for x0, x1 in ((0, m-wo), (m+wo, L)):
+        p.skin((x0, 0), (x1, 0), 5.2, zc-1., tint=CREAM_, step=1., key=int(x0*9)+77)
+    if lod == 2:
+        p.skin((m-wo, .3), (m+wo, .3), 5.2, zh, tint='e4d4b6')
+    else:
+        p.skin((m-wi, dr), (m+wi, dr), 5.2, zh, tint='f1e2c6', holes=win, step=1., key=79)
+        for s, x, x_ in ((1, m-wo, m-wi), (0, m+wo, m+wi)):
+            q = [(x, 0, 5.2), (x_, dr, 5.2), (x_, dr, zh), (x, 0, zh+.7)]
+            c = [mul(CREAM_, k) for k in (.97, .84, .8, .95)]
+            p.face(q if s else q[::-1], 'plaster_old', c if s else c[::-1])
+        p.face([(m-wi, dr, zh), (m+wi, dr, zh), (m+wo, 0, zh+.7), (m-wo, 0, zh+.7)], 'plaster', mul(CREAM_, .66))
+        p.box(m-wi, m+wi, dr-.12, dr, G0+6*TH+.1, G0+6*TH+.24, 'plaster', mul(CREAM_, .93), skip='n')
+    p.skin((m-wo, 0), (m+wo, 0), zh+(.7 if lod < 2 else 0), zc-1., tint=CREAM_, step=1.)
+    p.sign(f'BLOCK-{n}', m, -.03, zc-2.6, 3., .5, style='letters', fg='7d3b2a')
+
+
+def ribbon_core(p, L):
+    """Middle of 16 and 17: full-width corridor windows on every floor and a sheet roof over the top (owner's photo, 2026)."""
+    x0, x1, y, top = 1.4, L-1.4, .5, WINGTOP-.25
+    w = x1-x0
+    holes = [dict(x0=.25, x1=w-.25, z0=G0+f*TH+.95, z1=G0+f*TH+2.5, d=.25, frame='c9ccca', nx=8, nz=2, bar=.05, grille=.34, grille_tint='e4e2da',
+                  glass=('46545a', '39464b', '53626a')) for f in range(2, FLOORS)]
+    if p.lod == 2:
+        return p.skin((x0, y), (x1, y), 5.2, top, tint=CREAM_, bays=(3, 10))
+    p.skin((x0, y), (x1, y), 5.2, top, tint=CREAM_, holes=[o for o in holes if o['z1'] < top], step=1.2, key=79)
+    p.box(x0, x1, y, y+.2, top, top+.06, 'concrete', '8f8b80', skip='b')
+    p.face([(x0, y+7., WINGTOP), (x1, y+7., WINGTOP), (x1, y, WINGTOP), (x0, y, WINGTOP)][::-1], 'concrete', '85827a')
+    zr = WINGTOP+1.55                                      # corrugated roof on thin posts
+    P = [(x0-.2, y-.9, zr), (x1+.2, y-.9, zr), (x1+.2, y+5.5, zr+.55), (x0-.2, y+5.5, zr+.55)]
+    p.face(P, 'sheet_metal', '6b6f72'); p.face([(a, b, c-.03) for a, b, c in P][::-1], 'sheet_metal', '4d5052')
+    if p.lod == 0:
+        for x in (x0+.2, (x0+x1)/2, x1-.2):
+            p.tube([(x, y-.6, top), (x, y-.6, zr)], .04, 'metal', '55595b', 5)
+            p.tube([(x, y+5.2, WINGTOP), (x, y+5.2, zr+.5)], .04, 'metal', '55595b', 5)
+
+
 def core(p, a, b, n, ends):
     """Front of the core in the frame of the centre line: x along the front, piers project towards -y."""
     lod = p.lod
     with p.along(a, b) as L:
         pw, px, d = 5.2, (-1.2, L+1.2), 2.3               # pier width, pier centres (outside the recessed panel), projection
-        zc = CORETOP
+        zc = WINGTOP+1.2 if p.low else CORETOP
+        gt = WINGTOP-.3 if p.low else WINGTOP+2.2
         # middle panel: a splayed recess 1.2 m deep holds its single column of windows
         m, dr, wo, wi, zh = L/2, 1.2, 2., 1.55, WINGTOP-.9
-        win = [dict(x0=wi-1.15, x1=wi+1.15, z0=G0+f*TH+.85, z1=G0+f*TH+2.45, d=.3, frame='b8bdbd', nx=3, nz=2, bar=.05, glass=('4d5b60', '5e6c70', '39464b')) for f in range(2, FLOORS)]
-        for x0, x1 in ((0, m-wo), (m+wo, L)):
-            p.skin((x0, 0), (x1, 0), 5.2, zc-1., tint=CREAM_, step=1., key=int(x0*9)+77)
-        if lod == 2:
-            p.skin((m-wo, .3), (m+wo, .3), 5.2, zh, tint='e4d4b6')
+        if p.low:
+            ribbon_core(p, L)
         else:
-            p.skin((m-wi, dr), (m+wi, dr), 5.2, zh, tint='f1e2c6', holes=win, step=1., key=79)
-            for s, x, x_ in ((1, m-wo, m-wi), (0, m+wo, m+wi)):
-                q = [(x, 0, 5.2), (x_, dr, 5.2), (x_, dr, zh), (x, 0, zh+.7)]
-                c = [mul(CREAM_, k) for k in (.97, .84, .8, .95)]
-                p.face(q if s else q[::-1], 'plaster_old', c if s else c[::-1])
-            p.face([(m-wi, dr, zh), (m+wi, dr, zh), (m+wo, 0, zh+.7), (m-wo, 0, zh+.7)], 'plaster', mul(CREAM_, .66))
-            p.box(m-wi, m+wi, dr-.12, dr, G0+6*TH+.1, G0+6*TH+.24, 'plaster', mul(CREAM_, .93), skip='n')
-        p.skin((m-wo, 0), (m+wo, 0), zh+(.7 if lod < 2 else 0), zc-1., tint=CREAM_, step=1.)
-        p.sign(f'BLOCK-{n}', m, -.03, zc-2.6, 3., .5, style='letters', fg='7d3b2a')
+            splayed_core(p, L, m, dr, wo, wi, zh, zc, n)
         # two piers bowed in plan, wrapping the glass and closing over it
         gw, bow = 3.5, .75
         for i, c in enumerate(px):
@@ -217,17 +251,19 @@ def core(p, a, b, n, ends):
             ns = 6 if lod == 0 else 3 if lod == 1 else 1
             xs = [c-gw/2+gw*k/ns for k in range(ns+1)]
             for q0, q1 in zip(xs, xs[1:]):
-                p.skin((q0, yb(q0)), (q1, yb(q1)), WINGTOP+2.2, zc+.6, tint=CREAM_, step=2., key=i*5+52)
+                p.skin((q0, yb(q0)), (q1, yb(q1)), gt, zc+.6, tint=CREAM_, step=2., key=i*5+52)
             with p.at(0, yg):
-                glass_tower(p, c, gw, WINGTOP+2.2)
+                glass_tower(p, c, gw, gt)
             cap = [(x0, -d), *((x, yb(x)) for x in xs), (x1, -d), (x1, 1.), (x0, 1.)]
             p.face([(*q, zc+.6) for q in cap], 'concrete', '9b978c')
-            p.skin((x1, 1.), (x0, 1.), WINGTOP, zc+.6, tint=CREAM_, key=i+90)
+            p.skin((x1, 1.), (x0, 1.), WINGTOP-.1, zc+.6, tint=CREAM_, key=i+90)
             p.solid(rect2(x0, -d-.5, x1, 1.), -2, zc)
             p.solid(rect2(c-gw/2, -d-1.35, c+gw/2, -d), -2, zc)
         # short links from the piers back to the wings
         ang = atan2(b[1]-a[1], b[0]-a[0])
         loc = [((q[0]-a[0])*cos(ang)+(q[1]-a[1])*sin(ang), -(q[0]-a[0])*sin(ang)+(q[1]-a[1])*cos(ang)) for q in ends]
+        if p.low:                                          # name board on the parapet of the wing left of the core
+            p.sign(f'BLOCK-{n}', loc[0][0]-7.2, loc[0][1]-.45, WINGTOP+.15, 2.6, .7, bg='8a7458', fg='f2ead8')
         for q0, q1 in ((loc[0], (px[0]-pw/2, .9)), ((px[1]+pw/2, .9), loc[1])):
             if q1[0] > q0[0]+.05:
                 p.skin(q0, q1, -2, WINGTOP+.75, tint=CREAM_, step=.8, key=int(q0[0])+300)
@@ -286,7 +322,10 @@ def entrance(p, L, m, d, n):
 
 def tower(p, lod, n):
     wear, tan, dark, seed, lift = TOWER[n]
-    dress(p, seed, wear, 5., .2, COATS.get(n, 'plaster_old'))
+    dress(p, seed, wear, 5., .2, 'plaster')
+    global CREAM_, STRIP, TAN, BAND             # 14 is a shade cooler than the other three
+    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'e6b57c', 'e9bd22') if n == '14' else ('efe4ca', 'e3cda4', 'cda17c', 'd9a840')
+    p.low = n in LOW
     p.tan, p.dark = tan, dark
     poly = sh.orient_polygons(place.get(f'{n}th Block')['poly'])
     v = [c[:2] for c in poly.exterior.coords][:-1]
@@ -308,13 +347,36 @@ def tower(p, lod, n):
             if L < .5:
                 continue
             if L > 27:
-                wing(p, a, b, [('S', 3.), ('R', 2.7), ('D', 7.4), ('V', 1.4), ('C', 3.1), ('S', 3.), ('R', 2.7), ('D', 7.4)], False, False, 40+i)
+                wing(p, a, b, [('S', 3.), ('R', 2.7), ('D', 7.4), ('V', 1.6), ('D', 7.4), ('V', 1.6), ('D', 7.4)], False, False, 40+i)
             elif L > 12:
                 wing(p, a, b, REAR_OUT, h01(seed, i) < .5, False, 40+i)
             else:
                 end_wall(p, a, b, 60+i, slot=(L*.32, L*.32+1.5) if L > 5.5 else None, sign=f'BLOCK-{n}' if L > 6 and i > 13 else None)
         tower_roof(p, poly, v)
         p.solid(poly, -2, WINGTOP+.75)
+
+
+def low_houses(p, half):
+    """Two stair heads with sheet awnings, tanks and masts behind the core of 16 and 17."""
+    z = WINGTOP
+    for k, (x, y, w, d, h) in enumerate(((-half-3.5, 3.2, 6.2, 4.6, 3.3), (half+2.6, 3., 4.6, 4.2, 2.9))):
+        r_ = rect2(x-w/2, y, x+w/2, y+d)
+        for q0, q1 in edges(r_):
+            p.skin(q0, q1, z-.1, z+h, tint=CREAM_, step=1.4, key=500+k)
+        p.flat(r_.buffer(.25, join_style='mitre'), z+h, 'concrete', '8b867b')
+        p.flat(r_.buffer(.25, join_style='mitre'), z+h-.12, 'plaster', mul(CREAM_, .7), up=False)
+        p.solid(r_, z, z+h)
+        if p.lod < 2:
+            s = 1 if k == 0 else -1
+            u, v = (x+w/2, x+w/2+4.2) if s > 0 else (x-w/2-3.2, x-w/2)
+            zu, zv = (z+2.7, z+2.2) if s > 0 else (z+2.1, z+2.6)
+            P = [(u, y-.4, zu), (v, y-.4, zv), (v, y+d, zv), (u, y+d, zu)]
+            p.face(P, 'sheet_metal', '6b6f72'); p.face([(a, b, c-.03) for a, b, c in P][::-1], 'sheet_metal', '4d5052')
+            p.tank(x+.9, y+2.2, z+h, .85, 1.7, 'cfccc0', .5)
+            if p.lod == 0:
+                for m_ in (-.8, 1.9):
+                    p.tube([(x+m_, y+.4, z+h), (x+m_, y+.4, z+h+3.6+m_)], .03, 'metal', '9a9ea0', 4)
+                p.tube([(u-1.1*s, y+1., z+1.2), (u+1.4*s, y+1., z+1.2)], .42, 'metal', 'c3c7c9', 9)      # steel drum heater
 
 
 def tower_roof(p, poly, v):
@@ -325,8 +387,12 @@ def tower_roof(p, poly, v):
     m = ((a[0]+b[0])/2, (a[1]+b[1])/2)
     p.floor_grid(poly, z, 'concrete', '85827a', 4, .2)
     p.parapet(poly, z, .75, tint=CREAM_)
-    with p.at(*m, 0, ang):
-        half = hypot(b[0]-a[0], b[1]-a[1])/2+3.6
+    half = hypot(b[0]-a[0], b[1]-a[1])/2+3.6
+    if p.low:
+        with p.at(*m, 0, ang):
+            low_houses(p, half)
+    else:
+      with p.at(*m, 0, ang):
         house = rect2(-half, .02, half, 8.)
         for q0, q1 in edges(house)[:]:
             if abs(q0[1]-.02) < .1 and abs(q1[1]-.02) < .1:
@@ -374,68 +440,83 @@ for _n in TOWER:
 
 
 # --------------------------------------------------------------------------------------------- G: yellow deluxe blocks
-YEL, YPALE = 'de9f40', 'edc487'
+YEL, YPALE = 'dba238', 'ebca82'
 YWIN = dict(d=.16, frame='f0efe9', nx=1, nz=1, bar=.07, tilt=.55, curtain=(.45, '3d5a7a', '6f7f95', 'd8d2c0', '8f6f4a'),
             glass=('5f8088', '7296a0', '46626a', '87a5ad'))
 # wear, seed, entrance floor above the pad, porch depth, floors under a stained ledge (Block 20 photo: above two floors)
-YELLOW = {'18': (.45, 18, .15, 3.3, (1, 3)), '19': (.6, 19, .72, 2.9, (1, 3)), '20': (.5, 20, .52, 3.3, (2,))}
+YELLOW = {'18': (.15, 18, .15, 3.3, (1, 3)), '19': (.18, 19, .72, 2.9, (1, 3)), '20': (.22, 20, .52, 3.3, (2,))}
 
 
-def yellow_wall(p, a, b, key, door=None, wide=True):
-    """Bays of 5.5 m: a paired window in a shallow paler recess, small toilet windows between, stained ledges."""
-    L, LG, YTOP = hypot(b[0]-a[0], b[1]-a[1]), p.lg, p.top
+def yellow_wall(p, a, b, key, door=None, acs=True):
+    """Pilasters 5.5 m apart with window bays set back between them (owner's photo, 2026): paired sliding windows over a
+    paler panel, slim toilet bays, painted ledges and downpipes, rows of condensers on concrete blocks."""
+    L, G, top = hypot(b[0]-a[0], b[1]-a[1]), p.lg+TH, p.top
     n = max(1, round((L-1.2)/5.5))
     g = L/n
     if p.lod == 2:
-        return p.skin(a, b, -3, YTOP+.7, tint=YEL, bays=(n, 4))
-    small = []
-    bays = [(i+.5)*g for i in range(n)]
-    led = [LG+(f+1)*TH-.12 for f in p.over]
-    holes, recs = [], []
-    for i, c in enumerate(bays):
-        for f in range(2 if door is not None and abs(c-door) < 3.6 else 1, 5):
-            z0, z1 = LG+f*TH+.95, LG+f*TH+2.25
-            for s in (-1, 1):
-                holes.append(dict(YWIN, x0=c+s*.72-.6, x1=c+s*.72+.6, z0=z0, z1=z1, d=.3))
-            recs.append((c, z0-.7, z0, z1))
-        if i and h01(p.seed, key, i) < .62:
-            for f in range(1, 5):
-                x = i*g
-                if door is None or abs(x-door) > 3.9 or f > 1:
-                    z = LG+f*TH
-                    holes.append(dict(x0=x-.3, x1=x+.3, z0=z+1.75, z1=z+2.35, d=.16, frame='ecebe4', nx=1, nz=1, glass='4f6a70'))
-    if door is not None:
-        holes = [o for o in holes if not (o['x1'] > door-3.4 and o['x0'] < door+3.4 and o['z0'] < LG+2*TH-.2)]
-    p.skin(a, b, -3, YTOP+.7, tint=YEL, holes=holes, tops=led, step=1.1 if p.wear > .3 else 2, key=key)
+        return p.skin(a, b, -3, top+.7, tint=YEL, bays=(n, 4))
+    led = [p.lg+(f+1)*TH-.12 for f in p.over]
+    near_door = lambda x, r: door is not None and abs(x-door) < r
+    bays = [((i+.5)*g, 1.45, 0) for i in range(n)]+[(i*g, .45, 1) for i in range(1, n) if h01(p.seed, key, i) < .62]
+    D, holes, cells = .32, [], []
+    for i, (c, w, small) in enumerate(bays):
+        for f in range(4):
+            if f == 0 and near_door(c, 3.4+w):
+                continue
+            z0, z1 = G+f*TH+.18, G+f*TH+(2.3 if not small else 2.25)
+            holes.append(dict(x0=c-w, x1=c+w, z0=z0, z1=z1, d=D, kind='void'))
+            cells.append((c, w, small, f, z0, z1, i))
+    if p.lod:                                          # flat pale panels and glass at a distance
+        p.skin(a, b, -3, top+.7, tint=YEL, key=key)
+    else:
+        p.skin(a, b, -3, top+.7, tint=YEL, holes=holes, tops=led, step=1.6, key=key)
     with p.along(a, b):
+        for c, w, small, f, z0, z1, i in cells:
+            zs = z0+(.82 if not small else 1.0)
+            if p.lod:
+                p.stripe(c-w, c+w, z0, zs, YPALE, .012, 'plaster')
+                p.face([(c-w+.15, -.014, zs), (c+w-.15, -.014, zs), (c+w-.15, -.014, z1), (c-w+.15, -.014, z1)], 'glass', '566a72', a=int(254*h01(p.seed, key, i, f)))
+                continue
+            win = [dict(YWIN, x0=w+s*.72-.6, x1=w+s*.72+.6, z0=zs, z1=z1-.02, d=.1, grille=1 if f == 0 else 0, tilt=.12) for s in (-1, 1)] if not small else \
+                  [dict(YWIN, x0=.13, x1=2*w-.13, z0=zs, z1=z1-.02, d=.1, nx=1, tilt=.3, curtain=None)]
+            p.skin((c-w, D), (c+w, D), z0, z1, tint=YPALE, holes=win, step=3, key=key*50+i*5+f)
+            p.box(c-w, c+w, D-.07, D, zs-.06, zs, 'plaster', mix(YPALE, ALGAE, .18), skip='new')
         for z in led:
-            t = mix(YEL, ALGAE, .55+.2*p.wear)
-            p.box(0, L, -.26, 0, z, z+.14, 'plaster_old', t, skip='n', top=('concrete', mix(YEL, ALGAE, .85)))
-        for c, zb, z0, z1 in recs:                     # paler panel under each pair of windows, in the recess line
-            p.stripe(c-1.45, c+1.45, zb, z0-.02, p.soil(YPALE, c, zb, 0, z0, key+5), .012, 'plaster')
-            if p.lod == 0:
-                p.box(c-1.45, c+1.45, -.07, 0, z0-.07, z0, 'plaster', mix(YPALE, ALGAE, .3), skip='n')
-        if p.lod == 0:
-            for i in range(1, n):
-                if i % 2:
-                    p.pipe(i*g+.62, -.2, YTOP+.2, y=-.07, r=.06, tint='e9e7e0')
-            for i, c in enumerate(bays):                 # grey patches tracing repaired pipe runs
-                if h01(p.seed, key, i, 8) < .4:
-                    x, z = c+1.9*(1 if h01(p.seed, i, 9) < .5 else -1), LG+(2+2*(i % 2))*TH-.3
-                    for q0, q1, q2, q3 in ((x, x+.09, z-1.9, z), (x, x+1.1, z-1.99, z-1.9)):
-                        p.stripe(q0, q1, q2, q3, '9a9486', .006, 'plaster')
-                if door is None or abs(c-door) > 4:
-                    if h01(p.seed, key, i, 6) < .6:
-                        for s in (-.6, .5):
-                            p.box(c+s-.45, c+s+.45, -.5, -.02, -.05, .1, 'concrete', 'a09a8c', skip='b')
-                            p.ac(c+s, .1, -.05)
-            p.box(0, L, -.05, 0, -3, .12, 'concrete', mix(YEL, MUD, .75), skip='nb')
+            t = mix(YEL, ALGAE, .12+.25*p.wear)
+            p.box(0, L, -.2, 0, z, z+.2, 'plaster', t, skip='n', top=('concrete', mix(YEL, ALGAE, .5)))
+        if p.lod:
+            return
+        for i in range(1, n):
+            x = i*g+.68
+            if i % 3 == 1 and not near_door(x, 3.8):        # painted downpipe with its plinth block
+                p.pipe(x, .3, top+.2, y=-.09, r=.07, tint=mul(YEL, .97))
+                p.box(x-.2, x+.2, -.34, 0, -.3, .24, 'plaster', mix(YEL, ALGAE, .25), skip='nb')
+            if h01(p.seed, key, i, 8) < .6:                  # refrigerant lines climbing to the upper floors
+                u, z = i*g-.62, G+(1+int(3*h01(p.seed, key, i, 4)))*TH+.4
+                p.box(u-.045, u+.045, -.05, 0, 1.3, z, 'plaster', mul(YEL, .94), skip='nb')
+        if acs:
+            z_ = lambda x: gz(p, x, -.5)
+            for i, (c, w, small, *_) in enumerate(bays):
+                if near_door(c, 5.6) or small:
+                    continue
+                m = 1+int(4*h01(p.seed, key, i, 6))
+                for k in range(m if h01(p.seed, key, i, 5) < .75 else 0):      # on concrete blocks in the strip by the wall
+                    x = c-1.5+k*1.02
+                    zz = z_(x)
+                    for u in (-.27, .27):
+                        p.box(x+u-.14, x+u+.14, -.62, -.22, zz-.2, zz+.3, 'concrete', mix('a8a49a', ALGAE, .5*h01(i, k, 3)), skip='b')
+                    p.ac(x, zz+.31, -.22)
+                if h01(p.seed, key, i, 9) < .55:               # and bracketed to the pilaster, one above the other
+                    for k in range(1+(h01(p.seed, key, i, 7) < .5)):
+                        if c+2.3 < L:
+                            p.ac(c+2.15, G+1.2+k*1.35, -.03)
+        p.box(0, L, -.05, 0, -3, .1, 'concrete', mix(YEL, MUD, .6), skip='nb')
 
 
 def yellow(p, lod, n):
     wear, seed, F1, deep, over = YELLOW[n]
     di = 0
-    dress(p, seed, wear, 3., .3)
+    dress(p, seed, wear, 3., .15, 'plaster')
     poly = sh.orient_polygons(place.get('Block '+n)['poly'])
     E = edges(poly)
     p.lg, p.over = F1-TH, over             # the lower ground floor is under the level pad, so it is not seen

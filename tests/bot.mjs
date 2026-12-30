@@ -16,6 +16,7 @@ export class Bot {
     const response = await fetch(this.origin + path, {method: 'POST', headers: {origin: this.origin, 'x-plaza': '1', authorization: this.token ?? '', ...headers}, body: JSON.stringify(body)});
     return {status: response.status, body: await response.json().catch(() => ({}))};
   }
+  /** version 1 speaks as the old game does. */
   async join(path, body = {}, version = PROTOCOL) {
     const {status, body: joined} = await this.post(path, body);
     if (status !== 200) throw Error(`join ${status} ${joined.error ?? ''}`);

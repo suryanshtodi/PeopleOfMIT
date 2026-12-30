@@ -1974,7 +1974,7 @@ def library_south(p, lod):
 F1, FH1, CD1 = 1.2, 3.3, 2.4                       # ground floor above the lawn, storey height, corridor depth
 Z1 = [F1+FH1*k for k in range(3)]
 TOP1 = F1+FH1*3
-WHITE1, BROWN1, TRIM1 = 'f1eee5', '94705c', 'c09a70'
+WHITE1, BROWN1, TRIM1 = 'f1eee5', 'a06f58', 'c09a70'
 LAWN1 = -.05                                       # finished ground of the quadrangle
 O1 = [c[:2] for c in place.get('AB1')['poly'].exterior.coords][:-1]
 Q1 = [c[:2] for c in place.get('AB1')['poly'].interiors[0].coords][:-1]
@@ -2028,12 +2028,19 @@ def fins1(p, a, b, seed=1, holes=()):
             x = .6+i*w
             if any(h['x0']-.2 < x < h['x1']+.2 for h in holes):
                 continue
-            p.box(x-.08, x+.08, -.34, 0, F1-.1, TOP1+.1, 'plaster', BROWN1, skip='nb')
-        p.box(0, L, -.42, .1, TOP1+.1, TOP1+.34, 'plaster', BROWN1, skip='n')
+            p.box(x-.15, x+.15, -.4, 0, F1-.1, TOP1+.1, 'plaster', BROWN1, skip='nb')
+        p.box(0, L, -.48, .1, TOP1+.1, TOP1+.34, 'plaster', BROWN1, skip='n')
         p.box(0, L, -.14, 0, F1-.3, F1-.1, 'plaster', 'd9d2c4', skip='n')
         if p.lod == 0:
-            for z in Z1[1:]:
-                p.box(0, L, -.05, 0, z-.1, z+.05, 'plaster', 'dcd6c9', skip='n')
+            for i in range(n):                                               # folded panels above and below each window
+                x0, x1 = .6+i*w+.15, .6+(i+1)*w-.15
+                m = (x0+x1)/2
+                if any(h['x0']-.3 < m < h['x1']+.3 for h in holes):
+                    continue
+                for z0, z1 in ((F1, Z1[0]+.76), (Z1[0]+2.8, Z1[1]+.76), (Z1[1]+2.8, Z1[2]+.76), (Z1[2]+2.8, TOP1+.1)):
+                    for u, v, d0, d1 in ((x0, m, .02, .13), (m, x1, .13, .02)):
+                        p.quad((u, -d0, z0), (v, -d1, z0), (v, -d1, z1), (u, -d0, z1), 'plaster', WHITE1)
+                    p.face([(x0, -.02, z1), (m, -.13, z1), (x1, -.02, z1)], 'plaster', 'dcd6c9')
             stains(p, L, F1-.3, int(L/2.2), seed, 'b3a896', most=.7)
             for x in (.25, L-.25):
                 p.tube([(x, -.09, zb+.6), (x, -.09, TOP1)], .06, 'paint', 'd6d1c5', 6)
@@ -2468,11 +2475,19 @@ def tower1(p):
     for a, b, i in ((TB, TC, 0), (TE, TA, 1), (TC, TE, 2)):
         with p.along(a, b) as L:
             z0 = zg if i < 2 else TOP1-.3
-            ops = [dict(x0=x-.7, x1=x+.7, z0=zc+k*st+.95, z1=zc+k*st+2.35, frame='54473f', glass='2f3a40', nx=2, nz=1) for k in range(3) for x in (3., 7.2, 11.4) if zc+k*st > z0]
+            ops = [dict(x0=x-.7, x1=x+.7, z0=zc+k*st+.95, z1=zc+k*st+2.35, frame='54473f', glass='2f3a40', nx=2, nz=1) for k in range(3) for x in ((1.6, 3.2, 6.6, 8.2, 11.6, 13.1) if i < 2 else (3., 7.2, 11.4)) if zc+k*st > z0]
+            if i < 2:
+                ops = [dict(o, x0=o['x0']+.12, x1=o['x1']-.12, z0=o['z0']-.15, z1=o['z1']+.25, nx=1, nz=2) for o in ops]
             pierced(p, L, z0, top, 'plaster', WHITE1, ops, .22)
             if i < 2:
-                for x in ((0, .5), (L-.5, L), (4.9, 5.2), (9.2, 9.5)):
+                for x in ((0, .5), (L-.5, L)):
                     p.box(x[0], x[1], -.3, 0, zc-.6, att+.1, 'plaster', BROWN1, skip='nb')
+                for x in (4.6, 5.15, 9.65, 10.2):                             # twin blades that thin out towards the top
+                    zb, zt = F1+.2, att-1.
+                    a0 = [(x-.11, -.45, zb), (x+.11, -.45, zb), (x+.05, -.12, zt), (x-.05, -.12, zt)]
+                    p.face(a0, 'plaster', BROWN1)
+                    p.face([(x+.11, -.45, zb), (x+.11, 0, zb), (x+.05, 0, zt), (x+.05, -.12, zt)], 'plaster', BROWN1)
+                    p.face([(x-.11, 0, zb), (x-.11, -.45, zb), (x-.05, -.12, zt), (x-.05, 0, zt)], 'plaster', BROWN1)
                 p.box(0, L, -.06, 0, zg, F1, 'stone_wall', 'a98672', skip='nb')
             p.box(0, L, -.25, .2, top-.12, top+.1, 'plaster', 'c9bfae')
             stains(p, L, top-.12, 10, i+5, 'b6ac9b', most=1.6)
@@ -2579,6 +2594,75 @@ def portico1(p):
                     p.box(x-.55, x+.55, yy-.55, yy+.55, und(yy)-.05, und(yy)+.02, 'glow', 'fff6e4', skip='t')
 
 
+PW1 = [shift(TB, TC, 10.2), shift(O1[1], O1[2], 4.4)]                          # corner bay between the tower and the north-west wing
+
+
+def corner1(p):
+    """West corner bay: ground-level porch under a brown band, a row of windows, then fins to the roof. From the 2026 night photo."""
+    a, b = PW1
+    zp = 2.65
+    tri = Polygon([a, b, O1[1], TC])
+    with p.along(a, b) as L:
+        n = 4
+        w = L/n
+        if p.lod == 2:
+            p.face([(0, 0, zp), (L, 0, zp), (L, 0, TOP1+.5), (0, 0, TOP1+.5)], 'windows', 'cdbfb2', uv=[(0, 0), (4, 0), (4, 3), (0, 3)])
+        else:
+            ops = [dict(x0=(k+.5)*w-.62, x1=(k+.5)*w+.62, z0=3.55, z1=4.95, frame='54473f', glass='2f3a40', nx=2, nz=1) for k in range(n)]
+            ops += [dict(x0=(k+.5)*w-.42, x1=(k+.5)*w+.42, z0=z+.8, z1=z+2.6, frame='54473f', glass='2f3a40', nx=1, nz=2) for k in range(n) for z in (Z1[1]+1.6, Z1[2]+.75)]
+            p.wall((0, 0), (L, 0), zp, TOP1+.5, 'plaster', WHITE1, [o for o in ops if o['z1'] < TOP1], depth=.25)
+            p.box(-.1, L+.1, -.35, .05, zp-.1, 3.35, 'plaster', BROWN1, skip='')
+            p.box(-.1, L+.1, -.3, 0, 5.15, 5.4, 'plaster', BROWN1, skip='n')
+            for k in range(n+1):
+                x = min(max(k*w, .16), L-.16)
+                p.box(x-.16, x+.16, -.42, 0, 5.4, TOP1+.1, 'plaster', BROWN1, skip='nb')
+                p.box(x-.14, x+.14, -.2, 0, 3.35, 5.15, 'plaster', 'e2dccf', skip='ntb')
+            p.box(0, L, -.48, .1, TOP1+.1, TOP1+.34, 'plaster', BROWN1, skip='n')
+        for x in (.28, L-.28):
+            if p.lod < 2:
+                p.box(x-.26, x+.26, -.1, .42, -.6, zp, 'plaster', BROWN1, skip='tb')
+            p.block([(x-.26, -.1), (x+.26, -.1), (x+.26, .42), (x-.26, .42)], -.6, zp)
+    p.flat(tri, TOP1+.5, 'concrete', 'dcd8cd')
+    if p.lod < 2:
+        p.flat(tri.buffer(.3, join_style='mitre'), .02, 'floor_tile', 'c9b8a4')
+        p.flat(tri, zp, 'plaster', 'ece8df', up=False)
+    p.walk(tri, .02)
+    p.block(tri, zp, TOP1)
+    if p.lod:
+        return
+    with p.along(TB, TC):                                                    # closed glass doors on the tower side
+        glassdoor(p, 12.3, 0, .02, 2.2, 2.25)
+        p.light(12.3, -1., zp-.1, 'tube', 'eef4ff', 1.)
+    with p.along(O1[1], O1[2]):                                              # enquiry counter on the wing side
+        p.box(.8, 3.6, -.5, 0, .02, 1.05, 'wood', '6d4d3a', skip='nb')
+        p.box(.75, 3.65, -.56, 0, 1.05, 1.1, 'granite', 'cbb7a2', skip='n')
+        p.face([(.9, -.03, 1.15), (3.5, -.03, 1.15), (3.5, -.03, 2.3), (.9, -.03, 2.3)], 'glass', '55666a', 30)
+        for x in (.9, 1.77, 2.63, 3.5):
+            p.box(x-.03, x+.03, -.07, 0, 1.1, 2.33, 'metal', '7b6a5c', skip='nb')
+        p.block([(.75, -.56), (3.65, -.56), (3.65, 0), (.75, 0)], 0, 1.1)
+        p.light(2.2, -1., zp-.1, 'tube', 'eef4ff', 1.)
+        for x in (5.6, 7., 8.6):                                             # air conditioners standing on the plinth
+            p.box(x-.45, x+.45, -.62, -.42, F1-.1, F1-.04, 'metal', '8a8f90')
+            ac(p, x, F1+.02, -.2)
+        for k, t in enumerate(('2f6fb0', 'd8dadb', '3a3d42', 'b03a34', '3f7a4c')):
+            g = gz(p, *shift(O1[1], O1[2], 6.2+k*.75, 1.1))
+            bicycle(p, 6.2+k*.75, -1.1, g, 82+k*5, t)
+            p.spot(f'ab1-cycle-{k+1}', 'cycle', 6.2+k*.75, -1.9, g)
+    with p.along(TB, TC):                                                    # round planter seat for the mast tree, slatted benches, pots
+        x, y = 4.9, -2.6
+        g = gz(p, *shift(TB, TC, x, 2.6))
+        p.cyl(x, y, g-.4, g+.38, 1.15, 'plaster', 'b9604a', 20, caps=False)
+        p.lathe([(1.2, g+.38), (1.2, g+.46), (.85, g+.46), (.85, g+.34), (0, g+.34)], 'plaster', 'efe9dc', 20, x, y)
+        p.cyl(x, y, g+.3, g+.36, .84, 'forest_floor', 'f4efe4', 20)
+        p.block(Point(x, y).buffer(1.15, 3), g-.4, g+.46)
+        for k, t in enumerate((200, 270, 340)):
+            p.spot(f'ab1-planter-{k+1}', 'seat', x+1.02*cos(radians(t)), y+1.02*sin(radians(t)), g+.46, deg=t)
+        for k, bx in enumerate((1.6, 7.7)):
+            bench(p, f'ab1-west-bench{k+1}', bx, -.6, gz(p, *shift(TB, TC, bx, .6)), 1.9, 0, 'e8e6df', 3)
+        for px in (3.1, 9.4):
+            pot(p, px, -.8, gz(p, *shift(TB, TC, px, .8)), 1.2)
+
+
 def lerp2(a, b, t):
     return (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)
 
@@ -2656,6 +2740,9 @@ def ab1(p, lod):
         court1(p)
         hall1(p)
         tower1(p)
+        corner1(p)
+        for a, b in ((TC, O1[1]), (O1[34], TE)):                             # short joints between the tower and the wings
+            p.wall(a, b, -1.4, TOP1+.5, 'plaster', WHITE1)
         if lod < 2:
             portico1(p)
             seat1(p)
@@ -2771,7 +2858,7 @@ def bed2(p, x0, y0, x1, y1, bush=()):
         p.box(x0+.15, x1-.15, y0+.15, y1-.15, 0, .14, 'grass', 'e4efd0', skip='nsewb')
     p.walk([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], .13)
     for x, y in bush:
-        pot_bush(p, x, y, .13, 1., 'b9684a')
+        pot_bush(p, x, y, .13, 1.3, '5f8a3a')
 
 
 @piece('ab2', 'AB2')

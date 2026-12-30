@@ -385,11 +385,20 @@ export function createPhysics({vertices, triangles, floors = [], blocks = [], tr
   }
 
   /** Closest free standing place to (x, z), searching outwards in rings. For spawns, landings and getting up. */
+  /** The ground goes on underneath a paved floor. Whoever is placed there belongs on top of it, not in between. */
+  function topmost(x, z, h) {
+    for (let k = 0; h !== null && k < 4; k++) {
+      const up = support(x, z, h + HEIGHT + .2, 0);
+      if (up <= h + EPS) return h;
+      h = clear(x, z, up) ? up : null;
+    }
+    return h;
+  }
   function openSpot(x, z, y, reach = 8, taken = null, drop = 1.5) {
     for (let r = 0; r <= reach; r += r < 2 ? .35 : .7) {
       const n = r ? Math.max(8, Math.ceil(r * 9)) : 1;
       for (let i = 0; i < n; i++) {
-        const a = i / n * Math.PI * 2, u = x + r * Math.cos(a), v = z + r * Math.sin(a), h = height(u, v, y);
+        const a = i / n * Math.PI * 2, u = x + r * Math.cos(a), v = z + r * Math.sin(a), h = topmost(u, v, height(u, v, y));
         if (h !== null && Math.abs(h - y) <= drop && !taken?.(u, v, h)) return {x: u, z: v, y: h};
       }
     }

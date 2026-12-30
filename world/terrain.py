@@ -667,12 +667,49 @@ def build_ground(pool):
     print(f'  physics {nv} vertices, {nt} triangles, {size/1e3:.0f} kB; {time.time()-t0:.1f}s', flush=True)
 
 
+def category(name):
+    if name.startswith(('AB', 'NLH', 'KEF', 'Chemical', 'Central Library', 'Library', 'Department', 'Tech Shop', 'Workshop', 'SP Workshop')):
+        return 'academic'
+    if name.startswith(('Food Court', 'Adithya', 'Annapoorna', 'Sindhi')):
+        return 'food'
+    if name.startswith('Gate'):
+        return 'gate'
+    return {'Faculty quarters': 'staff', 'Temple': 'landmark'}.get(name) or ('hostel' if 'Block' in name else 'other')
+
+
+def build_minimap():
+    """Vector layers for the UI map, in the game frame [x, z] = [east, -north]. Draw them in the order of `layers`."""
+    xz = lambda ring: [[round(float(a), 1), round(float(-b), 1)] for a, b in ring.coords]
+    rings = lambda q: [xz(q.exterior)[:-1]]+[xz(h)[:-1] for h in q.interiors if Polygon(h).area > 30]
+    flat = lambda g, tol, least: [rings(q) for q in sh.get_parts(sh.simplify(g, tol)) if q.geom_type == 'Polygon' and q.area > least]
+    cover = {c[0]: c[5] for c in state()['covers']}
+    pick = lambda *names: sh.union_all([cover[k] for k in names if k in cover])
+    net = roads.network()
+    line = lambda r: xz(r['line'].simplify(.5))
+    p, stops, _ = roads.route()
+    doc = dict(
+        note='Game frame [x, z] metres, x east, z south. Area layers are lists of polygons, each a list of rings (outer first, then holes; fill evenodd). roads: c class, w width, p centre line. '
+             'buildings: n registry name (empty for small annexes), c category, p rings.',
+        layers=['fence', 'woods', 'lawns', 'bare', 'paving', 'sports', 'water', 'roads', 'plaza', 'buildings', 'shuttle'],
+        bounds=[round(FENCE.bounds[0], 1), round(-FENCE.bounds[3], 1), round(FENCE.bounds[2], 1), round(-FENCE.bounds[1], 1)],
+        fence=[[float(a), float(-b)] for a, b in FENCE.exterior.coords[:-1]],
+        woods=flat(cover['woods'].buffer(1).intersection(FENCE.buffer(30)), 1.5, 150), lawns=flat(cover['lawn'].intersection(FENCE), 1.2, 120), bare=flat(cover['plot'], .8, 60),
+        paving=flat(pick('ab plaza', 'ab1 front', 'ab5 court', 'ab5 parking', 'fc1 forecourt', 'fc1 south', 'techshop court', 'workshop yard', 'fc2 deck', 'gate 2 strip', 'library bay'), .6, 30),
+        sports=[dict(k=k, p=flat(cover[k], .5, 30)) for k in ('running track', 'football', 'hockey', 'cricket', 'courts')], water=flat(cover['pool water'], .3, 10),
+        plaza=dict(r=place.PLAZA_R, ring=roads.RING_R, w=roads.RING_W),
+        roads=[dict(c=r['cls'], w=r['w'], p=line(r)) for r in sorted(net, key=lambda r: ('path', 'track', 'lane', 'town', 'main').index(r['cls']))],
+        buildings=[dict(n='' if k.startswith('Annex') else k, c=category(k), p=rings(b['poly'].simplify(.4))) for k, b in place.B.items() if b['floors'] > 0],
+        shuttle=[[round(float(a), 1), round(float(-b), 1)] for a, b in LineString(p[:, :2]).simplify(1.).coords])
+    text = json.dumps(doc, separators=(',', ':'))
+    write(place.ROOT/'public/world/minimap.json', text)
+    print(f'  minimap {len(text)/1e3:.0f} kB:', {k: len(doc[k]) for k in doc['layers']})
+
+
 if __name__ == '__main__':
     t0 = time.time()
     with ProcessPoolExecutor(3) as pool:
         build_ground(pool)
     if '--ground' not in sys.argv:
-        for name, call in (('planting', 'build'), ('minimap', 'build')):
-            if (HERE/(name+'.py')).exists():
-                getattr(__import__(name), call)()
+        import planting
+        planting.build(); roads.write_drive(); build_minimap()
     print(f'done in {time.time()-t0:.1f}s')

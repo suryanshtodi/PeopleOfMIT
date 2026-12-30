@@ -211,9 +211,10 @@ class H(Piece):
         rim = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
         frame = o.get('frame', 'dfe0dd')
         if kind == 'vent':                      # perforated panel
-            self.face(rim, 'paint', '6a5743' if near else '8d7a62')
+            c = o.get('panel', '7d6b56')
+            self.face(rim, 'paint', mul(c, .72) if near else c)
             if near:
-                self.face([(a, y-.05, c) for a, _, c in rim], 'mesh', 'c0a888')
+                self.face([(a, y-.05, b) for a, _, b in rim], 'mesh', mul(c, 1.45))
             return
         if kind == 'louvre':
             self.face(rim, 'paint', mul(frame, .45) if near else mul(frame, .8))
