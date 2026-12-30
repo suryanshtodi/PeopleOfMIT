@@ -3,6 +3,7 @@ import * as T from 'three';
 import {passenger, sampleBuggy} from '../shared/buggy.mjs';
 import {campus} from '../shared/physics.mjs';
 import {LINES} from '../shared/lines.mjs';
+import {itemById} from '../shared/menus.mjs';
 import {PROTOCOL} from '../shared/room.mjs';
 
 const SIGN_IN = 'mitgame.signin', FIELDS = ['t', 'x', 'y', 'z', 'yaw', 'vx', 'vy', 'vz', 'air', 'mode', 'spot', 'buggyId', 'buggySeat', 'emote', 'emoteEnd', 'transfer', 'seq', 'actionAck', 'grace', 'rush', 'steer', 'run', 'say', 'sayEnd', 'trail'];
@@ -82,6 +83,8 @@ export function createNet({bus, clock}) {
       if (url && POSITION.has(path) && !(path === '/mission' && body.type !== 'finish')) await freshProof();
       const result = await request(path, body, 8000, {authorization: token, ...proof && performance.now() - proofAt < 9000 ? {'x-plaza-position': proof} : {}});
       if (result.realtimeToken) adopt(result.realtimeToken, result.realtimeRoom);
+      // Things that left the menus stay in the stored account but are not shown.
+      for (const id in result.inventory) if (!itemById(id)) delete result.inventory[id];
       if (path === '/account' || path === '/confirm') if (result.id === net.id) { net.account = result; bus.emit('account', {account: result}); }
       return result;
     },

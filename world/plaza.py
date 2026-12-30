@@ -4,8 +4,7 @@ Everything is polar round the origin. AX points at Gate 2 (bearing 348.5). Each 
 angle u in degrees, 0 at the seating end to 82 at the stair tower, so both share one description mirrored about AX.
 """
 from array import array
-from contextlib import nullcontext
-from math import atan2, ceil, cos, degrees, floor, hypot, pi, radians, sin, tan
+from math import ceil, cos, degrees, floor, hypot, pi, radians, sin, tan
 from random import Random
 import shapely as sh
 from shapely.geometry import Polygon
@@ -22,6 +21,7 @@ W, CREAM, BRICK = 'f1eee5', 'f3e2b0', '7e4f3a'
 MOULD, STONE, NOSE, MAROON = '5f5e58', '8c7b6c', '4e2f2c', '5a2f2e'
 PARAPET = 'f2e8c9'
 RED, TAN, SAND, ALGAE = '823836', 'bf8a5c', 'dfbb80', '8e8468'
+INK = '34332f'
 PERG, SHEET, IRON, STEEL = '7d4a35', 'd2cfc6', '26282a', 'c3c7c9'
 
 
@@ -189,6 +189,14 @@ def bin_(p, x, y, z):
     p.cyl(x, y, z, z+.72, .26, 'paint', '2f6b3c', 12, r1=.29)
     p.lathe([(.31, z+.7), (.31, z+.8), (.2, z+.95), (0, z+.97)], 'paint', 'd8b21f', 12, x, y)
     p.block([(x-.26, y-.26), (x+.26, y-.26), (x+.26, y+.26), (x-.26, y+.26)], z, z+.95)
+
+
+def wheelie(p, x, y, z, tint):
+    """Two-wheeled bin, front towards local -y."""
+    p.prism([(x-.24, y-.3), (x+.24, y-.3), (x+.24, y+.24), (x-.24, y+.24)], z+.06, z+.92, 'paint', tint)
+    p.box(x-.29, x+.29, y-.36, y+.3, z+.92, z+1., 'paint', mix(tint, '000000', .25))
+    p.box(x-.25, x+.25, y+.24, y+.31, z+.8, z+.86, 'paint', '2a2c2e'); p.box(x-.27, x+.27, y+.16, y+.3, z, z+.18, 'paint', '1d1f20')
+    p.block([(x-.29, y-.36), (x+.29, y-.36), (x+.29, y+.3), (x-.29, y+.3)], z, z+1.)
 
 
 def post_lamp(p, x, y, z, h=3.9):
@@ -436,18 +444,18 @@ def colonnade(p, c, half):
     if lod == 2:
         prof = [(28.2, z), (29.24, z), (29.4, z+1.2), (28.04, z+1.2), (28.2, z)]
     else:
-        out = [(29.12, z), (29.12, z+.3), (29.2, z+.33), (29.2, z+.62), (29.29, z+.66), (29.29, z+.92), (29.42, z+.98), (29.42, z+1.18, 'a8a69c')]
-        prof = [(28.32, z), *out, (28.02, z+1.18, 'a8a69c'), *[(57.44-r, h) for r, h, *_ in out[::-1][1:]], (28.32, z)]
+        out = [(29.12, z), (29.12, z+.3), (29.2, z+.33), (29.2, z+.62), (29.29, z+.66), (29.29, z+.92), (29.42, z+.98), (29.42, z+1.1), (29.42, z+1.1, INK), (29.44, z+1.19, INK)]
+        prof = [(28.32, z), *out, *[(57.44-r, h, *t) for r, h, *t in out[::-1]], (28.32, z)]
     sweep(p, prof, a0, a1, 'plaster_old', W, 2.4)
-    sector(p, 28.06, 29.38, a0+.1, a1-.1, z+1.185, 'plaster_old', lambda x, y: mix(top, 'b5b2a6', noise(x, y, .9)*.7), 2.4)
-    if lod == 0:                                                    # black streaks below the coping, both sides
+    sector(p, 28.06, 29.38, a0+.1, a1-.1, z+1.19, 'plaster_old', lambda x, y: mix(INK, top, noise(x, y, .9)), 2.4)
+    if lod == 0:                                                    # thin stains below the black coping, both sides
         rnd = Random(int(c))
-        for _ in range(150):
-            a, w, h = a0+rnd.random()*(a1-a0), .1+rnd.random()*.3, .1+rnd.random()*.4
+        for _ in range(90):
+            a, w, h = a0+rnd.random()*(a1-a0), .05+rnd.random()*.14, .1+rnd.random()*.4
             for r, look in ((29.425, away), (28.015, facing)):
                 if rnd.random() < .7:
                     with look(p, r, a, z+1.18):
-                        streak(p, 0, w, 0, min(h, .2), 'e3e0d6', '8a887e')
+                        streak(p, 0, w, -.08, min(h, .2), W, '9c998e')
                     with look(p, r+(-.13 if r > 28.7 else .13), a+.7, z+.92):
                         streak(p, 0, w*.8, 0, min(h, .25), W, 'a9a69a')
         for k in range(5):
@@ -492,9 +500,9 @@ def seating(p, a0, a1, name):
     zt = FLOOR+4*RISE
     for k in range(4):
         z = FLOOR+k*RISE
-        t = lambda x, y: mix('7a6259', '4d4a42', noise(x, y, 1.2)*.8)
-        sweep(p, [(TIER[k]-.03, z+RISE, '7d5a53'), (TIER[k]-.03, z+RISE-.05, NOSE), (TIER[k], z+RISE-.06, NOSE), (TIER[k], z, '3f2826')], a0, a1, 'granite', NOSE, 2.4, caps=False)
-        sector(p, TIER[k]-.03, TIER[k+1], a0, a1, z+RISE, 'granite', t if lod == 0 else '6f5a52', 2.4)
+        t = lambda x, y: mix('756b63', '4d4a44', noise(x, y, 1.2)*.8)
+        sweep(p, [(TIER[k]-.03, z+RISE, '8d837a'), (TIER[k]-.03, z+RISE-.05, '6b625b'), (TIER[k], z+RISE-.06, '57504b'), (TIER[k], z, '3d3835')], a0, a1, 'granite', '57504b', 2.4, caps=False)
+        sector(p, TIER[k]-.03, TIER[k+1], a0, a1, z+RISE, 'granite', t if lod == 0 else '6a625b', 2.4)
         for a, b in arcs(p, a0, a1, 7.):
             p.walk([P(TIER[k], a), P(TIER[k+1], a), P(TIER[k+1], b), P(TIER[k], b)], z+RISE)
         if k < 3 and lod == 0:
@@ -516,7 +524,7 @@ def seating(p, a0, a1, name):
             half = face_r*tan(h) if brick else face_r*sin(h)
             y0 = 0
             with look(p, face_r if brick else face_r*cos(h), th):
-                arch_front(p, half, 1.45, zt if brick else -.3, zt, 1.45+zt-.62, 1.35, top, 'brick' if brick else 'plaster_old', BRICK if brick else CREAM,
+                arch_front(p, half, 1.45, zt if brick else -.3, zt if brick else .35, 1.45+zt-.62, 1.35, top, 'brick', BRICK,
                            trim=(.28, .07, W))
         with facing(p, wr, th):                                     # reveal, sill rail
             d = wo-wr-.02
@@ -525,6 +533,9 @@ def seating(p, a0, a1, name):
             for (x0, z0), (x1, z1) in zip(rim, rim[1:]):
                 p.face([(x1, 0, z1), (x1, d, z1), (x0, d, z0), (x0, 0, z0)], 'plaster_old', CREAM)
             p.face([(-1.45, -.0, zt), (1.45, 0, zt), (1.45, d, zt), (-1.45, d, zt)], 'granite', '7a6259')
+            for x0, z0, x1, z1 in ((1.45, .35, 1.45, zt), (-1.45, zt, -1.45, .35), (-1.45, .35, 1.45, .35)):      # tall blind foot on the road side
+                p.face([(x1, d-.2, z1), (x1, d, z1), (x0, d, z0), (x0, d-.2, z0)], 'plaster_old', CREAM)
+            p.face([(1.45, d-.2, .35), (-1.45, d-.2, .35), (-1.45, d-.2, zt), (1.45, d-.2, zt)], 'plaster_old', CREAM)
             for q in (.3, .62, .94):
                 p.tube([(-1.45, d*.7, zt+q), (1.45, d*.7, zt+q)], .025, 'metal', '3a3432', 5)
         for s in (-1, 1):
@@ -535,17 +546,15 @@ def seating(p, a0, a1, name):
     for a, b in ((a0, a0+m), (a1-m, a1)):
         if lod < 2:
             inner(p, wr, a, b, zt, top, 'brick', BRICK)
-            outer(p, wo, a, b, -.3, top, 'plaster_old', CREAM)
+            outer(p, wo, a, b, -.3, top, 'brick', BRICK)
     if lod == 2:
         inner(p, wr, a0, a1, zt, top, 'brick', BRICK)
-        outer(p, wo, a0, a1, -.3, top, 'plaster_old', CREAM)
-    sweep(p, [(wo+.14, top, W), (wo+.14, top+.22, '9a988e'), (wr-.16, top+.22, '9a988e'), (wr-.16, top, W), (wo+.14, top, W)], a0, a1, 'plaster_old', W)
-    if lod == 0:                                                    # rain streaks on the road side
-        rnd = Random(len(name)+int(a0))
-        for _ in range(60):
-            a, w, h = a0+rnd.random()*(a1-a0), .1+rnd.random()*.35, .3+rnd.random()*1.
-            with away(p, wo+.004, a, top):
-                streak(p, 0, w*2, 0, h, CREAM, 'a39c80')
+        outer(p, wo, a0, a1, -.3, top, 'brick', BRICK)
+    sweep(p, [(wo, top-.12), (wo+.1, top-.06), (wo+.1, top+.06), (wo+.18, top+.1), (wo+.18, top+.18, '8d8a80'), (wo+.16, top+.24, INK), (wr-.16, top+.24, INK), (wr-.16, top, W), (wr, top-.02)], a0, a1, 'plaster_old', W)
+    if lod == 0:                                                    # small wall lamps on the road side
+        for j in range(1, n):
+            with away(p, wo, a1-m-span*j):
+                updown(p, 0, 0, 3.75)
     for a, b in arcs(p, a0, a1, 7.):
         p.block([P(wr+.02, a), P(wo, a), P(wo, b), P(wr+.02, b)], -.5, zt+1.05)
         p.block([P(wr+.02, a), P(wo, a), P(wo, b), P(wr+.02, b)], 4.3, top+.2)
@@ -560,7 +569,7 @@ def seating(p, a0, a1, name):
     for k in range(4):
         r0, r1, z = TIER[k], TIER[k+1], FLOOR+(k+1)*RISE
         q = [P(r0, ga, -.2), P(r1, ga, -.2), P(r1, ga, z), P(r0, ga, z)]
-        p.face(q if cw else q[::-1], 'granite', '5b3a36')
+        p.face(q if cw else q[::-1], 'granite', '7d695e')
     q = [P(wr, ga, -.2), P(wo, ga, -.2), P(wo, ga, top), P(wr, ga, top)]
     p.face(q if cw else q[::-1], 'brick', BRICK)
     s = -1 if gate else 1
@@ -576,7 +585,7 @@ def seating(p, a0, a1, name):
         # stepped cheek wall projecting in front of the tiers
         c0, c1 = sorted((ga, ga+s*-.75))
         for r0, r1, z in ((24.1, 24.9, 1.05), (24.9, 25.7, 1.75), (25.7, 26.5, 2.4)):
-            sweep(p, [(r1, -.1), (r1, z), (r0, z), (r0, -.1)], c0, c1, 'granite', '6a4540', caps=True)
+            sweep(p, [(r1, -.1), (r1, z), (r0, z), (r0, -.1)], c0, c1, 'granite', '8d7568', caps=True)
             p.block([P(r0, c0), P(r1, c0), P(r1, c1), P(r0, c1)], 0, z)
 
     # pergola: five round posts, curved front beam, radial rafters and a thin corrugated sheet roof
@@ -608,8 +617,9 @@ def seating(p, a0, a1, name):
         q = [P(lip, a, zz(lip)+h), P(wr, a, zz(wr)+h), P(wr, b, zz(wr)+k), P(lip, b, zz(lip)+k)]
         p.face(q, 'sheet_metal', SHEET); p.face(q[::-1], 'sheet_metal', SHEET)
     if lod == 0:
-        x, y = P(22.9, a0+2.2 if gate else a1-2.2)
-        bin_(p, x, y, FLOOR)
+        for a, tint in ((a0+1.6, '2b5fa3' if gate else '2f6b3c'), (a1-1.6, '2f6b3c' if gate else '2b5fa3'), (a0+22, '2f6b3c')):
+            with facing(p, 24.2, a, FLOOR):
+                wheelie(p, 0, 0, 0, tint)
 
 
 @piece('plaza-seats-east', (*P(25., AX-GAP-SEAT/2), 0.))
@@ -675,7 +685,7 @@ def oval(p, x, y, z, seed):
     """Blank faded oval sign on a wrought-iron scroll bracket, edge-on to the arcade."""
     if p.lod == 2:
         return
-    c = mix('c9d3a0', 'd8c46a', Random(seed).random()*.6)
+    c = mix('dfe3d6', 'd6d2b4', Random(seed).random()*.6)
     with p.at(x, y, z):
         n = 20 if p.lod == 0 else 8
         pts = [(-.95+.66*cos(2*pi*k/n), .36*sin(2*pi*k/n)-.2) for k in range(n)]       # hangs out towards the plaza
@@ -804,7 +814,7 @@ def shop_front(p, kind, half, z, H, seed, sign='', colours=('ffffff', '20394a'),
             p.face([(-o, D*.8, .9), (o, D*.8, .9), (o, D*.8, 2.1), (-o, D*.8, 2.1)], 'paint', mix(rnd.choice(GOODS), 'b0a896', .5))
             return
         shutter(p, -o, o, .1, head-.16, head)
-        tube(p, 0, 1.2, head+.18, 1.2, 0, .8)
+        tube(p, 0, 1.2, head+.18, 1.2, 0, .3)
         if kind in ('store', 'mart', 'fruit', 'merch', 'stationery', 'bakery'):
             shelf(p, -o+.05, o-.05, D-.02, .1, 6, rnd)
             for s in (-1, 1):
@@ -820,8 +830,7 @@ def shop_front(p, kind, half, z, H, seed, sign='', colours=('ffffff', '20394a'),
                     c = ('d9402e', 'e8902a', '6f9a35', 'e6c33a', '9c3f6a', 'c9c05a')[k*2+r]
                     for i in range(5):
                         for j in range(3):
-                            p.lathe([(.075, 0), (.05, .06), (0, .08)], 'paint', mix(c, 'ffffff', rnd.random()*.2), 6, x-.3+i*.15, .02+r*.45+j*.13) if False else \
-                                p.box(x-.36+i*.15, x-.24+i*.15, -.01+r*.45+j*.125, .1+r*.45+j*.125, .45+r*.25, .53+r*.25, 'paint', mix(c, 'ffffff', rnd.random()*.25), skip='bn')
+                            p.box(x-.36+i*.15, x-.24+i*.15, -.01+r*.45+j*.125, .1+r*.45+j*.125, .45+r*.25, .53+r*.25, 'paint', mix(c, 'ffffff', rnd.random()*.25), skip='bn')
         else:
             p.box(-o+.02, cw, .32, .95, 0, .98, 'paint', {'chai': '8a3a2a', 'juice': 'd8772a', 'print': '3a5670'}.get(kind, 'b9a888'), skip='nb', top=('metal' if kind in ('chai', 'juice') else 'wood', ctop))
             p.box(-o, cw+.05, .27, 1.0, .98, 1.03, 'metal' if kind in ('chai', 'juice') else 'wood', ctop, skip='')
@@ -1007,18 +1016,14 @@ def shops(p, side):
                 p.block([(q0, -.2), (q1, -.2), (q1, d), (q0, d)], FLOOR, 5.2)
                 p.block([(q0, 0), (q1, 0), (q1, d), (q0, d)], F1, 9.4)
             # hanging sign and pier lamps
-            if i < 7:
-                pass
-            tube(p, 0, 1.75, F1-.32, 1.2, 0, .8)
-            tube(p, 0, 1.75, ROOF-.3, 1.2, 0, .7)
+            tube(p, 0, 1.75, F1-.32, 1.2, 0, .28)
+            tube(p, 0, 1.75, ROOF-.3, 1.2, 0, .22)
             if lod == 0 and i in (1, 3, 5):                         # ceiling fan in the gallery
                 p.cyl(0, 2.35, F1-.75, F1-.32, .015, 'metal', 'e6e4dc', 5, caps=False)
                 p.cyl(0, 2.35, F1-.84, F1-.72, .11, 'metal', 'dedbd0', 10)
                 for q in range(3):
                     with p.at(0, 2.35, F1-.78, 120*q+20):
                         p.box(.1, .62, -.06, .06, 0, .008, 'metal', 'dedbd0')
-        for s, b in ((1, u0), (-1, u1)):
-            pass
         with facing(p, WALL, th):
             hw = WALL*sin(h)
             if i < 6:
@@ -1033,14 +1038,12 @@ def shops(p, side):
             pilaster(p, F1+.08, 9.36, F1+1.05)
             if lod == 0:
                 for s in (-1, 1):
-                    if not (j == 0 and s*side > 0 and False):
-                        updown(p, s*.42, 0, 4.18)
+                    updown(p, s*.42, 0, 4.18)
                 if j % 2 == 0:                                      # loudspeaker on the ledge
                     with p.at(0, -.42, F1-.75, 0):
                         p.box(-.17, .17, -.17, .14, 0, .52, 'paint', '1d1e20')
                         p.face([(-.13, -.175, .04), (.13, -.175, .04), (.13, -.175, .3), (-.13, -.175, .3)], 'paint', '34363a')
             p.light(0, -.35, 4.2, 'wall', 'ffb066', 1.)
-            p.box(-.44, .44, 0, .55, F1, 9.36, 'brick', BRICK, skip='tb') if j in (0, 7) and False else None
         if j < 7:
             oval_u = (PIL[j]+PIL[j+1])/2
             with facing(p, FRONT-.12, U(oval_u)):
@@ -1193,7 +1196,6 @@ def shops(p, side):
         for u in (22, 38, 55, 60):
             with away(p, 26.6, U(u), ROOF):
                 p.box(-.42, .42, -.16, .16, .1, .72, 'metal', 'd8d8d2')
-                p.cyl(0, 0, .2, .3, .1, 'paint', '3a3c3e', 6) if False else None
                 p.face([(-.3, -.165, .16), (.18, -.165, .16), (.18, -.165, .66), (-.3, -.165, .66)], 'paint', '3f4346')
         p.tube([P(27.3, U(12), ROOF+.12), P(27.3, U(35), ROOF+.12), P(27.3, U(62), ROOF+.12)], .03, 'metal', '9a9c9c', 5)
     for u in (10, 34, 58):                                          # floodlights on the parapet, aimed at the floor

@@ -37,7 +37,7 @@ bool person(inout vec3 n,out vec3 p){
   vec4 a=vec4(0.),b=vec4(0.),c=vec4(0.);bool baked=d2.w>.5;
   bones(d2.x,1.-d2.z,baked,a,b,c);if(d2.z>0.)bones(d2.y,d2.z,baked,a,b,c);
 #ifdef P_TUCK
-  if(d13.z>0.)p-=n*mix(.022,.065,smoothstep(.72,.66,d13.z))*smoothstep(d13.z-.008,d13.z+.035,vRest.y);  // under the hem of the top, deep under a kurta
+  if(d13.z>0.)p-=n*mix(.034,.065,smoothstep(.72,.66,d13.z))*smoothstep(d13.z-.030,d13.z+.012,vRest.y);  // under the hem of the top, deep under a kurta
 #endif
   p-=n*uInset;
   vec4 q=vec4(p,1.);p=vec3(dot(a,q),dot(b,q),dot(c,q))*d0.w;n=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n));
@@ -132,7 +132,7 @@ const COLOR = {
 const LIGHT = /*glsl*/`
 #include <lights_physical_pars_fragment>
 void RE_Direct_People(const in IncidentLight l,const in vec3 gp,const in vec3 gn,const in vec3 gv,const in vec3 gc,const in PhysicalMaterial m,inout ReflectedLight o){
-  float nl=dot(gn,l.direction);vec3 w=vec3(.20,.08,.04)*skinny;vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.);
+  float nl=dot(gn,l.direction);vec3 w=vec3(.075,.050,.038)*skinny;vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.);
   o.directDiffuse+=d*l.color*BRDF_Lambert(m.diffuseColor);
 #ifdef P_HAIR
   { // two shifted bands across the strands

@@ -34,7 +34,7 @@ def(FOOD, 'cone', [['ice-cream', 'Ice cream cone', 12, true], ['kulfi', 'Kulfi',
 def(FOOD, 'fruit', [['banana', 'Bananas', 5, true, 'The small sweet ones'], ['apple', 'Apple', 8, true], ['guava', 'Guava with chilli salt', 7, true], ['orange', 'Orange', 7, true]]);
 def(THING, '', [
   ['umbrella', 'Umbrella', 90, undefined, 'June to September you will not regret it'], ['blue-pen', 'Blue pen', 5], ['notebook', 'Long notebook', 12], ['lab-record', 'Lab record', 18, undefined, 'Due tomorrow'], ['observation-book', 'Observation book', 12], ['graph-sheets', 'Graph sheets', 5], ['drafter', 'Mini drafter', 60, undefined, 'Engineering graphics, first year only'],
-  ['calculator', 'Scientific calculator', 80], ['sticky-notes', 'Sticky notes', 8], ['highlighters', 'Highlighter set', 15], ['exam-kit', 'Exam kit', 25, undefined, 'Pens, pencil, eraser, scale, hope'], ['id-lanyard', 'ID card lanyard', 10],
+  ['calculator', 'Scientific calculator', 80], ['sticky-notes', 'Sticky notes', 8], ['highlighters', 'Highlighter set', 15], ['exam-kit', 'Exam kit', 25, undefined, 'Pens, pencil, eraser, scale, hope'],
   ['bucket-mug', 'Bucket and mug', 30, undefined, 'Hostel life starts here'], ['room-lock', 'Room lock', 25], ['extension-board', 'Extension board', 40, undefined, 'One socket, four chargers'], ['mosquito-bat', 'Mosquito bat', 45], ['slippers', 'Bathroom slippers', 20], ['detergent', 'Detergent', 10], ['bedsheet', 'Bedsheet', 45], ['fairy-lights', 'Fairy lights', 30],
   ['shuttlecocks', 'Tube of shuttlecocks', 35], ['cricket-ball', 'Tennis cricket ball', 12], ['sports-socks', 'Sports socks', 15], ['jersey', 'Team jersey', 75], ['swim-goggles', 'Swimming goggles', 40],
   ['campus-hoodie', 'Campus hoodie', 120, undefined, 'Worn in April at 34 degrees'], ['campus-tee', 'Campus T-shirt', 70], ['campus-cap', 'Campus cap', 40], ['campus-mug', 'Campus mug', 35], ['keychain', 'Key ring', 15], ['sticker-pack', 'Laptop stickers', 12], ['postcard', 'Sunset postcard', 8], ['tote-bag', 'Tote bag', 30]]);
@@ -87,7 +87,7 @@ const COUNTERS = {
   'plaza-salon': shop('Salon', 'Next please', 9, 21, 'haircut beard-trim head-massage'),
   'plaza-merch': shop('Merchandise', 'Take the campus home', 10, 21, 'campus-hoodie campus-tee campus-cap campus-mug keychain sticker-pack postcard'),
   'merch-counter': shop('Campus Merch Store', 'Hoodies, mugs and more', 10, 19, 'campus-hoodie campus-tee tote-bag campus-mug keychain postcard'),
-  'campus-store-counter': shop('Campus Store', 'By the hostels', 8, 22, 'exam-kit notebook id-lanyard fairy-lights umbrella chips cola recharge shoe-repair'),
+  'campus-store-counter': shop('Campus Store', 'By the hostels', 8, 22, 'exam-kit notebook fairy-lights umbrella chips cola recharge shoe-repair'),
   'fc1-sportswear': shop('Sportswear', 'Before the inter-hostel finals', 10, 21, 'jersey sports-socks shuttlecocks cricket-ball swim-goggles restring sports-drink'),
   'courier-counter': courier, 'courier-counter-2': courier, 'courier-counter-3': courier,
   'omxerox-counter': shop('Print and photocopy', 'Unit notes in stock', 8, 20, 'print-notes photocopy lamination poster-print blue-pen'),

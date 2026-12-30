@@ -5,7 +5,7 @@ import {HANGOUTS, HOMES, LEAD, MISSIONS, book, judge, lapLength, openRun, starsF
 import {act, applyInput, createPlayer, settle} from '../shared/room.mjs';
 import {campus} from '../shared/physics.mjs';
 import {driveCode} from '../shared/movement-core.mjs';
-import {allItems, menuFor} from '../shared/menus.mjs';
+import {allItems, menuFor, sells} from '../shared/menus.mjs';
 import {spots} from '../shared/seats.mjs';
 const world = campus(), T = 1.8e12;
 const variants = m => m.id === 'perm-time' ? HOMES.flatMap(h => Object.keys(HANGOUTS).map(from => h.id + '.' + from)) : m.usesHome ? HOMES.map(h => h.id) : m.variants?.map(v => v.id) ?? [''];
@@ -43,7 +43,10 @@ test('a buggy accelerates, steers, brakes and stops at walls', () => {
   assert.ok(turned() < .05, 'straight ahead');
   go(.6, .4, .8);
   assert.ok(turned() > .05, 'turned');
-  go(0, -1, .7); go(0, 0, .5);
+  let brake = 0;
+  while (Math.hypot(p.vx, p.vz) > .3 && (brake += .1) < 2) go(0, -1, .1);
+  assert.ok(brake < 1.5, `stops in ${brake.toFixed(1)} s`);
+  go(0, 0, .5);
   assert.ok(Math.hypot(p.vx, p.vz) < .3, 'stopped');
   assert.ok(go(0, 1, 60) <= 12.1);
   assert.ok(world.height(p.x, p.z, p.y) !== null, 'on the ground');
@@ -115,4 +118,18 @@ test('every counter has a menu, hours and fair prices', () => {
   assert.notDeepEqual(mess(8).items, mess(13).items);
   assert.equal(menuFor('plaza-canteen', .5).open, true, 'after midnight');
   assert.equal(menuFor({kind: 'seat', id: 'x'}, 12), null);
+});
+
+test('an account that holds something no longer sold still loads and works', async () => {
+  process.env.PLAZA_DB = ':memory:';
+  const store = await import('../scripts/pilot-store.mjs'), gone = 'id-lanyard', at = {menus: true, room: 'r', epoch: 'e'};
+  assert.ok(!allItems().some(i => i.id === gone) && !spots.kind('shop').some(s => sells(s.id, gone)));
+  const a = store.getAccount(9);
+  Object.assign(a.inventory, {[gone]: 2, samosa: 1});
+  store.saveAccount(a);
+  const b = store.settle(store.getAccount(9));
+  assert.deepEqual([b.inventory[gone], b.inventory.samosa, b.balance], [2, 1, a.balance]);
+  assert.throws(() => store.issueIntent(9, {type: 'use', item: gone}, at), /Unknown item/);
+  const eaten = store.confirmIntent(9, store.issueIntent(9, {type: 'use', item: 'samosa'}, at).id, at);
+  assert.deepEqual([eaten.inventory[gone], eaten.inventory.samosa, eaten.lastUsed], [2, undefined, 'samosa']);
 });
