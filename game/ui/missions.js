@@ -86,7 +86,7 @@ export function createMissions(ui) {
     if ('time' in data || 'timer' in data) { since = performance.now(); tenths = -1; }
     if ('objective' in data) { say(objective, data.objective ?? ''); say(live, data.objective ?? ''); }
     if ('detail' in data) { say(detail, data.detail ?? ''); show(detail, !!data.detail); }
-    if ('score' in data || 'scoreLabel' in data) { show(scoreBox, state.score !== undefined && state.score !== null); say(score, String(state.score ?? '')); say(scoreLabel, state.scoreLabel ? ' ' + state.scoreLabel : ''); }
+    if ('score' in data || 'scoreLabel' in data) { show(scoreBox, !!state.score || !!state.scoreLabel && state.score !== undefined && state.score !== null); say(score, String(state.score ?? '')); say(scoreLabel, ' ' + (state.scoreLabel || 'points')); }
     if ('step' in data || 'steps' in data) {
       const all = state.steps ?? 0;
       show(steps, all > 1);

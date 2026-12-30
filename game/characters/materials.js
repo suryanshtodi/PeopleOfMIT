@@ -69,11 +69,11 @@ const COLOR = {
   }else if(k<1.5){diffuseColor.rgb=tone*.97;}
   else if(k<2.5){ // the eye: iris around the gaze direction
     vec2 e=vec2(vUv2.x*2.-1.,1.-vUv2.y*2.)-vP.xy;float r=length(e),a=atan(e.y,e.x);skinny=0.;
-    float iris=smoothstep(.465,.425,r),pupil=smoothstep(.185,.155,r);
+    float iris=smoothstep(.465,.425,r),pupil=smoothstep(.215,.185,r);
     vec3 ic=mix(vec3(.050,.022,.010),vec3(.16,.075,.028),pN(vec2(a*7.,r*5.))*smoothstep(.12,.42,r));ic*=.45+.75*smoothstep(.47,.2,abs(r-.30)*2.);ic*=1.-.7*smoothstep(.36,.46,r);
     vec3 white=vec3(.66,.61,.57)*(1.-.35*smoothstep(.55,1.,r))*mix(vec3(1.),vec3(1.,.86,.82),smoothstep(.5,.95,abs(vUv2.x*2.-1.)));
-    diffuseColor.rgb=mix(white,ic,iris)*(1.-pupil*.93);float lid=smoothstep(.05,.62,1.-vUv2.y*2.);diffuseColor.rgb*=1.-.55*lid;rough=.09;specK=.35;gloss=2.;
-  }else if(k<3.5){diffuseColor.rgb=vec3(.30,.27,.23);fold=.35;rough=.45;skinny=0.;}
+    diffuseColor.rgb=mix(white,ic,iris)*(1.-pupil*.93);float lid=smoothstep(.05,.62,1.-vUv2.y*2.);diffuseColor.rgb*=1.-.55*lid;diffuseColor.rgb+=.55*smoothstep(.085,.05,length(e+vP.xy*.6-vec2(.15,.21)));rough=.12;specK=.22;gloss=1.;
+  }else if(k<3.5){diffuseColor.rgb=vec3(.17,.15,.13);fold=.35;rough=.45;skinny=0.;}
   else if(k<4.5){float x=vUv2.x*34.,h=abs(fract(x+vUv2.y*1.4)-.5)*2.,far=fwidth(x),low=step(vRest.y,uTex.y);if(h<.30+.35*low+vUv2.y*.55||far>.9+.0*low||low*far>.22)discard;diffuseColor.rgb=vec3(.012,.009,.008);skinny=0.;rough=.9;}
   else{diffuseColor.rgb=vec3(.5);skinny=0.;}
 #else
@@ -107,17 +107,17 @@ const COLOR = {
   plain: /*glsl*/`{vec4 m=texture2D(uMap,vUv2);vec3 c=vKind<.5?vC1.rgb:vKind<1.5?vC2.rgb:vKind<2.5?vec3(.02):vKind<3.5?vec3(.55):vC1.rgb*.6;slope=(m.rg-.5)*2.;fold=m.b*1.15;c*=mix(1.,fold,.7);diffuseColor.rgb=c;rough=vKind>1.5&&vKind<2.5?.45:.72;rough=mix(rough,.3,vP.x*.7);}`,
   // ---- hair cards: r strand shade, g root to tip, b strand id, a cover ----
   hair: /*glsl*/`{vec4 m=texture2D(uMap,vUv2);float a=vKind>.5?1.:clamp((m.a-.42)/max(fwidth(m.a),1e-3)+.5,0.,1.);if(a<.02)discard;
-    vec3 c=vC1.rgb*(.55+.9*m.r)*mix(.55,1.12,smoothstep(0.,.55,m.g));c=mix(c,c*vec3(1.35,1.1,.9),m.b*.35);diffuseColor.rgb=c;diffuseColor.a=a;fold=mix(.45,1.,smoothstep(0.,.4,m.g));rough=.5;rough=mix(rough,.34,vP.x*.7);specK=.28;}`};
+    vec3 c=vC1.rgb*(.55+.9*m.r)*mix(.55,1.12,smoothstep(0.,.55,m.g));c=mix(c,c*vec3(1.35,1.1,.9),m.b*.35);diffuseColor.rgb=c;diffuseColor.a=a;fold=mix(.45,1.,smoothstep(0.,.4,m.g));fold*=.35+.9*m.r;rough=.5;rough=mix(rough,.34,vP.x*.7);specK=.28;}`};
 
 const LIGHT = /*glsl*/`
 #include <lights_physical_pars_fragment>
 void RE_Direct_People(const in IncidentLight l,const in vec3 gp,const in vec3 gn,const in vec3 gv,const in vec3 gc,const in PhysicalMaterial m,inout ReflectedLight o){
-  float nl=dot(gn,l.direction);vec3 w=vec3(.30,.10,.045)*skinny;vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.);
+  float nl=dot(gn,l.direction);vec3 w=vec3(.20,.08,.04)*skinny;vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.);
   o.directDiffuse+=d*l.color*BRDF_Lambert(m.diffuseColor);
 #ifdef P_HAIR
   { // two shifted bands across the strands
     vec3 t=normalize(cross(gn,cross((viewMatrix*vec4(0.,1.,0.,0.)).xyz,gn))+1e-4),h=normalize(l.direction+gv);float th=dot(normalize(t+gn*.12),h),t2=dot(normalize(t-gn*.18),h);
-    float s=pow(max(1.-th*th,0.),90.)*.10,r=pow(max(1.-t2*t2,0.),26.)*.35;o.directSpecular+=l.color*clamp(nl+.25,0.,1.)*(vec3(s)+m.diffuseColor*r)*fold*.6;}
+    float s=pow(max(1.-th*th,0.),70.)*.055,r=pow(max(1.-t2*t2,0.),22.)*.3;o.directSpecular+=l.color*clamp(nl+.25,0.,1.)*(vec3(s)+m.diffuseColor*r)*fold*.6;}
 #else
   o.directSpecular+=clamp(nl,0.,1.)*l.color*BRDF_GGX_Multiscatter(l.direction,gv,gn,m)*gloss;
 #endif

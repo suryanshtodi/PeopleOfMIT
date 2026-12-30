@@ -74,15 +74,15 @@ def short(sex, rng, long=.055, side=1, sides=.018, fwd=.0, lift=1.15, curl=(0, 0
     L = lambda p, h: lerp(sides, long, top(p, h)) * lerp(.75, 1.1, front(p, h)); th = lambda p, h: lerp(.004, thick, top(p, h)); comb = (lambda x, u: (lambda k: unit(swept(side, fwd)(x, u) * k + crown(x, u) * (1 - k)))(step(u[:, 1], .45, .75)[:, None]))
     base = shell(sex, lambda p, h: lerp(.002, thick * .55, top(p, h)), .002); a = layer(sex, rng, count, L, .017, 0, comb, lift, .22, th, curl); b = layer(sex, rng, count // 2, lambda p, h: L(p, h) * 1.1, .014, 1, comb, lift * 1.15, .15, lambda p, h: th(p, h) * 1.35, curl); c = layer(sex, rng, count // 4, lambda p, h: L(p, h) * 1.2, .012, 2, comb, lift * 1.3, .1, lambda p, h: th(p, h) * 1.6, curl)
     return [(*base, 1), a, b, c], [(*shell(sex, lambda p, h: lerp(.004, thick * 1.2, top(p, h))), 1)]
-def long(sex, rng, length=.36, at=.012, wave=(0, 0), thick=.016, count=430, bangs=0):
+def long(sex, rng, length=.42, at=.012, wave=(0, 0), thick=.016, count=430, bangs=0):
     face = parted(at, bangs); chin = head(sex)['J']['head'][0][1] + .005      # below the chin hair goes behind the shoulders, only a few strands stay in front
-    def comb(x, u): k = step(x[:, 1], chin + .03, chin - .05)[:, None]; behind = np.stack([-1.2 * x[:, 0], np.full(len(x), -1.), -9 * np.clip(x[:, 2] - head(sex)['c'][2] + .075, 0, .2)], 1); return unit(face(x, u) * (1 - k) + unit(behind) * k)
-    L = lambda p, h: length * lerp(.92, 1.05, top(p, h)) ; base = shell(sex, lambda p, h: .009, .002); w = dict(lift=.55, fall=.55, thick=thick, curl=wave, segs=9, stiff=.5, clear=.026)
+    def comb(x, u): k = step(x[:, 1], chin + .06, chin - .02)[:, None]; behind = np.stack([-1.2 * x[:, 0], np.full(len(x), -1.), -9 * np.clip(x[:, 2] - head(sex)['c'][2] + .075, 0, .2)], 1); return unit(face(x, u) * (1 - k) + unit(behind) * k)
+    L = lambda p, h: length * lerp(.92, 1.05, top(p, h)) ; base = shell(sex, lambda p, h: .003, .001); w = dict(lift=.55, fall=.55, thick=thick, curl=wave, segs=9, stiff=.5, clear=.026)
     a = layer(sex, rng, count, L, .026, 0, comb, **w); b = layer(sex, rng, count // 2, lambda p, h: L(p, h) * 1.03, .022, 1, comb, **{**w, 'thick': thick * 1.35, 'clear': .032}); c = layer(sex, rng, count // 5, lambda p, h: L(p, h) * .95, .016, 2, comb, **{**w, 'thick': thick * 1.6, 'clear': .036, 'lift': .8}); far = layer(sex, rng, 60, L, .075, 0, comb, **{**w, 'segs': 4})
     return [(*base, 1), a, b, c], [(*shell(sex, .014), 1), far]
 STYLES = {
     'side': lambda s, r: short(s, r), 'messy': lambda s, r: short(s, r, long=.072, sides=.028, fwd=.45, lift=1.35, thick=.026, curl=(.003, .6)), 'curls': lambda s, r: short(s, r, long=.07, sides=.030, lift=1.5, thick=.030, curl=(.0085, 3.2), count=520),
-    'long': lambda s, r: long(s, r), 'wavy': lambda s, r: long(s, r, .40, -.02, (.008, 1.1), .021)}
+    'long': lambda s, r: long(s, r), 'wavy': lambda s, r: long(s, r, .45, -.02, (.012, .5), .021)}
 if __name__ == '__main__':
     names = sys.argv[1:] or ['atlas', *STYLES]
     for n in names:
