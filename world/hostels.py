@@ -1331,15 +1331,230 @@ def b22(p, lod):
     louvre_block(p, lod, 'Block 22', '22', 5, .45, 'e9e8e3', 'c9c1b0', '3a3d42', 8, 22, .1, 11., 'eeede8', True, 'plaster')        # repainted August 2026
 
 
-# GUESS: no exterior photo of Block 21 is confirmed; same family as 22 in the yellow of the neighbouring deluxe blocks
+# Block 21: two bars and a taller link between them. Measured on three aerial photos of the TechShop (2026): mustard walls with pale bays, teal
+# sheet roofs on posts, open terraces with solar heaters, black tanks on a steel frame over the link. The far north end is a guess.
+MUST, PALE, TEAL = 'c89f1f', 'd6c67c', '74968f'
+F21, T21 = 3.15, .6+5*3.15+.45                             # floor pitch, wall top above the pad
+
+
+def banded21(p, a, b, pat, z0, key):
+    """Wall of bands: M plain mustard, B pale bay with a window pair on each floor, V narrow pale bay with small vents, W one window on mustard."""
+    units = dict(M=2.55, B=3.35, V=1.35, W=3.6)
+    top = z0+T21-.6
+    with p.along(a, b) as L:
+        s = L/sum(units[k] for k in pat)
+        x = 0.
+        win = dict(frame='f2f2ec', nx=2, nz=1, d=.14, bar=.055, curtain=(.3, '77808a', '8a8f98', 'd8d2c4', 'a8988a'), glass=('3d4a50', '46555b', '34424a', '7fa3b8'))
+        for i, k in enumerate(pat):
+            w = units[k]*s
+            x0, x1, c = x, x+w, x+w/2
+            x += w
+            tint = PALE if k in 'BV' else MUST
+            if p.lod == 2:
+                if k == 'B':
+                    p.skin((x0, 0), (x1, 0), -2.5, z0, tint=tint); p.skin((x0, 0), (x1, 0), z0+5*F21, top, tint=tint)
+                    p.skin((x0, 0), (x1, 0), z0, z0+5*F21, tint=tint, bays=(2, 5))
+                else:
+                    p.skin((x0, 0), (x1, 0), -2.5, top, tint=tint)
+                continue
+            holes = []
+            for f in range(5):
+                z = z0+f*F21
+                if k == 'B':
+                    holes += [dict(win, x0=w/2+u-.7, x1=w/2+u+.7, z0=z+1.08, z1=z+2.24) for u in (-.84, .84)]
+                elif k == 'W':
+                    holes.append(dict(win, x0=w/2-.7, x1=w/2+.7, z0=z+1.08, z1=z+2.24)) if f else None
+                elif k == 'V':
+                    holes.append(dict(x0=w/2-.42, x1=w/2+.42, z0=z+1.6, z1=z+2.15, d=.12, kind='louvre', frame='5c5a52'))
+            p.skin((x0, 0), (x1, 0), -2.5, top, tint=tint, holes=holes, key=key*31+i, step=1.7)
+            if p.lod:
+                continue
+            for f in range(5):
+                z = z0+f*F21
+                if k == 'B':
+                    p.box(c-1.6, c+1.6, -.07, 0, z+1.0, z+1.08, 'plaster', mul(PALE, .9), skip='n')
+                    if not f:
+                        p.box(x0, x1, -.3, 0, z+2.36, z+2.48, 'plaster', PALE, skip='n', top=('concrete', mix(PALE, ALGAE, .35)))
+                if k in 'BW':                              # a few sashes pushed open at the bottom
+                    for u in ((-.84, .84) if k == 'B' else (0,)):
+                        for q in (-.34, .34):
+                            if (k == 'B' or f) and h01(p.seed, key, i, f, int(u*50+q*100)) < .1:
+                                l, r, t, o = c+u+q-.32, c+u+q+.32, z+2.2, .22
+                                P = [(l, -.03-o, z+1.16), (r, -.03-o, z+1.16), (r, -.03, t), (l, -.03, t)]
+                                p.face(P, 'paint', 'eef0ec'); p.face(P[::-1], 'paint', 'dfe2de')
+                                p.face([(l+.05, -.04-o*.95, z+1.21), (r-.05, -.04-o*.95, z+1.21), (r-.05, -.04-o*.05, t-.05), (l+.05, -.04-o*.05, t-.05)], 'paint', 'a9c3cf')
+            if k == 'B':
+                for q in range(4):                         # split units on the ground slab
+                    if h01(p.seed, key, i, q, 5) < .8:
+                        p.ac(x0+.5+q*.8, .06)
+        if p.lod < 2:
+            for z, d, h, c in ((z0+3*F21+2.42, .06, .12, mul(MUST, .9)), (z0+F21+2.42, .16, .16, mul(MUST, 1.08))):
+                p.box(0, L, -d, 0, z, z+h, 'plaster', c, skip='n', top=('concrete', mix(MUST, ALGAE, .3)))
+        if p.lod == 0:
+            for u in (.25, .5, L-.3):
+                p.pipe(u, -.3, top-.1, r=.06, y=-.1, tint='6f7472')
+            p.box(0, L, -.04, 0, -2.5, .3, 'concrete', mix(MUST, MUD, .5), skip='nb')
+
+
+def bar21(p, W, S, E, N, open_, z0, second=False):
+    """One bar with corners W->S side wall, S->E end wall, E->N side wall; the N-W end meets the link. open_: share of the first (or second) side's roof left open."""
+    lod, top = p.lod, z0+T21-.6
+    side = 'MBMBMBMVMBMBMBM'
+    banded21(p, W, S, side, z0, 1); banded21(p, S, E, 'MMVMM', z0, 2); banded21(p, E, N, side, z0, 3)
+    poly = sh.orient_polygons(sh.Polygon([W, S, E, N]))
+    p.solid(poly, -2.5, top)
+    p.floor_grid(poly, top-.5, 'concrete', '8e8a80', 3.6, .2)
+    inner = sh.orient_polygons(poly.buffer(-.2, join_style='mitre'))
+    p.flat(poly.difference(inner), top, 'concrete', mix(MUST, ALGAE, .35))
+    if lod < 2:
+        for a, b in edges(inner):
+            p.face([(*b, top-.5), (*a, top-.5), (*a, top), (*b, top)], 'plaster', mul(MUST, .8))
+    # sheet roof: hip at the outer end, ridge up to the link
+    mid = lambda a, b, t=.5: (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)
+    def out(a, b, c, o=.75):                               # corner b pushed out past both walls
+        return tuple(b[i]+(b[i]-a[i])/hypot(b[0]-a[0], b[1]-a[1])*o+(b[i]-c[i])/hypot(b[0]-c[0], b[1]-c[1])*o for i in (0, 1))
+    s, e = out(W, S, E), out(S, E, N)
+    k = .75/hypot(S[0]-E[0], S[1]-E[1])
+    w, n = mid(W, N, -k), mid(N, W, -k)
+    posts = ((W, S), (S, E), (E, N))
+    if second:
+        s, e, w, n, W, S, E, N = e, s, n, w, N, E, S, W
+    eave, rise = top+.5, 1.75
+    r0, r1 = mid(mid(s, e), mid(w, n), .19), mid(w, n)
+    H = lambda q, z: (*q, z)
+    cut = mid(w, s, open_)
+    rc = mid(r1, r0, open_)
+    # `eave` side faces: closed side, end hip, and the first side with its open terrace
+    F = [[H(e, eave), H(n, eave), H(r1, eave+rise), H(r0, eave+rise)], [H(s, eave), H(e, eave), H(r0, eave+rise)],
+         [H(cut, eave), H(s, eave), H(r0, eave+rise), H(rc, eave+rise)]]
+    for i, q in enumerate(F):
+        q = q[::-1] if second else q
+        p.face(q, 'sheet_metal', (TEAL, mul(TEAL, 1.12), mul(TEAL, 1.05))[i])
+        if lod < 2:
+            p.face([(a, b, c-.05) for a, b, c in q][::-1], 'sheet_metal', mul(TEAL, .5))
+    if lod == 2:
+        return
+    ring = [cut, s, e, n]
+    for a, b in zip(ring, ring[1:]):
+        p.tube([H(a, eave-.03), H(b, eave-.03)], .075, 'metal', 'e4e8e6', 5 if lod == 0 else 3)
+    if lod:
+        return
+    for a, b in posts:                                     # posts and rail under the eave
+        L = hypot(b[0]-a[0], b[1]-a[1])
+        m = round(L/2.6)
+        for i in range(m+1):
+            q = mid(a, b, (i*L/m*.985+.1)/L)
+            p.tube([H(q, top-.05), H(q, eave+.12)], .035, 'metal', '4a4d4c', 4)
+        p.tube([H(mid(a, b, .004), eave+.1), H(mid(a, b, .996), eave+.1)], .03, 'metal', '3d403f', 4)
+    if open_ > .05:                                        # steel frame and heaters on the open terrace
+        for t in (0., .5, 1.):
+            a, b = mid(w, s, open_*t), mid(r1, r0, open_*t)
+            p.tube([H(b, top-.5), H(b, eave+rise-.06)], .05, 'metal', '4a4d4c', 5)
+            p.tube([H(a, eave), H(b, eave+rise-.08)], .04, 'metal', '4a4d4c', 4)
+        L = hypot(W[0]-S[0], W[1]-S[1])*open_
+        for i in range(int(L/2.7)):
+            for v in (.2, .36):
+                q = mid(mid(W, S, open_*(i+.6)/max(1, int(L/2.7))), mid(N, E, open_*(i+.6)/max(1, int(L/2.7))), v)
+                p.heater(*q, top-.5, 12)
+                with p.at(*q, top-.5, 12):
+                    p.tube([(-.95, .82, 1.32), (.95, .82, 1.32)], .24, 'paint', 'eceeea', 8)
+
+
+def link21(p, z0):
+    """Taller middle part: door on the lawn side, two-storey porch with a flat canopy on the road side, water tanks on a steel frame."""
+    lod = p.lod
+    a, b, c, d = (6.8, -212.4), (20.7, -209.), (17.8, -202.), (5.6, -206.1)
+    poly = sh.orient_polygons(sh.Polygon([a, b, c, d]))
+    top = z0+T21-.6
+    crown = top+2.75
+    p.solid(poly, -2.5, crown)
+    for q0, q1, key in ((b, c, 5), (d, a, 6)):
+        banded21(p, q0, q1, 'WM' if key == 5 else 'M', z0, key)
+        p.skin(q0, q1, top, crown, tint=MUST, key=key+40, step=1.7)
+    for q0, q1, key in ((a, b, 7), (c, d, 8)):
+        p.skin(q0, q1, top-.55, crown, tint=MUST, key=key+40, step=1.7)
+    p.floor_grid(poly, crown-.5, 'concrete', '8e8a80', 3.6, .2)
+    inner = sh.orient_polygons(poly.buffer(-.2, join_style='mitre'))
+    p.flat(poly.difference(inner), crown, 'concrete', mix(MUST, ALGAE, .35))
+    if lod < 2:
+        for u, v in edges(inner):
+            p.face([(*v, crown-.5), (*u, crown-.5), (*u, crown), (*v, crown)], 'plaster', mul(MUST, .8))
+    with p.along(a, b) as L:                               # tank stand: two rows of four, and one pale blue panel tank
+        z, h = crown-.5, 2.1
+        for k in range(4):
+            x = 4.2+k*2.3+(.6 if k > 1 else 0)
+            for y in (2.1, 4.3):
+                if lod < 2:
+                    p.tank(x, y, z+h, .92, 1.75, '1f2224', 0)
+                else:
+                    p.box(x-.8, x+.8, y-.8, y+.8, z+h, z+h+1.65, 'paint', '1f2224', skip='b')
+            if lod == 0:
+                for u in (x-1., x+1.):
+                    for y in (1.1, 3.2, 5.3):
+                        p.tube([(u, y, z), (u, y, z+h)], .045, 'metal', '3a3533', 4)
+                    p.tube([(u, 1.1, z+.2), (u, 5.3, z+h-.1)], .025, 'metal', '3a3533', 3)
+                for y in (1.1, 3.2, 5.3):
+                    p.box(x-1.08, x+1.08, y-.05, y+.05, z+h-.12, z+h, 'metal', '3a3533')
+                p.tube([(x-1., 1.1, z+.2), (x+1., 1.1, z+h-.1)], .025, 'metal', '3a3533', 3)
+        p.box(1., 3., 1.6, 4., z+.6, z+2.7, 'paint', 'a9c2cf', skip='b')
+        if lod == 0:
+            for u in (1.05, 1.68, 2.32, 2.95):
+                for y in (1.7, 2.8, 3.9):
+                    p.tube([(u, y, z), (u, y, z+.6)], .04, 'metal', '3a3533', 4)
+                p.box(u-.025, u+.025, 1.56, 1.6, z+.6, z+2.7, 'paint', '8fabba', skip='n')
+            for h2 in (1.3, 2.):
+                p.box(1., 3., 1.56, 1.6, z+h2-.025, z+h2+.025, 'paint', '8fabba', skip='n')
+    for (q0, q1), n, m_, porch in (((b, c), '21S', 5.2, False), ((d, a), '21', None, True)):
+        with p.along(q0, q1) as L:
+            m = L/2
+            D = 2.5 if porch else 1.7
+            w = 2.1 if porch else 1.9
+            y = -.04
+            p.box(m-w-.3, m+w+.3, -D-.5, 0, -1.5, z0, 'granite_dark', 'e8e4de', skip='nb', top=('granite', 'cdbfae'))
+            H_ = z0+(F21+2.55 if porch else 3.05)
+            if porch:                                      # side walls, wall over the opening, canopy
+                for u, s in ((m-w, 1), (m+w-.3, -1)):
+                    p.box(u, u+.3, -D, 0, z0, H_, 'plaster', MUST, skip='nb')
+                    p.solid(rect2(u, -D, u+.3, 0), -1.5, H_)
+                p.box(m-w+.3, m+w-.3, -D, -D+.25, z0+2.75, H_, 'plaster', MUST, skip='ew')
+                if lod == 0:
+                    p.box(m-1., m+1., -D-.03, -D+.02, z0+4.15, z0+5.2, 'paint', 'f2f2ec', skip='n')
+                    for u in (-.94, .04):
+                        p.face([(m+u, -D-.04, z0+4.21), (m+u+.9, -D-.04, z0+4.21), (m+u+.9, -D-.04, z0+5.14), (m+u, -D-.04, z0+5.14)], 'glass', '46555b', a=200)
+            else:
+                for u in (m-w, m+w-.22):
+                    p.box(u, u+.22, -D, -D+.22, z0, H_, 'plaster', '7a2b26', skip='tb')
+                    p.solid(rect2(u, -D, u+.22, -D+.22), -1.5, H_)
+            p.box(m-w-.6, m+w+.6, -D-.7, 0, H_, H_+.2, 'plaster', mul(MUST, 1.06), skip='n', top=('concrete', mix(MUST, ALGAE, .5)))
+            p.face([(m-1.6, y, z0), (m+1.6, y, z0), (m+1.6, y, z0+2.5), (m-1.6, y, z0+2.5)], 'glass', '3f4d52', a=215)
+            p.sign('BLOCK-21', m, (-D-.03 if porch else -D-.72), (z0+3.1 if porch else H_+.42), 2.6, .5, style='letters', fg='f4f2ee' if porch else '7a2b26')
+            if lod == 0:
+                for u in (-1.6, -.82, -.03, .76, 1.54):
+                    p.box(m+u, m+u+.06, -.1, y, z0, z0+2.5, 'metal', 'e4e4df', skip='nb')
+                for z in (z0, z0+2.1, z0+2.44):
+                    p.box(m-1.6, m+1.6, -.1, y, z, z+.06, 'metal', 'e4e4df', skip='n')
+                p.light(m, -D/2, H_-.08 if not porch else z0+2.7, 'tube', 'fff4e0', 1.)
+                pot(p, m-w-.0+.55, -D-.2, z0, .2); pot(p, m+w-.55, -D-.2, z0, .2)
+            if lod < 2:
+                approach(p, m-w-.3, m+w+.3, -D-.5, z0, 'granite_dark', 'e8e4de', .17, .27, rails=False)
+            p.walk([(m-w-.3, -D-.5), (m+w+.3, -D-.5), (m+w+.3, 0), (m-w-.3, 0)], z0)
+            if lod == 0:
+                door_spot(p, n, m, -.85, z0, label='Block 21')
+
+
 @piece('b21n', 'Block 21 N')
 def b21n(p, lod):
-    louvre_block(p, lod, 'Block 21 N', '21', 5, .6, 'dfa648', 'efe6cf', '4a3a2c', 2, 41, .4, 8., 'cf8f35')
+    dress(p, 41, .1, 2.6, .15, 'plaster')
+    with p.at(-p.origin[0], -p.origin[1]):
+        bar21(p, (17.8, -202.), (9.1, -161.6), (-5.4, -165.1), (5.6, -206.1), .25, .25, True)
 
 
 @piece('b21s', 'Block 21 S')
 def b21s(p, lod):
-    louvre_block(p, lod, 'Block 21 S', '21S', 5, .6, 'dfa648', 'efe6cf', '4a3a2c', 2, 42, .5, 7., 'cf8f35')
+    dress(p, 42, .1, 2.6, .15, 'plaster')
+    with p.at(-p.origin[0], -p.origin[1]):
+        bar21(p, (6.8, -212.4), (14.9, -251.1), (26.6, -248.8), (20.7, -209.), .55, .6)
+        link21(p, .6)
 
 
 # --------------------------------------------------------------------------------------------- E: block 13
@@ -1600,7 +1815,7 @@ DOORS = {'1': (-28.2, 224.3, 282.), '2': (-20.9, 203.3, 101.3), '3': (-1.8, 106.
          '6': (43.1, -93.1, 101.), '7': (53.4, -170.9, 192.4), '8': (145.1, -148.3, 190.1), '9': (240.4, -344.8, 11.3), '10': (133., -583.6, 111.9),
          '11': (-101.6, -470.3, 153.9), '12': (-190.4, -415.7, 151.9), '13': (60., 169.7, 191.1), '14': (231.8, -237., 192.7), '15': (272.7, -228.4, 192.7),
          '16': (350.5, -134.3, 215.), '17': (375.4, -247., 165.5), '18': (355.6, -17., 150.6), '19': (382.5, -125.3, 209.), '20': (409.4, -236.2, 177.7),
-         '21N': (14.3, -181.6, 12.2), '21S': (24.5, -228.8, 8.3), '22': (15., -102.2, 11.2), '23': (121.1, 637.8, 184.)}
+         '21N': (6.2, -209.25, 190.8), '21S': (19.25, -205.5, 22.5), '22': (15., -102.2, 11.2), '23': (121.1, 637.8, 184.)}
 YARD = (150,)                            # small things: one level, gone past 150 m
 IRON_, GALV, GREEN_ = '1f2124', 'c3c8ca', '2f8a57'
 CYCLE = ('a32a30', '2a5f9e', '34383b', '35784c', '6d9fbd', 'b8651f', '84898c', '59357a', 'c9b23a')
@@ -2173,6 +2388,6 @@ plain_yard('9', 'b9', 9., 6.4, 'concrete', 'a9a294', cyc=(8., 14.), cy=3.4, bx=-
 plain_yard('10', 'b10', 45., 3., 'paver_red', 'e2d2c8', cyc=(-4., -8.6), cy=8., bx=9.5, seats=2)
 plain_yard('11', 'b11', 22.8, 3., cy=3.)
 plain_yard('13', 'b13', 24.6, 5., 'concrete', 'b5ad9f', cyc=(7., 13.), cy=3.2, bx=-7., seats=2)
-plain_yard('21N', 'b21n', 24.8, 3.4, cyc=(8., 14.), cy=4., bx=-8., seats=2)
-plain_yard('21S', 'b21s', 24.6, 3.4, cyc=(8., 14.), cy=4., bx=-8., seats=2)
+plain_yard('21N', 'b21n', 10.6, 3.4, cyc=(6., 12.), cy=4., bx=-6., seats=2)
+plain_yard('21S', 'b21s', 23.6, 3.4, cyc=(-6., -12.), cy=5., bx=8.5, seats=2)
 plain_yard('23', 'b23', 4.8, 5., cyc=(6., 9.), cy=2.4, bx=-6.)

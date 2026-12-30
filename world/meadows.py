@@ -8,13 +8,15 @@ from hostels import ALGAE, dress, gz, h01, mix, mul, slab, yard
 from towers import fronds
 
 TURN = 12.                                                 # the strip runs a little uphill to the north-east
-LATERITE, LOG = 'f0d9cf', 'b39a88'
+LATERITE, LOG = 'd9cfc4', '85766a'
+TOP = '8f6350'
+EDGE = -5.75                                               # line of the edge blocks, y in the meadow frame
 
 
 def block(p, x, y, deg, s, k):
     """One rough laterite block, tilted and worn."""
     z = gz(p, x, y)
-    w, d, h = .24*s*(1+.3*h01(k, 1)), .15*s*(1+.3*h01(k, 2)), .2*s*(1+.35*h01(k, 3))
+    w, d, h = .24*s*(1+.3*h01(k, 1)), .15*s*(1+.3*h01(k, 2)), .27*s*(1+.35*h01(k, 3))
     with p.at(x, y, z, deg):
         q = [(a*(1-.12*h01(k, i, 4)), b*(1-.12*h01(k, i, 5))) for i, (a, b) in enumerate(((-w, -d), (w, -d), (w, d), (-w, d)))]
         t = [h*(.86+.28*h01(k, i, 6)) for i in range(4)]
@@ -22,8 +24,8 @@ def block(p, x, y, deg, s, k):
         for i in range(4):
             j = (i+1) % 4
             p.face([(*q[i], -.12), (*q[j], -.12), (q[j][0]*.94, q[j][1]*.94, t[j]), (q[i][0]*.94, q[i][1]*.94, t[i])], 'laterite', [mul(c, .7), mul(c, .7), c, c])
-        p.face([(q[i][0]*.94, q[i][1]*.94, t[i]) for i in range(3)], 'laterite', mul(c, 1.12))
-        p.face([(q[i][0]*.94, q[i][1]*.94, t[i]) for i in (0, 2, 3)], 'laterite', mul(c, 1.06))
+        p.face([(q[i][0]*.94, q[i][1]*.94, t[i]) for i in range(3)], 'concrete', mul(TOP, .8+.4*h01(k, 7)))           # not laterite: flat laterite grows grass
+        p.face([(q[i][0]*.94, q[i][1]*.94, t[i]) for i in (0, 2, 3)], 'concrete', mul(TOP, .74+.4*h01(k, 7)))
 
 
 def bollard(p, x, y):
@@ -47,13 +49,13 @@ def log_bench(p, x, y, deg, name, k, L=2.3):
         for i in range(n):
             a, b, c, d = f(i, -1), f(i+1, -1), f(i+1, 1), f(i, 1)
             t = mul(LOG, .72+.16*h01(k, i))
-            p.face([(*a, .455), (*b, .455), (*c, .455), (*d, .455)], 'wood', mul(t, 1.12))
-            p.face([(*a, .36), (*b, .36), (*b, .455), (*a, .455)], 'wood', mul(t, .8)); p.face([(*c, .36), (*d, .36), (*d, .455), (*c, .455)], 'wood', mul(t, .8))
-            p.face([(*d, .36), (*c, .36), (*b, .36), (*a, .36)], 'wood', mul(t, .6))
+            p.face([(*a, .455), (*b, .455), (*c, .455), (*d, .455)], 'concrete', mul(t, 1.12))
+            p.face([(*a, .36), (*b, .36), (*b, .455), (*a, .455)], 'concrete', mul(t, .8)); p.face([(*c, .36), (*d, .36), (*d, .455), (*c, .455)], 'concrete', mul(t, .8))
+            p.face([(*d, .36), (*c, .36), (*b, .36), (*a, .36)], 'concrete', mul(t, .6))
         for i, s in ((0, 1), (n, -1)):
             a, b = f(i, -1), f(i, 1)
             q = [(*b, .36), (*a, .36), (*a, .455), (*b, .455)]
-            p.face(q if s > 0 else q[::-1], 'wood', 'd9b99a')
+            p.face(q if s > 0 else q[::-1], 'concrete', 'b39a80')
         for j, u in enumerate((-.55, .55)):
             p.spot(f'{name}-{j+1}', 'seat', u, -.04, .46)
         p.block(rect2(-L/2, .06, L/2, .22), 0, .46)
@@ -84,7 +86,7 @@ def ginger(p, x, y, k, n=9, H=1.15, flowers=True):
         cx, cy = x+r*cos(a), y+r*sin(a)
         lx, ly, h = .22*cos(a), .22*sin(a), H*(.6+.5*h01(k, i, 2))
         p.tube([(cx, cy, z0-.05), (cx+lx, cy+ly, z0+h)], .012, 'fabric', '6d8a3e', 3)
-        g = ('5f8f35', '78a843', '4d7a30')[(i+k) % 3]
+        g = ('51763a', '618443', '436530')[(i+k) % 3]
         for j in range(6):
             t, b = .22+.15*j, a+pi*j+.5*h01(k, i, j)
             u, v = cos(b), sin(b)
@@ -127,29 +129,29 @@ def ball(p, x, y, r, k, tones, pot=True):
 def meadow(p):
     with p.at(*place.MEADOW_AT, 0, TURN):
         for i in range(44):                                 # edge blocks, loose near the road's bend and closer further on
-            x = -12.3+i*(.56 if i < 24 else .5)+.12*h01(i, 1)
-            if h01(i, 9) > .06:
-                block(p, x, -3.72+.16*h01(i, 2)-(.25 if i > 30 else 0), 14*(h01(i, 3)-.5)+(10 if i < 4 else 0), 1.05, i)
+            x = -12.3+i*.58+.16*h01(i, 1)
+            if h01(i, 9) > .1:
+                block(p, x, EDGE+.2*h01(i, 2), 26*(h01(i, 3)-.5)+(10 if i < 4 else 0), .82+.3*h01(i, 8), i)
         for i in range(9):
-            block(p, -12.5+.1*h01(i, 21), -3.+i*.62, 90+16*(h01(i, 23)-.5), 1., i+70)
-        for x, y in ((-10.9, -3.25), (-7.4, -3.2), (-3.9, -3.2), (-.4, -3.25), (3.1, -3.3), (6.6, -3.35)):
+            block(p, -12.5+.1*h01(i, 21), EDGE+.75+i*.72, 90+16*(h01(i, 23)-.5), 1., i+70)
+        for x, y in ((-10.9, EDGE+.5), (-7.4, EDGE+.55), (-3.9, EDGE+.55), (-.4, EDGE+.5), (3.1, EDGE+.45), (6.6, EDGE+.4)):
             bollard(p, x, y)
         # hanging name board: post with a brace, arm over the lawn, plank on two chains, readable from both sides
-        x, y = -5.4, -2.75
+        x, y = -5.4, EDGE+1.1
         z = gz(p, x, y)
         with p.at(x, y, z, -90):
-            g = 'a99a7c'
-            p.box(-.045, .045, -.045, .045, -.3, 2.25, 'wood', g, skip='b')
-            p.box(-1.55, .12, -.035, .035, 2.12, 2.2, 'wood', g)
-            slab(p, [(-.5, 2.12), (-.05, 1.62), (-.05, 1.7), (-.42, 2.12)], -.025, .025, 'wood', mul(g, .9))
+            g = '7d7364'
+            p.box(-.045, .045, -.045, .045, -.3, 2.25, 'concrete', g, skip='b')
+            p.box(-1.55, .12, -.035, .035, 2.12, 2.2, 'concrete', g)
+            slab(p, [(-.5, 2.12), (-.05, 1.62), (-.05, 1.7), (-.42, 2.12)], -.025, .025, 'concrete', mul(g, .9))
             w, c = .52, -.98
             P = [(c-w+.08, 1.28), (c+w-.08, 1.28), (c+w, 1.36), (c+w, 1.86), (c+w-.08, 1.94), (c-w+.08, 1.94), (c-w, 1.86), (c-w, 1.36)]
-            slab(p, P, -.03, .03, 'wood', 'c9b08c')
+            slab(p, P, -.03, .03, 'concrete', '9a8f7d')
             for u in (c-.36, c+.36):
                 p.tube([(u, 0, 1.92), (u, 0, 2.14)], .009, 'metal', '4a4640', 4)
-            p.sign('Meandering', c, -.034, 1.72, .84, .2, style='letters', fg='5b3a22'); p.sign('Meadows', c, -.034, 1.49, .66, .2, style='letters', fg='5b3a22')
+            p.sign('Meandering', c, -.055, 1.72, .84, .2, style='letters', fg='6b2f22'); p.sign('Meadows', c, -.055, 1.49, .66, .2, style='letters', fg='6b2f22')
             with p.at(c, 0, 0, 180):
-                p.sign('Meandering', 0, -.034, 1.72, .84, .2, style='letters', fg='5b3a22'); p.sign('Meadows', 0, -.034, 1.49, .66, .2, style='letters', fg='5b3a22')
+                p.sign('Meandering', 0, -.055, 1.72, .84, .2, style='letters', fg='6b2f22'); p.sign('Meadows', 0, -.055, 1.49, .66, .2, style='letters', fg='6b2f22')
             p.block(rect2(-.08, -.08, .08, .08), -.2, 2.2)
         log_bench(p, -7.4, -1.5, 90+8, 'meadow-bench-1', 1); log_bench(p, -8.9, .5, 12, 'meadow-bench-2', 2, 2.)
         log_bench(p, 2.2, -.8, 6, 'meadow-bench-3', 3)
@@ -195,7 +197,7 @@ def ridge_hut(p, lod):
         if lod:
             return
         p.box(-.7, .7, -r-.22, -r, 1., 1.05, 'wood', 'cbb8a6', skip='n')
-        p.sign('GUARD', 0, -r-.012, 2.2, .7, .13, style='painted', fg='27476f')
+        p.sign('GUARD', 0, -r-.04, 2.2, .7, .13, style='painted', fg='27476f')
         p.light(0, -r-.25, 2.24, 'tube', 'fff2dc', .9)
         p.block(rect2(-r, -r, r, r), -.5, 2.5)
         # red and white barrier pole folded up beside it, and a stool

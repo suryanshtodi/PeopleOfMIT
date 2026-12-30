@@ -340,9 +340,9 @@ DARK = ('113c37', '17181c', '1c2a4f', '17181c', '4a1f2c', '113c37', '17181c')
 
 def hand(u, v, s, a, m):
     """White print of a hand."""
-    g = [grow(Point(0, 0).buffer(.5, 5), .82, 1)]
-    for k, (x, y, d, L) in enumerate(((-.36, .5, 14, .55), (-.13, .62, 4, .66), (.12, .62, -4, .62), (.33, .5, -14, .5), (.5, .02, -58, .45))):
-        g.append(translate(rotate(rect2(-.085, 0, .085, L).buffer(.05, 2), d, origin=(0, 0)), x*.95, y*.9))
+    g = [Polygon([(-.4, .42), (-.42, 0), (-.3, -.42), (.12, -.5), (.36, -.3), (.44, .1), (.36, .46)]).buffer(.04, 3)]
+    for x, y, d, L in ((-.4, .52, 20, .55), (-.15, .6, 7, .74), (.11, .6, -5, .72), (.35, .5, -18, .58), (.48, -.06, -62, .58)):   # fingers, a gap to the palm like a print
+        g.append(translate(rotate(Polygon([(-.085, .06), (.085, .06), (.075, L), (0, L+.08), (-.075, L)]).buffer(.012, 2), d, origin=(0, 0)), x, y))
     return translate(rotate(grow(sh.union_all(g), s*m, s, origin=(0, 0)), a, origin=(0, 0)), u, v)
 
 
@@ -360,7 +360,7 @@ def mural(p, lod):
             top = z+.42+PH+.06
             c = DARK[k]
             p.box(x0, x0+post, -.17, .17, z+.22, top, 'plaster', c, skip='b', top=('concrete', mix(c, ALGAE, .5)))
-            p.box(x0-.02, x0+post+.02, -.2, .2, min(z, back(x0))-.5, z+.24, 'stone_wall', 'ffffff', skip='b')
+            p.box(x0-.02, x0+post+.02, -.2, .2, min(z, back(x0))-.5, z+.24, 'granite', '9d9a93', skip='b')
             p.solid(rect2(x0, -.18, x0+post, .18), z-1.5, top)
             if lod == 0:
                 t = Art(post, PH, True)
@@ -373,7 +373,7 @@ def mural(p, lod):
             z = max(lv[k], lv[k+1])
             top = z+.42+PH
             # rough granite footing, dark ledge, then the picture
-            p.box(x0, x1, -.16, .16, min(back(x0), back(x1), z)-.5, z+.24, 'stone_wall', 'e9e6e0', skip='b')
+            p.box(x0, x1, -.16, .16, min(back(x0), back(x1), z)-.5, z+.24, 'concrete', '6f6c66', skip='b')
             if lod == 0:
                 x = x0
                 j = 0

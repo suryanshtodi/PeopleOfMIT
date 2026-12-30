@@ -1352,10 +1352,10 @@ def deck2(p, lod):
         p.light(L/2, -.8, F2+2.3, 'tube', 'fff3dc', .8)
         p.spot('fc2-counter', 'shop', L/2, -1.6, F2, 90, label='Food Court 2 snacks')
     k = 0
-    for s in (47.6, 50.2, 52.8, 55.4):
+    for s in (46.75, 50.65, 54.55):                                 # between the fins, so that people can pass
         k += 1
         q, d, nn = on(s)
-        x, y = off(s, 1.9)
+        x, y = off(s, 1.25)
         table(p, x, y, F2, degrees(atan2(d[1], d[0]))+90, ('c8cc2e', 'dd6b1f')[k % 2], f'fc2-t{k}-', 'a4a6a6', .8, 2, .7)
     # --- split stair on posts, with parked scooters below
     q, d, nn = on(ST)

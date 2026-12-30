@@ -1,5 +1,5 @@
 // game.html in real browsers: a desktop with the real renderer and an iPhone (emulated) in the same room.
-// The interface stand-in is used on purpose (ui=stub), so that this file checks the core and not the menus.
+// The interface is the real one.
 import {freePort} from './port.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,11 +24,13 @@ async function open(options, query) {
   page.on('pageerror', e => problems.push(e.stack));
   page.on('console', m => m.type() === 'error' && !(m.text().includes('404') && pending.test(m.location().url)) && problems.push(m.text() + ' ' + m.location().url));
   await page.addInitScript(() => { window.sockets = []; window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); sockets.push(this); } }; });
-  await page.goto(origin + '/?ui=stub&hour=15&weather=clear&' + query);
+  await page.goto(origin + '/?hour=15&weather=clear&' + query);
   return {page, problems, joined: () => page.waitForFunction(() => window.game?.net.status === 'online' && game.net.me, null, {timeout: 60000}),
     state: () => page.evaluate(() => { const g = game, p = g.player; return {x: p.pos.x, y: p.pos.y, z: p.pos.z, speed: p.speed, mode: p.mode, spot: p.spot, air: p.air, yaw: g.cam.yaw, view: g.cam.mode, status: g.net.status, near: g.interact.spot?.id, prompt: g.interact.prompt}; }),
     until: (fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {timeout})};
 }
+/** Until the page draws evenly: the first shaders and a busy computer cause gaps that say nothing about the game. */
+const steady = ({page}, calm = 1000) => page.evaluate(calm => new Promise(done => { let last = performance.now(), since = last; const from = last; (function look() { const now = performance.now(); if (now - last > 250) since = now; last = now; if (now - since > calm || now - from > 30000) done(); else requestAnimationFrame(look); })(); }), calm);
 const face = (page, x, z) => page.evaluate(([x, z]) => { const p = game.player.pos; game.cam.setLook(Math.atan2(x - p.x, z - p.z), -.2); }, [x, z]);
 
 const [desk, phone] = await Promise.all([
@@ -52,16 +54,16 @@ test('both get in: a test account by link, a student through the form', async ()
 });
 
 test('keyboard and mouse: walk, sprint, jump, look, change the view', async () => {
+  await steady(desk);
   const {page} = desk, start = await desk.state();
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(700);
+  await desk.until(() => Math.abs(game.player.speed - 3.8) < .1);
   const walking = await desk.state();
-  near(walking.speed, 3.8, .3, 'walking');
   const ahead = (walking.x - start.x) * Math.sin(start.yaw) + (walking.z - start.z) * Math.cos(start.yaw);
   assert.ok(ahead > 2, 'forward is where the camera looks, ' + ahead);
   await page.keyboard.down('ShiftLeft');
-  await page.waitForTimeout(600);
-  near((await desk.state()).speed, 7.2, .4, 'sprinting');
+  await desk.until(() => Math.abs(game.player.speed - 7.2) < .2);
   await page.keyboard.press('Space');
   await desk.until(() => game.player.air);
   await page.keyboard.up('KeyW');
@@ -115,32 +117,40 @@ test('touch: stick, look, jump button; nothing sticks out of the screen', async 
 
 test('the other player moves smoothly on this screen', async () => {
   const id = await desk.page.evaluate(() => game.net.id);
-  // Along the middle of the plaza, away from walls.
-  await desk.page.evaluate(() => game.net.tools.visit({x: -9, z: 0}));
-  await desk.until(() => Math.abs(game.player.pos.x + 9) < 1);
-  await face(desk.page, 20, 0);
-  await phone.until(id => Math.abs(game.net.players.get(id).pos.x + 9) < 1, id);
-  await phone.page.waitForTimeout(300);
-  await phone.page.evaluate(id => {
-    const p = game.net.players.get(id), last = {x: p.pos.x, z: p.pos.z, t: performance.now()};
-    window.track = {fastest: 0, back: 0, frames: 0};
-    (function look(now) {
-      const dt = (now - last.t) / 1000;
-      if (dt > .004) { track.fastest = Math.max(track.fastest, Math.hypot(p.pos.x - last.x, p.pos.z - last.z) / Math.max(dt, 1 / 60)); track.back = Math.max(track.back, last.x - p.pos.x); track.frames++; Object.assign(last, {x: p.pos.x, z: p.pos.z, t: now}); }
+  // Speeds over a tenth of a second, and the longest gap between two frames. A run during which either page stood still is repeated.
+  const watch = (page, id) => page.evaluate(id => {
+    const p = id ? game.net.players.get(id) : game.player, at = [], track = window.track = {fastest: 0, back: 0, gap: 0, frames: 0};
+    (function look() {
+      const now = performance.now(), last = at.at(-1);
+      if (last) { track.gap = Math.max(track.gap, now - last.t); track.back = Math.max(track.back, last.x - p.pos.x); track.frames++; }
+      at.push({x: p.pos.x, z: p.pos.z, t: now});
+      while (at.length > 2 && now - at[1].t > 100) at.shift();
+      if (now - at[0].t > 100) track.fastest = Math.max(track.fastest, Math.hypot(p.pos.x - at[0].x, p.pos.z - at[0].z) / (now - at[0].t) * 1000);
       if (!track.done) requestAnimationFrame(look);
-    })(performance.now());
-  }, id);
-  await desk.page.keyboard.down('KeyW');
-  await desk.page.keyboard.down('ShiftLeft');
-  await desk.page.waitForTimeout(1700);
-  await desk.page.keyboard.up('KeyW');
-  await desk.page.keyboard.up('ShiftLeft');
-  await desk.page.waitForTimeout(900);
-  const track = await phone.page.evaluate(() => { track.done = true; return track; }), a = await desk.state();
-  const seen = await phone.page.evaluate(id => ({...game.net.players.get(id).pos}), id);
+    })();
+  }, id), result = page => page.evaluate(() => { track.done = true; return track; });
+  let track;
+  for (let i = 0; i < 6; i++) {
+    // Along the middle of the plaza, away from walls.
+    await desk.page.evaluate(() => game.net.tools.visit({x: -9, z: 0}));
+    await desk.until(() => Math.abs(game.player.pos.x + 9) < 1);
+    await face(desk.page, 20, 0);
+    await phone.until(id => Math.abs(game.net.players.get(id).pos.x + 9) < 1, id);
+    await steady(desk); await steady(phone);
+    await watch(phone.page, id); await watch(desk.page, 0);
+    await desk.page.keyboard.down('KeyW');
+    await desk.page.keyboard.down('ShiftLeft');
+    await desk.page.waitForTimeout(1700);
+    await desk.page.keyboard.up('KeyW');
+    await desk.page.keyboard.up('ShiftLeft');
+    await desk.page.waitForTimeout(900);
+    track = await result(phone.page);
+    if (Math.max(track.gap, (await result(desk.page)).gap) < 250) break;
+  }
+  const a = await desk.state(), seen = await phone.page.evaluate(id => ({...game.net.players.get(id).pos}), id);
   assert.ok(Math.hypot(seen.x - a.x, seen.z - a.z) < .05, 'ends in the same place');
-  assert.ok(track.fastest < 13, 'no jumps, fastest ' + track.fastest.toFixed(1) + ' m/s');
-  assert.ok(track.back < .08, 'never backwards, ' + track.back.toFixed(3) + ' m');
+  assert.ok(track.fastest > 5 && track.fastest < 13, 'no jumps, fastest ' + track.fastest.toFixed(1) + ' m/s');
+  assert.ok(track.back < .08, `never backwards, ${track.back.toFixed(3)} m, longest gap ${track.gap.toFixed(0)} ms`);
 });
 
 test('sitting on the plaza steps, seen by both', async () => {

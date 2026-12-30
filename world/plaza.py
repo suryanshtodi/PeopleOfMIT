@@ -180,6 +180,8 @@ def shrub(p, x, y, z, r, seed, tint='5d7a3c', n=60):
 
 
 def pot(p, x, y, z, seed, r=.27, tint='5d7a3c'):
+    if p.lod == 2:
+        return
     p.lathe([(r*.62, z), (r*.95, z+.42), (r*1.08, z+.42), (r*1.08, z+.5), (r*.9, z+.5), (0, z+.46)], 'concrete', 'a4583a', 10, x, y)
     shrub(p, x, y, z+.42, r*1.35, seed, tint)
     p.block([(x-r, y-r), (x+r, y-r), (x+r, y+r), (x-r, y+r)], z, z+.9)
@@ -193,13 +195,16 @@ def bin_(p, x, y, z):
 
 def wheelie(p, x, y, z, tint):
     """Two-wheeled bin, front towards local -y."""
-    p.prism([(x-.24, y-.3), (x+.24, y-.3), (x+.24, y+.24), (x-.24, y+.24)], z+.06, z+.92, 'paint', tint)
+    p.prism(Polygon([(x-.24, y-.3), (x+.24, y-.3), (x+.24, y+.24), (x-.24, y+.24)]), z+.06, z+.92, 'paint', tint)
     p.box(x-.29, x+.29, y-.36, y+.3, z+.92, z+1., 'paint', mix(tint, '000000', .25))
     p.box(x-.25, x+.25, y+.24, y+.31, z+.8, z+.86, 'paint', '2a2c2e'); p.box(x-.27, x+.27, y+.16, y+.3, z, z+.18, 'paint', '1d1f20')
     p.block([(x-.29, y-.36), (x+.29, y-.36), (x+.29, y+.3), (x-.29, y+.3)], z, z+1.)
 
 
 def post_lamp(p, x, y, z, h=3.9):
+    if p.lod == 2:
+        p.box(x-.05, x+.05, y-.05, y+.05, z, z+h, 'metal', '4a4d50', skip='tb')
+        return
     p.cyl(x, y, z-.2, z+.35, .07, 'metal', '4a4d50', 8)
     p.cyl(x, y, z+.35, z+h-.35, .04, 'metal', '4a4d50', 6, caps=False)
     p.lathe([(.05, z+h-.4), (.3, z+h-.08), (.33, z+h-.04), (.33, z+h), (0, z+h+.03)], 'metal', '5a5d60', 12, x, y)
@@ -466,6 +471,30 @@ def colonnade(p, c, half):
                 p.light(0, 0, -.35, 'wall', 'ffd3a0', .8)
 
 
+def barriers(p):
+    """Road dressing of the 2026 photo: tube barrier with a turn board, yellow folding barricade at the west end."""
+    if p.lod == 2:
+        return
+    with away(p, 29.45, AX+2.5, .12):
+        for a, b in (((-.75, 0, .08), (-.75, 0, 1.15)), ((.75, 0, .08), (.75, 0, 1.15)), ((-.75, 0, 1.15), (.75, 0, 1.15)), ((-.75, 0, .3), (.75, 0, .3)),
+                     ((-.75, -.28, .03), (-.75, .28, .03)), ((.75, -.28, .03), (.75, .28, .03))):
+            p.tube([a, b], .025, 'metal', IRON, 5)
+        p.box(-.62, .62, -.03, .03, .36, 1.08, 'paint', 'f2f1ec')
+        p.sign('NO', 0, -.035, .93, .5, .16, 'painted', 'b3242a', 'f2f1ec'); p.sign('RIGHT TURN', 0, -.035, .68, 1.1, .15, 'painted', 'b3242a', 'f2f1ec')
+        p.box(-.6, .6, -.034, -.03, .4, .52, 'paint', 'b3242a', skip='n')
+        p.block([(-.8, -.1), (.8, -.1), (.8, .1), (-.8, .1)], 0, 1.15)
+    with away(p, 29.5, AX+30.1, .12):
+        for x in (-.8, .8):
+            p.tube([(x, -.16, 0), (x, 0, 1.05)], .022, 'metal', 'd9a81c', 5); p.tube([(x, .16, 0), (x, 0, 1.05)], .022, 'metal', 'd9a81c', 5)
+        for z, y in ((1.05, 0), (.62, -.065), (.14, -.14)):
+            p.tube([(-.8, y, z), (.8, y, z)], .022, 'metal', 'd9a81c', 5)
+        for k in range(8 if p.lod == 0 else 0):
+            x = -.8+.2*k
+            for u, v in ((x, x+.2), (x+.2, x)):
+                p.tube([(u, -.14, .14), (v, -.065, .62)], .012, 'metal', 'd9a81c', 4)
+        p.block([(-.85, -.18), (.85, -.18), (.85, .18), (-.85, .18)], 0, 1.05)
+
+
 @piece('plaza-colonnade-north', (*P(28.7, AX), 0.))
 def colonnade_north(p, lod):
     real(p)
@@ -474,6 +503,7 @@ def colonnade_north(p, lod):
         for s in (-1, 1):
             x, y = P(25.9, AX+s*24.6)
             pot(p, x, y, FLOOR, 31+s, .3)
+        barriers(p)
 
 
 @piece('plaza-colonnade-south', (*P(28.7, AX+180), 0.))
@@ -814,7 +844,7 @@ def shop_front(p, kind, half, z, H, seed, sign='', colours=('ffffff', '20394a'),
             p.face([(-o, D*.8, .9), (o, D*.8, .9), (o, D*.8, 2.1), (-o, D*.8, 2.1)], 'paint', mix(rnd.choice(GOODS), 'b0a896', .5))
             return
         shutter(p, -o, o, .1, head-.16, head)
-        tube(p, 0, 1.2, head+.18, 1.2, 0, .3)
+        tube(p, 0, 1.2, head+.18, 1.2, 0, .35)
         if kind in ('store', 'mart', 'fruit', 'merch', 'stationery', 'bakery'):
             shelf(p, -o+.05, o-.05, D-.02, .1, 6, rnd)
             for s in (-1, 1):
@@ -1016,8 +1046,8 @@ def shops(p, side):
                 p.block([(q0, -.2), (q1, -.2), (q1, d), (q0, d)], FLOOR, 5.2)
                 p.block([(q0, 0), (q1, 0), (q1, d), (q0, d)], F1, 9.4)
             # hanging sign and pier lamps
-            tube(p, 0, 1.75, F1-.32, 1.2, 0, .28)
-            tube(p, 0, 1.75, ROOF-.3, 1.2, 0, .22)
+            tube(p, 0, 1.75, F1-.32, 1.2, 0, .3)
+            tube(p, 0, 1.75, ROOF-.3, 1.2, 0, .3)
             if lod == 0 and i in (1, 3, 5):                         # ceiling fan in the gallery
                 p.cyl(0, 2.35, F1-.75, F1-.32, .015, 'metal', 'e6e4dc', 5, caps=False)
                 p.cyl(0, 2.35, F1-.84, F1-.72, .11, 'metal', 'dedbd0', 10)
@@ -1204,7 +1234,8 @@ def shops(p, side):
                 p.tube([(0, 0, 0), (0, 0, .22)], .025, 'metal', '3d3f41', 5)
                 p.box(-.2, .2, -.16, .02, .2, .5, 'metal', '3d3f41')
                 p.face([(-.17, -.163, .23), (.17, -.163, .23), (.17, -.163, .47), (-.17, -.163, .47)], 'glow', 'f2f6ff', a=0)
-            p.light(0, -.3, .3, 'flood', 'e3ecff', 1.2)
+            p.light(0, -.3, .3, 'flood', 'e3ecff', .12)             # lamps cast no shadow: a strong one here would light its own galleries
+            p.light(0, -8.5, -2., 'tube', 'f1ecdf', 10.)             # so the floor gets its light from here, a kind without a halo
 
     stair_tower(p, side, U, A)
 

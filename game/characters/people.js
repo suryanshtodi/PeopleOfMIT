@@ -100,31 +100,34 @@ export function createPeople(ctx) {
 
   const frustum = new T.Frustum(), pm = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.3), stats = {shown: 0, draws: 0, tris: 0};
   const push = (list, row, w) => { const o = list.n++ * 4; if (o >= list.a.length) list.grow(list.n * 4); const a = list.a; if (a[o] !== row || a[o + 1] !== w[1] || a[o + 2] !== w[2] || a[o + 3] !== w[3]) { a[o] = row; a[o + 1] = w[1]; a[o + 2] = w[2]; a[o + 3] = w[3]; list.dirty = true; } };
-  const RANGE = {low: [5, 16, 32], medium: [8, 22, 55], high: [12, 32, 90], ultra: [18, 45, 130]};
+  // metres to the first and second change of detail and to the last shadow; for players and mission actors, then for the crowd
+  const RANGE = {low: [5, 14, 25], medium: [7, 20, 40], high: [9, 26, 60], ultra: [14, 40, 100]}, CROWD = {low: [2.5, 8, 12], medium: [3.5, 12, 24], high: [5, 16, 42], ultra: [9, 26, 70]};
   /** Distances and visibility; called before poses are made so that far figures can move at a lower rate. */
   function sort() {
-    const c = ctx.camera, e = c.matrixWorld.elements, lens = 50 / c.fov, R = RANGE[ctx.gfx?.tier] ?? RANGE.high;
+    const c = ctx.camera, e = c.matrixWorld.elements, lens = 50 / c.fov, own = RANGE[ctx.gfx?.tier] ?? RANGE.high, many = CROWD[ctx.gfx?.tier] ?? CROWD.high;
     c.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const p of people) {
-      const d = Math.hypot(p.x - e[12], p.y + .9 - e[13], p.z - e[14]) / lens;
+      const R = p.crowd ? many : own, d = Math.hypot(p.x - e[12], p.y + .9 - e[13], p.z - e[14]) / lens;
       ball.center.set(p.x, p.y + .9, p.z);
       p.near = d; p.seen = p.on && frustum.intersectsSphere(ball);
       const l = p.lod;                                     // a little slack keeps the level from flickering
       p.lod = d < R[0] * (l === 0 ? 1.1 : 1) ? 0 : d < R[1] * (l === 1 ? 1.1 : 1) ? 1 : 2;
-      p.casts = p.on && d < R[2];
+      p.casts = p.on && d < (p.seen ? R[2] : Math.min(R[2], 24));
     }
   }
+  const PLAIN = [null, 0, 0, 0];
   function draw() {
     stats.shown = stats.draws = stats.tris = 0;
     for (const p of people) {
       if (!p.seen && !p.casts) continue;
       if (p.seen) stats.shown++;
       for (const w of p.wear) {
-        const l = w[0].lod, k = Math.min(p.lod, l.length - 1);
-        if (p.seen) push(l[k].main, p.row, w);
-        if (p.casts) push(l[Math.min(Math.max(k, 1), l.length - 1)].cast, p.row, w);
+        const l = w[0].lod;
+        if (p.seen) push(l[Math.min(p.lod, l.length - 1)].main, p.row, w);
+        if (p.casts && (!p.lod || w[0].wide)) push(l[Math.min(1, l.length - 1)].cast, p.row, w);
       }
+      if (p.casts && p.lod && p.solid) push(p.solid.lod[p.crowd ? 1 : 0].cast, p.row, PLAIN);      // further away one simple body is shadow enough
     }
     for (const part of parts) for (const l of part.lod) for (const list of [l.main, l.cast]) {
       const g = list.mesh.geometry;

@@ -30,13 +30,13 @@ export async function create(run) {
   const steps = [
     {text: 'Say hello to ' + GUIDE, tip: () => key('forward') ? 'Walk with W A S D, look around with the mouse' : 'Left thumb walks, right thumb looks', at: () => riya.pos, near: 2.6, after: 'Welcome to campus! I am Riya, second year.'},
     {text: 'Run once round the plaza circle', tip: () => key('sprint') ? `Hold ${key('sprint')} to run, ${key('jump')} to jump` : 'Push the stick all the way to run', when: dt => (hold += (player.speed > 5 ? dt : 0) / 3.2) >= 1, meter: true, after: 'You will need that at 7:58.'},
-    {text: 'Get breakfast at the plaza canteen', tip: () => 'Follow the arrows', at: () => canteen, near: 2.7, hold: 'Hold to order idli vada and chai', after: 'Idli vada, chai: best start there is.'},
-    {text: 'Sit down on the steps and eat', tip: () => `Stand at a step and press ${key('use') || 'the button'}`, at: () => stepSpot, near: 0, only: s => s.kind === 'seat', when: () => player.mode === 'sit', after: 'Everybody meets on these steps.'},
+    {text: 'Get breakfast at the plaza canteen', tip: () => 'Follow the arrows', at: () => canteen, near: 2.7, hold: 'Hold to order idli vada and chai', sound: 'plate', after: 'Idli vada, chai: best start there is.'},
+    {text: 'Sit down on the steps and eat', tip: () => `Stand at a step and press ${key('use') || 'the button'}`, at: () => stepSpot, near: 0, only: s => s.kind === 'seat', when: () => player.mode === 'sit', sound: 'eat', after: 'Everybody meets on these steps.'},
     {text: 'Wave to the people on the plaza', tip: () => key('emote') ? `Hold ${key('emote')} and pick a wave, or stand up again` : 'Use the smiley button, or stand up', only: s => s.kind === 'stand', when: () => since > 1.2 && (waved || player.mode === 'walk'), after: 'See, you know somebody already.'},
     {text: 'Take the buggy to the courts', tip: () => player.mode === 'ride' ? 'Get off at the Basketball Courts' : foot ? 'The next buggy is far away. Run, it is 160 m' : eta === null ? 'Wait at the stop' : eta > 0 ? `The next one comes in ${eta} s` : 'It is here: get on!', at: () => player.mode === 'ride' ? null : rode || foot ? courts : sp, near: 0, only: s => s.kind === 'buggy' || s.kind === 'alight',
       when: () => { rode ||= player.mode === 'ride'; return player.mode === 'walk' && kit.distance(courts) < (rode ? 45 : 14); }, after: 'Here the academic half begins.'},
     {text: 'Take a cycle', tip: () => 'Cycles stand at every block', at: cycleSpot, near: 0, only: s => s.kind === 'cycle', when: () => player.mode === 'cycle', after: 'Fast downhill, honest uphill.'},
-    {text: 'Ride to your first class at AB3', tip: () => `Steer with ${key('left') ? 'A and D' : 'the stick'}, ${key('sprint') || 'push'} for more speed`, at: () => hall, near: 6, hold: 'Hold to answer "Present!"', after: 'Attendance: 1 of 1. Keep it above 75.'},
+    {text: 'Ride to your first class at AB3', tip: () => `Steer with ${key('left') ? 'A and D' : 'the stick'}, ${key('sprint') || 'push'} for more speed`, at: () => hall, near: 6, hold: 'Hold to answer "Present!"', sound: 'punch', after: 'Attendance: 1 of 1. Keep it above 75.'},
     {text: 'Go home to ' + home.label, tip: () => player.mode === 'walk' ? 'A cycle is faster: there are racks everywhere' : 'The map shows the whole campus', only: s => s.kind === 'cycle' || s.kind === 'dismount' || s.kind === 'buggy' || s.kind === 'alight', at: () => door, near: goal.r - .5, hold: 'Hold to open your door', after: ''}
   ];
   const stepSpot = spots.nearest(canteen.x, canteen.y, canteen.z, 14, s => s.kind === 'seat') ?? canteen;
@@ -44,7 +44,7 @@ export async function create(run) {
 
   function next() {
     const last = steps[step];
-    if (last?.after) { run.flash(last.after, 'good'); run.sound('good', player.pos); }
+    if (last?.after) { run.flash(last.after, 'good'); run.sound(last.sound ?? 'good', player.pos); }
     step++; hold = 0; since = 0; waved = false; line = null; plan = 0;
     const s = steps[step];
     interact.only = s.only ?? (q => q.kind === 'stand' || q.kind === 'dismount');

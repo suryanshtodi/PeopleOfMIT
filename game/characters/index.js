@@ -19,7 +19,7 @@ export async function create(ctx) {
   const body = sex => once('body-' + sex, async () => {
     const [glb, map, fine, mask, limbs] = await Promise.all([readGlb(`body-${sex}.glb`), picture(`skin-${sex}-head.webp`), picture(`skin-${sex}-fine.webp`), picture(`skin-${sex}-mask.webp`), picture(`skin-${sex}-limbs.webp`)]);
     kit.skeletons[sex] = new Skeleton(glb.extras);
-    return {head: people.addPart(glb.parts.head, 'skin', 'skin', {face: true, map, fine, mask, tex: [1, glb.extras.eye[0][1], 0, 1], defines: {P_FACE: 1}, side: T.DoubleSide}), limbs: people.addPart(glb.parts.limbs, 'skin', 'skin', {map: limbs, defines: {P_LIMBS: 1}})};
+    return {head: people.addPart(glb.parts.head, 'skin', 'skin', {face: true, map, fine, mask, tex: [1, glb.extras.eye[0][1], 0, 1], defines: {P_FACE: 1}, side: T.DoubleSide}), limbs: people.addPart(glb.parts.limbs, 'skin', 'skin', {map: limbs, defines: {P_LIMBS: 1}}), solid: people.addPart(glb.parts.proxy, 'skin', 'skin', {map: limbs})};
   });
   const small = () => ['low', 'medium'].includes(ctx.gfx?.tier);
   const garment = (name, slot, denim) => once(name, async () => {
@@ -38,7 +38,7 @@ export async function create(ctx) {
       const specs = get('glasses').part, frames = specs && await glasses(sex);
       let hide = 0;
       for (const p of [t, l, f]) for (const c of p.covers) hide |= 1 << c;
-      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : [], ...specs ? [[frames[specs], 0, 0, 0]] : []], hide, sole: f.sole, hem: t.hem, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
+      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : [], ...specs ? [[frames[specs], 0, 0, 0]] : []], hide, solid: b.solid, sole: f.sole, hem: t.hem, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
         hair: get('haircolour').rgb, scalp: hair.scalp ?? .75, top: get('topcolour').rgb, pattern: get('pattern'), second: get('secondcolour').rgb, bottom: get('bottomcolour').rgb, face: face(k.face, sex)};
     });
   }
@@ -66,7 +66,7 @@ export async function create(ctx) {
       if (!o || this.look !== code || !this.slot) return;
       this.ready = o; this.figure.wear(o.sex); this.s.scale = o.scale; this.s.sole = o.sole; this.s.build = o.build[0];
       const d = this.slot.d;
-      this.slot.wear = o.wear; this.item = '';
+      this.slot.wear = o.wear; this.slot.solid = o.solid; this.item = '';
       d[6] = o.hide; d[7] = this.figure.seed;
       d.set([...o.build, 0, ...o.skin, o.beard, ...o.hair, o.scalp, ...o.top, o.pattern.p, ...o.second, o.pattern.s, ...o.bottom, 0, ...o.shoes, 0], 12);
       d.set(o.face, 40); d[54] = o.hem;
@@ -184,7 +184,7 @@ export async function create(ctx) {
       } else if (stage) { stage.remove(); stage = null; }
       people.sort();
       const list = crowd ? [...all(), ...crowd.close] : all();
-      for (const a of list) if (a !== stage) a.s.target = a.slot?.near < 25 ? company(a, list) : null;
+      list.forEach((a, i) => { if (a !== stage && (frame + i) % 6 === 0) a.s.target = a.slot?.near < 25 ? company(a, list) : null; });
       for (const a of all()) a.update(dt, frame);
       if (crowd) for (const m of crowd.members.values()) m.update(dt, frame);
       people.draw();

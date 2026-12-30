@@ -626,7 +626,9 @@ def lily_pond(p, x, y):
 
 def slabs(p, pts, key, w, d):
     """Large worn stone slabs with dark joints, laid in staggered rows across the path."""
-    pave(p, pts, 'concrete', '7d786a', lift=.03)
+    pave(p, pts, 'concrete', 'bdb6a5' if p.lod else '7d786a', lift=.05 if p.lod else .03)
+    if p.lod:
+        return
     g = Polygon(pts)
     x0, y0, x1, y1 = g.bounds
     g = g.buffer(-.01)
@@ -694,18 +696,20 @@ def court(p, lod):
                 p.face([(*a, 2.3), (*b, 2.3), (0, 0, 3.1)], 'sheet_metal', 'a5596b')
             p.face([(*q, 2.3) for q in Q[::-1]], 'sheet_metal', 'e6ddd0')
             p.box(-1.7, 1.7, -1.54, -1.5, 2.02, 2.32, 'paint', 'e0b23c', skip='')
-            p.sign('SEVA COUNTER', 0, -1.55, 2.17, 2.4, .2, style='painted', fg='7a1f2a')
+            p.sign('SEVA COUNTER', 0, -1.58, 2.17, 2.4, .2, style='painted', fg='7a1f2a')
             p.solid(rect2(-1.3, -1., 1.3, 1.), -.3, 2.6)
             p.light(0, -.6, 2.2, 'tube', 'fff2dc', .9)
-        if lod:
-            return
         # paving: forecourt slabs, and the narrower paths to the shrines and the office
+        if lod == 2:
+            return
         court_ = [(-6.4, FRONT-2.4), (6.4, FRONT-2.4), (7.6, -22.4), (6.3, -20.4), (6.3, -11.2), (-6.3, -11.2), (-6.3, -20.4), (-7.6, -22.4)]
         slabs(p, court_, 0, 1.25, .8)
         slabs(p, [(6.2, -22.1), (15.4, -22.), (15.4, -23.5), (19.7, -23.5), (19.7, -18.5), (15.4, -18.5), (15.4, -20.), (6.2, -20.1)], 1, .95, .68)
         slabs(p, [(6.2, -17.), (18.7, -17.6), (20.6, -17.6), (20.6, -15.7), (6.2, -15.8)], 2, .95, .62)
         slabs(p, [(-14.2, -14.6), (-6.2, -15.2), (-6.2, -13.4), (-14.2, -12.8)], 3, .95, .62)
         slabs(p, [(-14.4, -10.6), (-12.9, -12.9), (-11.8, -12.4), (-13.2, -10.), (-19., 2.5), (-20.6, 5.), (-20.8, 17.), (-22., 17.), (-22., 4.6), (-20.2, 1.8)], 4, .8, .7)
+        if lod:
+            return
         for s in (-1, 1):
             for a, b in ((-19.7, -17.5), (-15.4, -12.2)) if s > 0 else ((-19.9, -15.6), (-13., -12.)):
                 post_rail(p, [(s*6.6, a), (s*6.6, b)])
@@ -947,7 +951,7 @@ def pool(p):
             q = [(r0*cos(a), y0+r0*sin(a), z+h0), (r1*cos(a), y0+r1*sin(a), z+h1), (r1*cos(b), y0+r1*sin(b), z+h1), (r0*cos(b), y0+r0*sin(b), z+h0)]
             p.face(q, 'brick', 'e8c4b4')
     p.block(Point(0, y0).buffer(POOL_R+.75, 5), z-.5, z+.62)
-    for x, y, d in ((0, y0-8.9, 0),):
+    for x, y, d in ((3.4, y0-8.3, 0),):
         p.spot('temple-pool-view', 'view', x, y, gz(p, x, y)+.04, deg=-90, label='Temple Garden, looking back to the temple')
 
 

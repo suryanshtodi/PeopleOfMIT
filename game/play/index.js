@@ -159,6 +159,7 @@ export async function create(ctx) {
     s.state = 'over';
     if (player.run) player.act('mission:end');
     kit.sound(result === 'win' ? 'win' : result === 'lose' ? 'lose' : 'ui-close');
+    if (result !== 'abort') setTimeout(() => session === s && kit.sound('stamp'), 550);
     bus.emit('mission:end', {mission: s.view, result, title, lines, stars, best: s.view.best, isBest});
     sky.fade = result === 'abort' ? .01 : 5;
   }

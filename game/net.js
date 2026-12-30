@@ -301,10 +301,10 @@ export function createNet({bus, clock}) {
       yaw = turn(a.yaw, b.yaw, k);
       speed = Math.hypot(b.x - a.x, b.z - a.z) * s; vy = (b.y - a.y) * s;
     } else if (!b && at > a.t) {
-      // Nothing newer yet: carry on briefly in the last direction.
-      const late = Math.min(at - a.t, 180) / 1000, going = at - a.t < 450 ? 1 : 0;
-      x += row.vx * late * going; z += row.vz * late * going;
-      speed = Math.hypot(row.vx, row.vz) * going;
+      // Nothing newer yet: roll on a little in the last direction and wait there. Going back would be seen.
+      const fade = Math.exp((a.t - at) / 110), late = .11 * (1 - fade);
+      x += row.vx * late; z += row.vz * late;
+      speed = Math.hypot(row.vx, row.vz) * fade;
     }
     // Hides the small step when a guess is corrected.
     const k = p.pos.distanceToSquared(target.set(x, y, z)) > 9 ? 1 : 1 - Math.exp(-dt * 22);

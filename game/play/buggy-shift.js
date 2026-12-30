@@ -34,7 +34,9 @@ export async function create(run) {
 
   function invite(first) {
     const p = here(), busy = new Set([...waiting.map(w => w.from), ...riders.map(r => r.to)]);
-    const near = places.filter(q => !busy.has(q)).map(q => ({q, d: kit.distance(q, p)})).filter(({q, d}) => d > (first ? 40 : 55) && (!first || (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw) > 20)).sort((a, b) => a.d - b.d).slice(0, first ? 3 : 6);
+    const near = places.filter(q => !busy.has(q)).map(q => ({q, d: kit.distance(q, p)})).filter(({q, d}) => d > (first ? 40 : 55) && (!first || (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw) > 20)).sort((a, b) => a.d - b.d).slice(0, 9)
+      // Near by road, not as the crow flies.
+      .map(({q}) => ({q, l: trip(p, q).length})).sort((a, b) => a.l - b.l).filter(({l}, i) => !i || l < 260).slice(0, first ? 3 : 4);
     if (!near.length) return;
     const from = rnd.pick(near).q;
     // Trips of a few hundred metres, and rather onwards than back through a U-turn.
@@ -46,9 +48,11 @@ export async function create(run) {
     waiting.push({a, from, to, name: rnd.pick(NAMES), mark: kit.beacon(SKY, 1.5, 22).at(from.kerb.x, a.pos.y, from.kerb.z)});
   }
   function target() {
-    // With people aboard the nearest place to let somebody off, otherwise the nearest one waving.
+    // With people aboard the nearest place to let somebody off, otherwise the nearest one waving. It stays until something lies right on the way.
     const list = riders.length ? riders.map(r => r.to) : waiting.map(w => w.from);
-    return list.sort((a, b) => kit.distance(a) - kit.distance(b))[0] ?? null;
+    const p = here(), ahead = q => (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw) > 4;
+    if (list.includes(aim)) return kit.distance(aim) > 60 && list.find(q => q !== aim && kit.distance(q) < 30 && ahead(q)) || aim;
+    return list.map(q => ({q, l: trip(p, q).length})).sort((a, b) => a.l - b.l)[0]?.q ?? null;
   }
   function route() {
     const next = target();
@@ -93,7 +97,7 @@ export async function create(run) {
       run.score += pay; left += more;
       r.a.play('walk');
       leaving.push({a: r.a, t: 0, happy: smooth, to: r.a.pos.clone().set(r.to.kerb.x + rnd.between(-.8, .8), kit.floor(r.to.kerb.x, r.to.kerb.z), r.to.kerb.z + rnd.between(-.8, .8))});
-      run.sound('good', player.pos);
+      run.sound('coin', player.pos); if (smooth) run.sound('good', player.pos);
       run.flash(`${smooth ? 'Smooth ride!  ' : ''}+${pay}   +${more} s`, 'good');
       run.hud({score: run.score, time: left + Math.random() * .001, timer: 'down'});
       aim = null;
