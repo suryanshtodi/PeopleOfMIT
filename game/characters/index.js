@@ -36,6 +36,7 @@ export async function create(ctx) {
       const k = decode(code), sex = k.body, get = g => chosen(k, g), top = get('top'), bottom = get('bottom'), hair = get('hair'), shoes = get('shoes');
       const [b, t, l, f, h] = await Promise.all([body(sex), garment(`${sex}-${top.part[sex] ?? top.part}`, 'top'), garment(`${sex}-${bottom.part}`, 'bottom', bottom.part === 'jeans' || bottom.part === 'slim'), garment(`${sex}-${shoes.part}`, 'shoes'), hair.part ? mane(`${sex}-hair-${hair.part}`, hair.wrap) : null]);
       const specs = get('glasses').part, frames = specs && await glasses(sex);
+      await Promise.all([b.head, b.limbs, b.solid, t, l, f, h, frames?.[specs]].map(p => p?.ready));
       let hide = 0;
       for (const p of [t, l, f]) for (const c of p.covers) hide |= 1 << c;
       return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : [], ...specs ? [[frames[specs], 0, 0, 0]] : []], hide, solid: b.solid, sole: f.sole, hem: t.hem, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
@@ -136,7 +137,6 @@ export async function create(ctx) {
   await Promise.all([body('m'), body('f'), loadClips(url('clips.bin'), kit.clips), outfit(encode({body: 'm', hair: '1'})), outfit(encode({body: 'f', hair: '4'})).catch(error => console.warn('Clothes: ' + error.message))]);
   loadClips(url('emotes.bin'), kit.clips).catch(error => console.warn('Emotes: ' + error.message));
   for (const name of Object.keys(GESTURES)) kit.clips[name] = kit.clips.idle;
-  await people.warm();
   let crowd = null, strays = null, full = 1;
   createCrowd({ctx, people, kit, Avatar, random, covered, stage: () => showcase}).then(c => { crowd = c; c.level = full; strays = createStrays(ctx, actor, c.groups); }).catch(error => console.warn('Crowd: ' + error.message));
 

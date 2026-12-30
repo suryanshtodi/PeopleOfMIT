@@ -74,6 +74,7 @@ async function start() {
     try { part.update(dt, now); } catch (error) { if (!broken.has(name)) { broken.add(name); console.error('Update of ' + name, error); } }
   };
   let last = performance.now(), slow = 16.7;
+  const was = {x: 0, z: 0, hour: clock.hour};
   function frame(now) {
     requestAnimationFrame(frame);
     const real = Math.max(0, now - last), dt = Math.min(.1, real / 1000);
@@ -87,6 +88,10 @@ async function start() {
     run('net', net, dt, now);
     run('camera', net.me ? cam : title, dt, now);
     run('interact', interact, dt, now);
+    // After a jump in space or time sky and brightness must not fade over from the old ones.
+    const p = player.pos, gap = Math.abs(clock.hour - was.hour);
+    if (Math.hypot(p.x - was.x, p.z - was.z) > 25 || Math.min(gap, 24 - gap) > .75) ctx.gfx.snap?.();
+    was.x = p.x; was.z = p.z; was.hour = clock.hour;
     for (const name of ['vehicles', 'chars', 'play', 'ui', 'audio', 'gfx']) run(name, ctx[name], dt, now);
     input.endFrame();
     if (ctx.gfx.render) ctx.gfx.render(dt, now); else renderer.render(scene, camera);

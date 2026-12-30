@@ -99,6 +99,8 @@ export async function createStream(ctx,mats){
     for(const [,it,k] of wants){if(S.busy>=S.jobs)break;if(it.lods[k].state===0)fetchLod(it,k);}
     S.pending=wants.length+S.busy+ready.length;
   };
+  /** Share of the pieces within `rad` metres of the camera that stand at their final level; a file that failed does not count against it. */
+  S.near=rad=>{let all=0,done=0;for(const it of items)if(it.kind!=='backdrop'&&it.want>=0&&it.d<rad){all++;if(it.cur===it.want||it.lods[it.want].fails)done++;}return all?done/all:0;};
   S.loaded=[];S.pending=1;S.shown=shown;S.fades=fades;
   S.setMaterials=m=>{for(const k in m){mats[k]=m[k];}for(const it of items)for(const l of it.lods)if(l.data)for(const o of l.data.g.children)o.material=mats[o.userData.g];for(const k in pool)delete pool[k];if(S.flat)S.flat.material=mats.solid;};
 

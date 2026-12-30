@@ -31,7 +31,9 @@
 #ui.touch .slips{top:calc(var(--st) + 3.7rem)}
 #ui.touch .breath{bottom:calc(var(--sb) + 1.2rem)}
 #ui.touch .mini{left:var(--sl);top:calc(var(--st) + 2.6rem);bottom:auto;scale:.72;transform-origin:0 0}
-#ui.touch .steps{right:auto;left:50%;translate:-50% 0;bottom:auto;top:calc(var(--st) + 7rem)}
+#ui.touch .steps{right:auto;left:50%;translate:-50% 0;bottom:auto;top:calc(var(--st) + 5.3rem)}
+/* On a phone the card shows one step at a time, or it would cover the player. */
+#ui.touch .steps{padding:.6rem .95rem .95rem;width:auto;min-width:15rem;max-width:86vw}#ui.touch .steps h2,#ui.touch .steps li.done,#ui.touch .steps li:not(.done)~li:not(.done){display:none}#ui.touch .steps li{margin:0}#ui.touch .steps .btn{margin-top:.15rem}
 #ui.touch .going{bottom:auto;top:calc(var(--st) + 4rem)}
 @media (max-width:640px){
   #ui.touch .clock{right:auto;left:var(--sl);top:calc(var(--st) + 1.9rem)}

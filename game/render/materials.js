@@ -44,7 +44,7 @@ const SSR=/*glsl*/`
 uniform sampler2D mPrev;uniform mat4 mPrevVP;uniform vec3 mPrevCam;uniform float mPrevOn;
 vec4 mTrace(vec3 rel,vec3 r,float rough){ // reflection from last frame's image; alpha is confidence
   if(mPrevOn<.5||r.y<-.15)return vec4(0.);
-  vec3 o=rel+cameraPosition-mPrevCam;float t=.12+.35*mIGN(gl_FragCoord.xy),last=0.;
+  vec3 o=rel+cameraPosition-mPrevCam;float t=.2+.06*mIGN(gl_FragCoord.xy),last=0.;
   for(int i=0;i<18;i++){
     vec4 c=mPrevVP*vec4(o+r*t,1.);if(c.w<.1)break;vec2 u=c.xy/c.w*.5+.5;if(any(greaterThan(abs(u-.5),vec2(.5))))break;
     float z=textureLod(mPrev,u,0.).a,d=c.w-z;
@@ -124,9 +124,10 @@ if(wear>0.&&!floorish&&Nw.y>-.3){ // rain streaks from the parapet, damp and lat
 }
 #endif
 float wet=mWet.x*open*(Nw.y<-.2?0.:floorish?1.:.55+.35*n2.r),soak=M_SOAK[L];
-alb*=mix(1.,.46,wet*soak);rough=mix(rough,rough*(.62-.28*soak),wet);
+alb*=mix(1.,.46,wet*soak);bool earth=L==${id.grass}||L==${id.laterite}||L==${id.forest_floor}||L==${id.sand}; // drinks the rain: darker, hardly glossier, no mirror
+rough=earth?max(mix(rough,.62,wet*.8),.55):mix(rough,rough*(.62-.28*soak),wet);
 float pud=0.;vec2 mPx=fwidth(vRel.xz);
-if(wet>.02&&Nw.y>.93&&M_PUD[L]>0.){
+if(wet>.02&&!earth&&Nw.y>.93&&M_PUD[L]>0.){
   float lv=wet*M_PUD[L],b=textureLod(mNoise,Wp.xz/13.,0.).r*.62+texture(mNoise,Wp.xz/3.7+.2).g*.38+(1.-ao)*.18;
   pud=smoothstep(.69-.20*lv,.755-.20*lv,b)*smoothstep(.25,.6,lv);
   nt*=1.-pud*.96;rough=mix(rough,.03,pud);alb*=1.-.35*pud;
@@ -148,6 +149,7 @@ roughnessFactor=sqrt(sqrt(pow(roughnessFactor,4.)+min(mVar*.3,.07)));
   const swap=(sh,map)=>{for(const [k,v] of Object.entries(map)){if(!sh.fragmentShader.includes(k))console.warn('missing chunk',k);sh.fragmentShader=sh.fragmentShader.replace(k,()=>v);}};
   const vertex=sh=>{sh.vertexShader=sh.vertexShader.replace('void main() {',()=>VERT_PARS).replace('#include <begin_vertex>',()=>VERT);};
   const reflect=/*glsl*/`#include <lights_fragment_maps>
+if(earth)radiance*=mVis*mix(1.,.55,wet);
 #ifdef MIT_SSR
 if(mR0<.34&&mNw.y>.7&&length(vRel)<90.){
   float calm=min(mVar*8.,.9);vec3 rn=normalize(mix(normal,(viewMatrix*vec4(mNw,0.)).xyz,calm));

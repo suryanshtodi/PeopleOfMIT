@@ -33,7 +33,8 @@ export function createPhone(ui) {
       page = name; arg = value; live.length = 0;
       const [text, ...rest] = PAGES[name](value);
       title.textContent = text;
-      head.hidden = name === 'home';
+      head.hidden = name === 'home' && input.device !== 'touch';                    // no Escape key on a phone, so the close button stays
+      backTo.style.visibility = name === 'home' ? 'hidden' : '';
       el.dataset.page = name;
       fill(body, ...rest);
       body.scrollTop = 0;

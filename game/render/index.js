@@ -15,6 +15,7 @@ const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
 
 export async function create(ctx){
   const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);rememberUnpack(r.getContext());
+  r.debug.checkShaderErrors=!!globalThis.game;                 // reading shader logs stops the game; `game` exists only locally and with ?debug
   const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
   let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),load=tier,q={...TIERS[tier]},scale=q.scale,busy=null;
   const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
@@ -43,8 +44,19 @@ export async function create(ctx){
     dispose(){for(const p of [sky,shadows,post,lamps,stream,...parts])p?.dispose?.();}};
   let cpu=0;const info={calls:0,triangles:0};r.info.autoReset=false;
   /** Compile the materials of these meshes in the background, so that their first frame does not stall. */
-  const compile=async(meshes,...at)=>{post.resize();const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,...at);r.setRenderTarget(old);await wait;};
-  gfx.warm=(...meshes)=>compile(meshes,scene);
+  const asked=new WeakSet(),busyWarm=new Set();
+  const compile=async(meshes,...at)=>{post.resize();const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,...at);r.setRenderTarget(old);await wait;
+    // the first question about a program waits for the driver for 50 to 200 ms: ask here, one per task, instead of all in one frame
+    for(const o of meshes){const p=o.material&&r.properties.get(o.material).currentProgram;if(p&&!asked.has(p)){asked.add(p);p.getUniforms();await new Promise(go=>setTimeout(go));}}};
+  const flip={[T.FrontSide]:T.BackSide,[T.BackSide]:T.FrontSide,[T.DoubleSide]:T.DoubleSide};
+  /** Lit meshes, each optionally followed by a mesh with its depth material. The shadow pass draws those without a scene and with
+   *  the settings below; compiled any other way they are programs that nobody uses. */
+  gfx.warm=(...meshes)=>{const lit=[],deep=[];let m=null;
+    for(const o of meshes){const d=o.material;if(!d.isMeshDepthMaterial){m=d;lit.push(o);continue;}
+      if(m){d.side=m.shadowSide??flip[m.side];d.alphaTest=m.alphaToCoverage?.5:m.alphaTest;d.map=m.map;d.alphaMap=m.alphaMap;}deep.push(o);}
+    const work=Promise.all([lit.length&&compile(lit,scene),deep.length&&compile([...deep,new T.DirectionalLight()])]);busyWarm.add(work);const end=()=>busyWarm.delete(work);work.then(end,end);return work;};
+  /** Resolves when every material that was handed in so far can be drawn without a stall, or after `ms`. */
+  gfx.warmed=(ms=8000)=>Promise.race([(async()=>{while(busyWarm.size)await Promise.allSettled([...busyWarm]);})(),new Promise(go=>setTimeout(go,ms))]);
   const probe=new T.BufferGeometry();probe.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));
   const probes=(list,shade=false)=>list.map(m=>{const o=new T.Mesh(probe,m);o.receiveShadow=shade;return o;});
   /** Passes and environment shaders are drawn without lights, which makes them programs of their own. */
@@ -72,7 +84,7 @@ export async function create(ctx){
   for(const [name,path,fn] of [['plants','../world/plants.js','createPlants'],['grass','../world/grass.js','createGrass'],['signs','../world/signs.js','createSigns'],['weather','./weather.js','createWeather']]){
     const p=await optional(path,fn,ctx,{q,tier,stream,ground,G,gfx});if(p){extra[name]=p;parts.push(p);gfx[name]=p;}
   }
-  let first=true,time=0;const wx={rain:0,wet:0,cloud:.2,wind:.2,thunder:0};
+  let first=true,time=0,steady=0,drawn=0;const wx={rain:0,wet:0,cloud:.2,wind:.2,thunder:0};
   gfx.update=(dt,now)=>{
     if(busy)return;const t0=performance.now(),w=Object.assign(wx,clock.weather),hour=clock.hour;time+=dt;
     G.mTime.value=time%3600;
@@ -102,15 +114,22 @@ export async function create(ctx){
     cpu+=(performance.now()-t0-cpu)*.05;
   };
   gfx.render=(dt,now)=>{
-    if(busy)return;const t0=performance.now();
+    if(busy)return;const t0=performance.now();steady=t0-drawn<120?steady+1:0;drawn=t0;
     r.info.reset();timer.begin();post.snap=first;post.render(dt,sky);timer.end();info.calls=r.info.render.calls;info.triangles=r.info.render.triangles;
     if(first){first=false;shadows.force=true;}
     cpu+=(performance.now()-t0)*.05;
     if(auto)tuner.update(dt,dt*1000,timer.ms);
   };
+  /** For the loading screen: resolves once everything handed in is compiled and four frames in a row came without a stall, or after `ms`. */
+  gfx.smooth=async(ms=2500)=>{const end=performance.now()+ms;await gfx.warmed(ms);steady=0;while(steady<4&&performance.now()<end)await new Promise(go=>setTimeout(go,16));};
   gfx.snap=()=>{first=true;shadows.force=true;};
+  /** Bring in everything within `rad` metres of the camera at its final level, for behind a loading screen. Gives up after `ms`. */
+  gfx.settle=async(rad=70,ms=9000,on)=>{
+    const end=performance.now()+ms,{instant,jobs}=stream;stream.instant=true;stream.jobs=Math.max(jobs,10);let f=0;
+    while(f<1&&performance.now()<end){stream.update(1/60,performance.now());f=stream.near(rad);on?.(f);await new Promise(go=>setTimeout(go,8));}
+    stream.instant=instant;stream.jobs=jobs;return f;};
   // bake sky and light once and compile the world's materials while the loading screen is still up
-  say(.9,'Mixing the light');await Promise.all([warmFlat(),warmWorld()]);gfx.update(1/60,performance.now());await warmWorld();
+  await Promise.all([warmFlat(),warmWorld(),gfx.settle(70,9000,f=>say(.5+.5*f,'Opening the plaza'))]);gfx.update(1/60,performance.now());await warmWorld();
   gfx.shadows=()=>shadows;
   bus?.on?.('settings',({key,value})=>{if(key==='quality')gfx.setQuality(value);});
   bus?.emit('quality',{tier,auto});

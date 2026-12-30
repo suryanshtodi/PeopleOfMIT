@@ -125,8 +125,8 @@ export function createKit(ctx) {
       g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
       g.setAttribute('color', new T.Float32BufferAttribute(alpha, 4));
       g.setIndex(index);
-      // Standing water is a mirror for the sky.
-      const mesh = new T.Mesh(g, solid(0xa9bac4, .05, {metalness: .9, transparent: true, opacity: .9, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}));
+      // Shallow water: dark from above, a mirror only at a low angle.
+      const mesh = new T.Mesh(g, solid(0x2a2c29, .07, {metalness: 0, envMapIntensity: .8, transparent: true, opacity: .74, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}));
       mesh.receiveShadow = true;
       mesh.renderOrder = 2;
       group.add(mesh);

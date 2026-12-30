@@ -52,10 +52,11 @@ export function createPeople(ctx) {
   ctx.scene.add(group);
   const freePose = Array.from({length: POSES}, (_, i) => POSES - 1 - i), freeRow = Array.from({length: ROWS}, (_, i) => ROWS - 1 - i);
 
+  const warm = new Map();
   /** One part in the scene. look: 'skin' | 'cloth' | 'plain' | 'hair', colours as in materials.js. */
   function addPart(p, kind, colours, o = {}) {
     const main = material(kind, colours, {box: p.box, build: p.extras.build ?? 0, ...p.layers && o.face ? {layers: layerTexture(p.layers)} : {}, ...o}), hard = depth(main, !!o.cutout), L = p.extras.layers;
-    const part = {name: p.name, extras: p.extras, lod: []};
+    const part = {name: p.name, extras: p.extras, lod: [], small: p.name === 'glasses' || p.name === 'round', wide: p.name === 'umbrella' || p.name === 'parcels'};
     let far = null;
     p.levels.forEach((index, l) => {
       const make = (mat, cast) => {
@@ -81,6 +82,10 @@ export function createPeople(ctx) {
       if (L && o.face) { if (l === 0) main.own.uLayer.value.set(p.count, L.names.length, L.pos, L.nor); else { mat = far ??= material(kind, colours, {box: p.box, build: p.extras.build ?? 0, ...o, layers: main.own.uLayers.value}); mat.own.uLayer.value.set(p.count, 10, L.pos, L.nor); } }
       part.lod.push({main: make(mat, false), cast: make(mat, true)});
     });
+    // the driver builds the shaders of a new kind of cloth in the background; drawn too early they would stop the game for a second
+    const key = [kind, colours, o.side, !!o.cutout, !!o.face, ...Object.keys(o.defines ?? {})].join(), first = part.lod[0], state = part.state = {live: false};
+    if (!warm.has(key)) warm.set(key, Promise.resolve(ctx.gfx?.warm?.(first.main.mesh, new T.Mesh(first.cast.mesh.geometry, first.cast.mesh.customDepthMaterial))).catch(error => console.warn('Shader: ' + error.message)));
+    part.ready = warm.get(key).then(() => { state.live = true; });
     parts.add(part);
     return part;
   }
@@ -125,11 +130,11 @@ export function createPeople(ctx) {
       if (!p.seen && !p.casts) continue;
       if (p.seen) stats.shown++;
       for (const w of p.wear) {
-        const l = w[0].lod;
-        if (p.seen && (p.lod < 2 || l.length > 2)) push(l[Math.min(p.lod, l.length - 1)].main, p.row, w);      // glasses have two levels and end with the second
+        const l = w[0].lod; if (!w[0].state.live) continue;
+        if (p.seen && !(p.lod > 1 && w[0].small)) push(l[Math.min(p.lod, l.length - 1)].main, p.row, w);
         if (p.casts && (!p.lod && !p.crowd || w[0].wide)) push(l[Math.min(1, l.length - 1)].cast, p.row, w);
       }
-      if (p.casts && p.solid && (p.lod || p.crowd)) push(p.solid.lod[p.crowd && p.lod ? 1 : 0].cast, p.row, PLAIN);      // for the crowd and further away one simple body is shadow enough
+      if (p.casts && p.solid && (p.lod || p.crowd) && p.solid.state.live) push(p.solid.lod[p.crowd && p.lod ? 1 : 0].cast, p.row, PLAIN);      // for the crowd and further away one simple body is shadow enough
     }
     for (const part of parts) for (const l of part.lod) for (const list of [l.main, l.cast]) {
       const g = list.mesh.geometry;
@@ -141,5 +146,5 @@ export function createPeople(ctx) {
     U.uData.value.needsUpdate = true;
     if (ranges.length) U.uPose.value.needsUpdate = true;                                       // only the rows that somebody uses go to the card
   }
-  return {group, people, parts, add, addPart, sort, draw, stats, warm: () => ctx.gfx?.warm?.(...[...parts].flatMap(p => [p.lod[0].main.mesh, new T.Mesh(p.lod[0].cast.mesh.geometry, p.lod[0].cast.mesh.customDepthMaterial)]))};
+  return {group, people, parts, add, addPart, sort, draw, stats};
 }
