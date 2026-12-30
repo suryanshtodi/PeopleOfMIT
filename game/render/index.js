@@ -59,7 +59,7 @@ export async function create(ctx){
       if(soft){scale=Math.max(q.minScale,Math.min(1,scale+.12));shadows.dispose();shadows=createShadows(ctx,q);post.setQuality(q);sizeOf();}
       else{const px={low:256,medium:512,high:1024,ultra:1024};scale=q.scale;setTierDefines(q.defines);
         if(px[load]!==px[t]){const next=await loadArrays(t);tex.albedo.dispose();tex.detail.dispose();tex=next;mats=createMaterials(tex);stream.setMaterials(mats);}
-        load=t;sky.dispose();shadows.dispose();post.dispose();build();first=true;scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
+        load=t;sky.dispose();shadows.dispose();post.dispose();passes.clear();build();first=true;scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
       shadows.force=true;stream.range=q.range;stream.jobs=q.jobs;post.setScale(scale);
       for(const p of parts)await p.setQuality?.(q,soft?null:t);
       if(!soft){post.resize();const flat=warmFlat();sky.update(1/60,performance.now(),clock.hour,Object.assign(wx,clock.weather),0,true);await Promise.all([flat,warmWorld()]);}

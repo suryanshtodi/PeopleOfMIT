@@ -102,7 +102,6 @@ export function createPost(ctx,q){
   }
   const rot=new T.Matrix4();let flip=0,first=true;
   P.setScale=s=>{P.scale=s;};P.resize=resize;P.target=()=>rt;
-  P.passes=()=>[pHalf,pAO,pAO&&pBlur,pShaft,pDown,pUp,pEx,pF,pFX].filter(Boolean).map(p=>p.mat);
   P.setQuality=n=>{const s=n.msaa!==q.msaa;P.q=q=n;if(s)w=0;};              // amounts only, the shaders stay
   P.render=(dt,sky)=>{
     resize();const {scene}=ctx,tm=r.toneMapping,oc=r.outputColorSpace;r.toneMapping=T.NoToneMapping;

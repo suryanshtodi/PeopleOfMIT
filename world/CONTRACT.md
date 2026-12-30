@@ -99,3 +99,31 @@ CSP: scripts from 'self' only, no eval, no wasm, no external requests at runtime
 
 Players: every player, local and remote, is in `ctx.net.players`, a Map id -> `{id, self, info:{name, look, shirt, equipped, effect, ...}, pos: Vector3, yaw, speed, vy, air,
 mode: 'walk'|'cycle'|'ride'|'sit'|'drive', spot, buggyId, buggySeat, emote, emoteEnd}`. `pos` is already interpolated for the frame before `chars.update(dt, now)` runs.
+
+## Wave 2: characters, vehicles, interface, play, sound
+Owners: characters + vehicles = `game/characters/`, `game/vehicles/`, `public/models/people/`; interface = `game/ui/`, `game.html`, `landing.html`; play + sound + servers = `game/play/`, `game/audio/`, `public/audio/`, `shared/` (except data files), `scripts/`, `cloudflare/`, `game/*.js`.
+Everything below is fixed. Need a change: ask the owner by message, do not work around it. Until a part exists, the stand-in runs, so every part must cope with a missing neighbour (`ctx.chars.actor?.(...)`).
+
+### Characters (`ctx.chars`)
+- `looks`: options for the creator: `[{id, label, options: [{id, label, swatch?}]}]`; `encode(parts) -> look`, `decode(look) -> parts`, `random(seed?) -> look`. A look passes `validLook` in `shared/look.mjs`.
+- `showcase = {look, x, y, z, yaw, emote?} | null`: an extra avatar for the creator, standing in the real world under real light. The interface points the camera at it through `ctx.title`.
+- `emotes`: `[{index, id, name, loop}]`, index 0 to 15 play once, 16 to 31 loop; sent with `net.emote(index)`.
+- `actor({kind: 'person'|'dog'|'cat', look?, x, y, z, yaw, anim?}) -> {pos, yaw, speed, play(anim), carry(item|null), remove()}`: local people and animals for missions. Moving is done by the caller, the walk cycle follows from the speed.
+- `crowd` = 0 to 1, how full the campus is; the default follows the hour, the place and the weather. The crowd is seeded from the game clock so that everybody sees about the same people.
+- Name labels over heads belong to the interface; `chars.head(id, out)` gives the world position above a player's head.
+
+### Vehicles (`ctx.vehicles`)
+- `create('buggy'|'cycle') -> {group, set({speed, steer, brake, lights, riders}), seat(i, out), remove()}` for missions. Shared buggies and the players' cycles are drawn by themselves.
+
+### Missions (`ctx.play`)
+- `missions`: `[{id, name, line, place, x, y, z, minutes, players, tag, unlocked, best}]`; `active` (or null); `start(id, options)`, `restart()`, `abort()`; `records(id) -> Promise<[{name, value, self}]>`.
+- Bus, sent by play, drawn by the interface: `mission:offer {mission}` (the player used a mission's starting point: show its card with Start), `mission:start {mission}`, `mission:count {n}` (3, 2, 1, 0 = go), `mission:hud {objective, detail, time, timer: 'down'|'up'|null, score, scoreLabel, step, steps, meters: [{id, label, value 0-1, warn}]}` (at most ten a second, only changed fields, the interface keeps the clock running between them), `mission:prompt {text, key, hold 0-1|null} | {text: ''}`, `mission:flash {text, kind: 'good'|'bad'|'info'}`, `mission:end {mission, result: 'win'|'lose'|'abort', title, lines: [{label, value}], stars 0-3, best, isBest}` (the interface offers Again and Close, and calls `restart()` or nothing).
+- `waypoint {id, x, y, z, label, kind: 'mission'|'user'|'person'}` sets or moves a marker, `waypoint:clear {id}` removes it. The interface draws markers on the compass, map and screen edge; play draws beacons in the world. The map sets `kind: 'user'` with id `user`.
+- Mission input uses the actions in `game/input.js`; the interface adds touch buttons for `mission:prompt` and never blocks the stick or camera during a mission.
+
+### Interface (`ctx.ui`)
+- `signIn(net)`, `open(name, data)`, `close()`, `isOpen`. Panels that need the keyboard or mouse call `input.block(name)` and `input.unblock(name)`.
+- `spot:use` for shops, boards, info desks and doors is taken by the interface (`handled = true`). Shop menus come from `shared/menus.mjs` (core: `menuFor(spot) -> {title, hours, items: [...]}`), orders go through `net.post('/intent')` and `/confirm`.
+
+### Sound (`ctx.audio`)
+- `play(name, {x, y, z, volume, rate} | {})`; other parts ask over the bus: `sound {name, x?, y?, z?, volume?}`. Interface names: `ui-tap`, `ui-open`, `ui-close`, `ui-confirm`, `ui-error`, `ui-reward`, `count`, `go`. Sound starts after the first touch, click or key. Follows `settings` volume, music, effects, ambience; `captions` shows important sounds as `caption {text}`.
