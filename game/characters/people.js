@@ -8,11 +8,16 @@ export const url = name => BASE + name;
 const TYPES = {5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array}, SIZE = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4};
 const NAMES = {POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', JOINTS_0: 'aJoint', WEIGHTS_0: 'aWeight', _KIND: 'aKind', _BUILD_0: 'aHeavy', _BUILD_1: 'aSlim', _BUILD_2: 'aStrong'};
 
+/** A file of ours as an ArrayBuffer. The hosted site keeps models and movements in gzip, see scripts/pack.mjs. */
+export async function bytes(address) {
+  const response = await fetch(address);
+  if (!response.ok) throw Error(address.split('/').pop() + ' ' + response.status);
+  const b = await response.arrayBuffer(), v = new Uint8Array(b, 0, Math.min(2, b.byteLength));
+  return v[0] === 0x1f && v[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b;
+}
 /** Reads our own quantised GLB files (tools/people/glb.py): {extras, parts: {name: {attributes, levels, extras, box}}}. */
 export async function readGlb(name) {
-  const response = await fetch(url(name));
-  if (!response.ok) throw Error(name + ' ' + response.status);
-  const buffer = await response.arrayBuffer(), v = new DataView(buffer), n = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, n))), base = 28 + n, parts = {}, shared = new Map();
+  const buffer = await bytes(url(name)), v = new DataView(buffer), n = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, n))), base = 28 + n, parts = {}, shared = new Map();
   const view = i => ({at: base + (j.bufferViews[i].byteOffset ?? 0), length: j.bufferViews[i].byteLength, stride: j.bufferViews[i].byteStride});
   const flat = i => { const a = j.accessors[i], w = view(a.bufferView); return new TYPES[a.componentType](buffer, w.at + (a.byteOffset ?? 0), a.count * SIZE[a.type]); };
   const attribute = i => {
@@ -28,9 +33,10 @@ export async function readGlb(name) {
   }
   return {extras: j.extras ?? {}, parts};
 }
-const pictures = new T.ImageBitmapLoader().setOptions({premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
-export async function picture(name, {wrap = T.ClampToEdgeWrapping} = {}) {
-  const t = new T.Texture(await pictures.loadAsync(url(name)));
+const plain = {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}, pictures = new T.ImageBitmapLoader().setOptions(plain), smaller = new T.ImageBitmapLoader().setOptions({...plain, resizeWidth: 512, resizeHeight: 512, resizeQuality: 'high'});
+/** `half`: 512 instead of 1024 texels a side, a quarter of the memory. */
+export async function picture(name, {wrap = T.ClampToEdgeWrapping, half = false} = {}) {
+  const t = new T.Texture(await (half ? smaller : pictures).loadAsync(url(name)));
   t.flipY = false; t.wrapS = t.wrapT = wrap; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true;
   return t;
 }

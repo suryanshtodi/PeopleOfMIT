@@ -7,7 +7,7 @@ import {spots} from '../../shared/seats.mjs';
 import {Figure} from './figure.js';
 import {decode, encode, hash} from './looks.js';
 import {U} from './materials.js';
-import {url} from './people.js';
+import {bytes, url} from './people.js';
 import {ROW} from './rig.js';
 
 /** Most people at once, and the share of a real crowd that shows up: a lively campus, not a full one. Phones get fewer still. */
@@ -55,7 +55,7 @@ async function bake(kit) {
 
 /** Paths and the places to stand from tools/people/walks.mjs. */
 async function ways() {
-  const b = await (await fetch(url('walks.bin'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), d = new Int16Array(b, 4 + n); let o = 0;
+  const b = await bytes(url('walks.bin')), n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), d = new Int16Array(b, 4 + n); let o = 0;
   const read = count => { const p = new Float32Array(count * 4), s = new Float32Array(count); for (let i = 0; i < count; i++, o += 4) { p[i * 4] = d[o] / 10; p[i * 4 + 1] = d[o + 1] / 100; p[i * 4 + 2] = d[o + 2] / 10; p[i * 4 + 3] = d[o + 3] / 10; } for (let i = 1; i < s.length; i++) { const a = (i - 1) * 4, e = i * 4; s[i] = s[i - 1] + Math.hypot(p[e] - p[a], p[e + 2] - p[a + 2]); } return {p, s, n: count, len: s[s.length - 1]}; };
   const cat = id => id === 'sp' || id === 'fc1' || id === 'fc2' ? 'hub' : place(id)?.cat ?? 'shop';
   const routes = j.routes.map(([a, b, w, n], i) => ({...read(n), i, w, from: cat(a), to: cat(b)})), groups = j.groups.map(id => { const q = read(1).p; return {id, cat: cat(id), x: q[0], y: q[1], z: q[2], room: q[3]}; }).filter(g => Math.hypot(g.x, g.z) > 9.2);      // nobody stands where new students arrive

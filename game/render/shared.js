@@ -174,15 +174,24 @@ float mVis=mSkyVis(mWp,mNw);
 if(mLampP.w>0.){
   ivec2 mc=ivec2(floor((mWp.xz-mLampP.xy)*mLampP.z));
   if(all(greaterThanEqual(mc,ivec2(0)))&&all(lessThan(mc,ivec2(64)))){
+#ifdef MIT_LEAN // lamps without a mirrored highlight: a full light in this loop costs Intel chips 5 ms, even by day
+    vec3 mLamp=vec3(0.),mLn=inverseTransformDirection(geometryNormal,viewMatrix);
+#endif
     for(int k=0;k<MIT_LN;k++){
       uint id=texelFetch(mLampG,ivec2(mc.x*2+(k>>2),mc.y),0)[k&3];if(id==0u)break;
       vec4 la=texelFetch(mLampD,ivec2(0,int(id)),0),lb=texelFetch(mLampD,ivec2(1,int(id)),0);
       vec3 l=la.xyz-mWp;float d2=dot(l,l),q=d2/(la.w*la.w);if(q>=1.)continue;
       l*=inversesqrt(d2);q=1.-q*q;
       directLight.color=lb.rgb*(q*q*mLampP.w/(d2+MIT_LS))*mix(1.,smoothstep(-.05,.45,lb.w<0.?-l.y:l.y),abs(lb.w));
+#ifdef MIT_LEAN
+      mLamp+=directLight.color*saturate(dot(mLn,l));
+    }
+    reflectedLight.directDiffuse+=mLamp*BRDF_Lambert(material.diffuseColor);
+#else
       directLight.direction=normalize((viewMatrix*vec4(l,0.)).xyz);
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
+#endif
   }
 }
 #endif
@@ -205,6 +214,11 @@ if(mLampP.w>0.){
   radiance*=mix(.3,1.,smoothstep(.0,.7,mVis))*min(mAmb.x,1.3);
 #endif
 `;
+  // Rough surfaces mirror nearly the average sky, which is already at hand.
+  C.lights_fragment_maps=C.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',`#ifdef MIT_LEAN
+  if(material.roughness>.5)radiance+=iblIrradiance*RECIPROCAL_PI;else
+#endif
+  radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );`);
   C.lights_fragment_end+='\nmAmbLum=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,vec3(.2126,.7152,.0722));\n';
 }
 // Every material receives the shared uniforms, also materials that set their own onBeforeCompile later.

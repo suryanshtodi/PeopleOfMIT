@@ -2,12 +2,13 @@
 import * as T from 'three';
 import {G} from '../render/shared.js';
 import {run} from './jobs.js';
+import {unpackGround} from './pack.js';
 
 const base=new URL('../../public/world/',import.meta.url).href;
 export async function createGroundmap(){
   const M={ok:false,kinds:['grass'],kind:()=>'grass',height:()=>0,texture:null};
   try{
-    const info=await (await fetch(base+'ground.json')).json(),m=info.map,buf=await run('gunzip',[base+m.f+'?'+m.b]),w=m.w,h=m.h;
+    const info=await (await fetch(base+'ground.json')).json(),m=info.map,w=m.w,h=m.h,buf=unpackGround(await run('gunzip',[base+m.f+'?'+m.b]),w,h);
     const kind=new Uint8Array(buf,0,w*h),high=new Int16Array(w*h%2?buf.slice(w*h):buf,w*h%2?0:w*h,w*h),x0=m.e0,z0=-(m.n0+h),green=info.kinds.map(k=>k==='grass'?1:k==='lawn_short'?.45:k==='forest'?.75:0);
     // r height, g how grassy: 1 wild, .45 mown. Rows run north to south, like z.
     const half=T.DataUtils.toHalfFloat,data=new Uint16Array(w*h*2);

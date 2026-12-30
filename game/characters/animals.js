@@ -1,7 +1,7 @@
 // Dogs and cats: same drawing as people, own skeleton and clips.
 import * as T from 'three';
 import {Body, Pose, Skeleton, loadClips} from './rig.js';
-import {picture, readGlb, url} from './people.js';
+import {bytes, picture, readGlb, url} from './people.js';
 import {hash} from './looks.js';
 
 const smooth = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -14,7 +14,7 @@ const CLIP = {idle: 'idle', walk: 'idle', sit: 'sit', sleep: 'sleep', scratch: '
 export function animals(people) {
   let kit = null;
   return () => kit ??= (async () => {
-    const clips = {}, [dog, cat, map] = await Promise.all([readGlb('dog.glb'), readGlb('cat.glb'), picture('fur.webp'), loadClips(url('animals.bin'), clips)]);
+    const clips = {}, [dog, cat, map] = await Promise.all([readGlb('dog.glb'), readGlb('cat.glb'), picture('fur.webp'), loadClips(bytes(url('animals.bin')), clips)]);
     const one = (glb, name) => ({skeleton: new Skeleton(glb.extras), box: glb.extras.box, names: glb.extras.names, part: people.addPart(glb.parts[name], 'fur', 'fur', {map, tex: [1, 0, name === 'cat' ? 1 : 0, 1], side: T.DoubleSide})});
     return {dog: one(dog, 'dog'), cat: one(cat, 'cat'), clips};
   })();

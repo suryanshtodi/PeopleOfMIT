@@ -36,7 +36,11 @@ vM=uv/256.;vL=layer;vTint=vec4(pow(color.rgb,vec3(2.2)),color.a);vNo=normalize(m
 const FRAG_PARS=/*glsl*/`
 varying vec2 vM;varying vec4 vTint;varying vec3 vNo;flat varying float vL;
 uniform float mFade;
+#ifdef MIT_FADE // only while a piece changes its level: a shader that can discard stops the card from skipping hidden surfaces
 #define M_FADE if(mFade!=1.){float fd=mIGN(gl_FragCoord.xy);if(mFade<1.?fd>=mFade:fd<mFade-1.)discard;}
+#else
+#define M_FADE
+#endif
 // tangent frame in world axes from screen derivatives of position and texture coordinates
 mat3 mFrame(vec3 n,vec2 m){vec3 a=dFdx(vRel),b=dFdy(vRel);vec2 s=dFdx(m),t=dFdy(m);vec3 p=cross(b,n),q=cross(n,a),X=p*s.x+q*t.x,Y=p*s.y+q*t.y;float k=inversesqrt(max(max(dot(X,X),dot(Y,Y)),1e-12));return mat3(X*k,Y*k,n);}
 `;
@@ -64,12 +68,14 @@ vec2 mRipple(vec2 p,vec2 px){vec2 s=vec2(0.);float seen=smoothstep(.055,.012,max
     s+=o/d*cos(w)*exp(-abs(w)*.55)*(1.-t)*smoothstep(.5,.3,d);}
   return s*mWet.y*seen;}
 `;
-const arr=(name,f)=>`const float ${name}[33]=float[33](${MATS.map((m,i)=>(+f(m,i)).toFixed(5)).join(',')});\n`;
+
 
 export function createMaterials(tex){
   const U={mA:{value:tex.albedo},mB:{value:tex.detail}};
-  const tables=arr('M_RATE',m=>(tex.info[m]?.repeat||32)/64)+arr('M_STO',m=>tex.info[m]?.stoch||0)+arr('M_PUD',m=>tex.info[m]?.puddle||0)+arr('M_WEAR',m=>WEAR[m]||0)+arr('M_SOAK',m=>SOAK[m]??.5)+arr('M_MET',m=>METAL[m]||0);
-  const SOLID_PARS=FRAG_PARS+RIPPLE+tables+/*glsl*/`
+  // What a layer needs travels with the triangle. Tables in the fragment shader cost Intel chips a quarter of the frame.
+  const rate=m=>(tex.info[m]?.repeat||32)/64,k0={value:MATS.map(m=>new T.Vector4(rate(m),tex.info[m]?.stoch||0,tex.info[m]?.puddle||0,WEAR[m]||0))},k1={value:MATS.map(m=>new T.Vector2(SOAK[m]??.5,METAL[m]||0))};
+  const KIND_VERT='uniform vec4 mKind0[33];uniform vec2 mKind1[33];flat varying vec4 vK0;flat varying vec2 vK1;\n',KIND_FRAG='flat varying vec4 vK0;flat varying vec2 vK1;\n#define M_RATE vK0.x\n#define M_STO vK0.y\n#define M_PUD vK0.z\n#define M_WEAR vK0.w\n#define M_SOAK vK1.x\n#define M_MET vK1.y\n';
+  const SOLID_PARS=FRAG_PARS+RIPPLE+KIND_FRAG+/*glsl*/`
 uniform mediump sampler2DArray mA,mB;
 uniform highp sampler2D mGround;
 #ifdef MIT_SSR
@@ -83,9 +89,9 @@ int L=int(vL+.5);vec3 Nw=normalize(vNo),Wp=vRel+cameraPosition;float far=length(
 vec2 m=vM;
 if((L==${id.clay_tile}||L==${id.sheet_metal})&&Nw.y>.12&&Nw.y<.9995){vec2 d=normalize(Nw.xz);m=vec2(dot(Wp.xz,vec2(-d.y,d.x)),-dot(Wp.xz,d)/Nw.y);} // courses follow the slope
 mat3 F=mFrame(Nw,m);
-vec2 q=m*M_RATE[L],gx=dFdx(q),gy=dFdy(q);vec4 A,B;
+vec2 q=m*M_RATE,gx=dFdx(q),gy=dFdy(q);vec4 A,B;
 #ifdef MIT_STOCHASTIC
-if(M_STO[L]>.5&&dot(gx,gx)+dot(gy,gy)<.04){ // two shifted copies chosen by slow noise, so no repeat is ever recognisable
+if(M_STO>.5&&dot(gx,gx)+dot(gy,gy)<.04){ // two shifted copies chosen by slow noise, so no repeat is ever recognisable
   float k=textureLod(mNoise,q*.043,0.).r*9.,f=fract(k),i=floor(k);vec2 a=sin(vec2(3.1,7.3)*i),b=sin(vec2(3.1,7.3)*(i+1.));
   if(f<.12||f>.88){a=f<.5?a:b;A=textureGrad(mA,vec3(q+a,L),gx,gy);B=textureGrad(mB,vec3(q+a,L),gx,gy);}
   else{vec4 A0=textureGrad(mA,vec3(q+a,L),gx,gy),A1=textureGrad(mA,vec3(q+b,L),gx,gy);
@@ -98,7 +104,7 @@ vec3 base=vTint.rgb;
 if((L==${id.grass}||L==${id.laterite}||L==${id.forest_floor})&&far<150.&&mGroundP.w>0.){ // lawn and soil grow into each other, by map, slope and chance, instead of along triangle edges
   vec3 w=texture(mNoise,Wp.xz/2.3).rgb;float c=w.r*.45+w.g*.25+texture(mNoise,Wp.xz/.61+.2).g*.30-.5,g=textureLod(mGround,(Wp.xz+(w.rg-.5)*1.1-mGroundP.xy)*mGroundP.zw,0.).g;bool soil=L==${id.laterite};
   float veg=(soil?smoothstep(.13,.42,g+c*.55):smoothstep(-.02,.20,g+c*.30))*smoothstep(.52,.74,Nw.y+c*.30),k=(soil?veg:1.-veg)*(1.-smoothstep(110.,150.,far));
-  if(k>.004){int O=soil?${id.grass}:${id.laterite};vec2 s=M_RATE[O]/vec2(M_RATE[L]);A=mix(A,textureGrad(mA,vec3(q*s,O),gx*s,gy*s),k);B=mix(B,textureGrad(mB,vec3(q*s,O),gx*s,gy*s),k);base=mix(base,soil?vec3(.80,.90,.68):vec3(.60,.72,.66),k);}
+  if(k>.004){int O=soil?${id.grass}:${id.laterite};vec2 s=vec2((soil?${rate('grass').toFixed(5)}:${rate('laterite').toFixed(5)})/M_RATE);A=mix(A,textureGrad(mA,vec3(q*s,O),gx*s,gy*s),k);B=mix(B,textureGrad(mB,vec3(q*s,O),gx*s,gy*s),k);base=mix(base,soil?vec3(.80,.90,.68):vec3(.60,.72,.66),k);}
 }
 vec3 alb=A.rgb*base;vec2 nt=B.xy*2.-1.;float rough=B.z,ao=B.w;
 bool floorish=Nw.y>.7;
@@ -111,7 +117,7 @@ if(L==${id.grass}){alb=mix(alb,alb*vec3(1.32,1.10,.62),smoothstep(.52,.80,n1.g+.
 if(green&&far>180.){vec2 gu=abs((Wp.xz-mGroundP.xy)*mGroundP.zw-.5);float k=smoothstep(180.,520.,far)*smoothstep(.49,.53,max(gu.x,gu.y)); // wooded hills around the campus
   if(k>0.){float t=texture(mNoise,Wp.xz/210.).b*.6+texture(mNoise,Wp.xz/67.+.3).b*.4,c=textureLod(mNoise,Wp.xz/2300.,0.).g;alb=mix(alb,mix(vec3(.030,.058,.017),vec3(.095,.115,.040),smoothstep(.45,.75,c))*(1.55-1.35*t),k*.9);}}
 if(L==${id.asphalt}){float o=smoothstep(.60,.78,n2.r);alb*=1.-.22*o;alb=mix(alb,alb*vec3(1.10,1.03,.97),smoothstep(.5,.85,n1.g)*.5);}
-float open=mOpen(Wp+Nw*.3),wear=M_WEAR[L];
+float open=mOpen(Wp+Nw*.3),wear=M_WEAR;
 #ifndef MIT_FAST
 if(wear>0.&&!floorish&&Nw.y>-.3){ // rain streaks from the parapet, damp and laterite dust at the foot
   float s=texture(mNoise,vec2(W.x*.11,W.y*.006)).g*.62+texture(mNoise,vec2(W.x*.43,W.y*.015)+.4).r*.38;
@@ -123,15 +129,15 @@ if(wear>0.&&!floorish&&Nw.y>-.3){ // rain streaks from the parapet, damp and lat
     alb=mix(alb,vec3(.045,.055,.028),smoothstep(.62,.95,d*n2.g*1.9)*wear*.45);}
 }
 #endif
-float wet=mWet.x*open*(Nw.y<-.2?0.:floorish?1.:.55+.35*n2.r),soak=M_SOAK[L];
+float wet=mWet.x*open*(Nw.y<-.2?0.:floorish?1.:.55+.35*n2.r),soak=M_SOAK;
 alb*=mix(1.,.46,wet*soak);bool earth=L==${id.grass}||L==${id.laterite}||L==${id.forest_floor}||L==${id.sand}; // drinks the rain: darker, hardly glossier, no mirror
 rough=earth?max(mix(rough,.62,wet*.8),.55):mix(rough,rough*(.62-.28*soak),wet);
 float pud=0.;vec2 mPx=fwidth(vRel.xz);
-if(wet>.02&&!earth&&Nw.y>.93&&M_PUD[L]>0.){
-  float lv=wet*M_PUD[L],b=textureLod(mNoise,Wp.xz/13.,0.).r*.62+texture(mNoise,Wp.xz/3.7+.2).g*.38+(1.-ao)*.18;
+if(wet>.02&&!earth&&Nw.y>.93&&M_PUD>0.){
+  float lv=wet*M_PUD,b=textureLod(mNoise,Wp.xz/13.,0.).r*.62+texture(mNoise,Wp.xz/3.7+.2).g*.38+(1.-ao)*.18;
   pud=smoothstep(.69-.20*lv,.755-.20*lv,b)*smoothstep(.25,.6,lv);
   nt*=1.-pud*.96;rough=mix(rough,.03,pud);alb*=1.-.35*pud;
-  rough=mix(rough,.16,.45*wet*(1.-pud)*M_PUD[L]);
+  rough=mix(rough,.16,.45*wet*(1.-pud)*M_PUD);
 #ifndef MIT_FAST
   if(mWet.y>.02&&far<42.)nt+=mRipple(Wp.xz,mPx)*(pud*.42+.10)*(1.-far/42.);
 #endif
@@ -157,12 +163,13 @@ if(mR0<.34&&mNw.y>.7&&length(vRel)<90.){
   vec4 hit=mTrace(vRel,rv,mR0+calm*.16);radiance=mix(radiance,hit.rgb,hit.a*smoothstep(.34,.2,mR0));
 }
 #endif`;
-  const base=(o,obc,key)=>{const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,...o});m.mFade={value:1};m.mitKey=key;m.onBeforeCompile=function(sh){sh.uniforms.mFade=m.mFade;Object.assign(sh.uniforms,U);vertex(sh);obc(sh);};
-    m.fader=()=>{const c=base(o,obc,key);c.name=m.name+'-fade';return c;};return m;};
+  const base=(o,obc,key,fade)=>{const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,...o});m.mFade={value:1};m.mitKey=key;if(fade)m.defines.MIT_FADE='';m.onBeforeCompile=function(sh){sh.uniforms.mFade=m.mFade;Object.assign(sh.uniforms,U);vertex(sh);obc(sh);};
+    m.fader=()=>{const c=base(o,obc,key,true);c.name=m.name+'-fade';return c;};return m;};
 
   const solid=base({shadowSide:T.DoubleSide},sh=>{
+    sh.uniforms.mKind0=k0;sh.uniforms.mKind1=k1;sh.vertexShader=sh.vertexShader.replace('attribute vec4 color;attribute float layer;',()=>KIND_VERT+'attribute vec4 color;attribute float layer;').replace('vL=layer;',()=>'vL=layer;vK0=mKind0[int(layer+.5)];vK1=mKind1[int(layer+.5)];');
     sh.fragmentShader=sh.fragmentShader.replace('void main() {',()=>SOLID_PARS+'void main() {');
-    swap(sh,{'#include <map_fragment>':SOLID,'#include <roughnessmap_fragment>':'float roughnessFactor=clamp(rough,.03,1.);','#include <metalnessmap_fragment>':'float metalnessFactor=M_MET[L];',
+    swap(sh,{'#include <map_fragment>':SOLID,'#include <roughnessmap_fragment>':'float roughnessFactor=clamp(rough,.03,1.);','#include <metalnessmap_fragment>':'float metalnessFactor=M_MET;',
       '#include <normal_fragment_maps>':NORMAL,'#include <lights_fragment_maps>':reflect,
       '#include <aomap_fragment>':'reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=mix(ao,1.,pud);reflectedLight.directDiffuse*=mix(1.,ao,.3);'});
   },'solid');

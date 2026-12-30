@@ -105,7 +105,7 @@
 #ui:has(.going:not([hidden])) .keys{visibility:hidden}#ui:has(.going:not([hidden])) .steps{bottom:calc(var(--sb) + 4.4rem)}
 
 /* First steps: a slip that ticks itself off */
-#ui .steps{position:absolute;right:var(--sr);bottom:calc(var(--sb) + 3.2rem);width:min(17.5rem,70vw);padding:.95rem 1.1rem 1.3rem;background:var(--yellow);pointer-events:auto;animation:ui-slip .4s var(--ease)}
+#ui .steps{position:absolute;right:var(--sr);bottom:calc(var(--sb) + 3.2rem);width:min(17.5rem,70vw);padding:.95rem 1.1rem 1.3rem;background:var(--yellow);pointer-events:none;animation:ui-slip .4s var(--ease)}#ui .steps .btn{pointer-events:auto}
 #ui .steps h2{font:800 1.3rem/1.1 var(--sign);font-stretch:80%}
 #ui .steps li{display:flex;align-items:center;gap:.6rem;margin-top:.55rem;font-size:.92rem;font-weight:600;line-height:1.300}
 #ui .steps kbd+kbd{margin-left:.2em}

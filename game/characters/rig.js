@@ -14,8 +14,9 @@ export function mask(weights, parents) {
   return m;
 }
 
-export async function loadClips(url, into = {}) {
-  const buffer = await (await fetch(url)).arrayBuffer(), n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), all = new Int16Array(buffer, 4 + n);
+/** `file`: an ArrayBuffer or a promise of one. */
+export async function loadClips(file, into = {}) {
+  const buffer = await file, n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), all = new Int16Array(buffer, 4 + n);
   for (const c of head.clips) {
     const moving = new Uint8Array(BONES), k = c.move.length, rest = [];
     for (const b of c.move) moving[b] = 1;

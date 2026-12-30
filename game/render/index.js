@@ -18,7 +18,7 @@ export async function create(ctx){
   r.debug.checkShaderErrors=!!globalThis.game;                 // reading shader logs stops the game; `game` exists only locally and with ?debug
   // where these cards end up anyway: starting there saves the slow first seconds, and the tuner raises it when there is room
   const own=ctx.guard??{},give=t=>amounts(t,own),best=()=>{const t=guess(gpu);return own.limit?.(t)??t;};
-  const start=()=>own.light?.6:!auto?q.scale:tier==='low'&&own.phone?.75:tier==='low'&&/intel/i.test(gpu)?.6:tier==='high'&&/laptop|max-q|mobile/i.test(gpu)?.75:q.scale;
+  const start=()=>own.light?.6:!auto?q.scale:tier==='low'&&own.phone?.65:tier==='low'&&/intel/i.test(gpu)?.65:tier==='high'&&/laptop|max-q|mobile/i.test(gpu)?.75:q.scale;
   const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
   let auto=!TIERS[pref()],tier=auto?best():pref(),load=tier,q=give(tier),scale=start(),busy=null;
   const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
@@ -27,7 +27,7 @@ export async function create(ctx){
   const sun=new T.DirectionalLight(0xffffff,1);sun.name='key light';scene.add(sun,sun.target);sun.matrixAutoUpdate=true;
   let tex=await loadArrays(tier,f=>say(f,'Painting walls and roads')),mats=createMaterials(tex);
   const ground=await createGroundmap(),stream=await createStream(ctx,mats);
-  stream.range=q.range;stream.jobs=q.jobs;
+  stream.range=q.range;stream.groundRange=q.ground??Math.max(1,q.range);stream.jobs=q.jobs;
   let sky,shadows,post,lamps=createLamps(ctx,stream.world.lights,q);
   const sizeOf=()=>{r.setPixelRatio(Math.min(devicePixelRatio||1,q.maxDpr));const c=r.domElement;r.setSize(ctx.width||innerWidth,ctx.height||innerHeight,false);return c;};
   const build=()=>{sizeOf();sky=createSky(ctx,q);shadows=createShadows(ctx,q);post=createPost(ctx,q);post.setScale(scale);};
@@ -76,14 +76,14 @@ export async function create(ctx){
       else{const px={low:256,medium:512,high:1024,ultra:1024};scale=q.scale;setTierDefines(q.defines);
         if(px[load]!==px[t]){const next=await loadArrays(t);tex.albedo.dispose();tex.detail.dispose();tex=next;mats=createMaterials(tex);stream.setMaterials(mats);}
         load=t;sky.dispose();shadows.dispose();post.dispose();passes.clear();build();first=true;scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
-      shadows.force=true;stream.range=q.range;stream.jobs=q.jobs;post.setScale(scale);
+      shadows.force=true;stream.range=q.range;stream.groundRange=q.ground??Math.max(1,q.range);stream.jobs=q.jobs;post.setScale(scale);
       for(const p of parts)await p.setQuality?.(q,soft?null:t);
       if(!soft){post.resize();const flat=warmFlat();sky.update(1/60,performance.now(),clock.hour,Object.assign(wx,clock.weather),0,true);await Promise.all([flat,warmWorld()]);}
       tuner.reset();};
     if(soft)await work();else{busy=work();await busy;busy=null;}
     bus?.emit('quality',{tier,auto,load});
   }
-  const tuner=createTuner({get:()=>({scale,min:q.minScale,tier,top:load}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier,true);}});
+  const tuner=createTuner({low60:!!own.phone,get:()=>({scale,min:q.minScale,tier,top:load}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier,true);}});
   for(const [name,path,fn] of [['plants','../world/plants.js','createPlants'],['grass','../world/grass.js','createGrass'],['signs','../world/signs.js','createSigns'],['weather','./weather.js','createWeather']]){
     const p=await optional(path,fn,ctx,{q,tier,stream,ground,G,gfx});if(p){extra[name]=p;parts.push(p);gfx[name]=p;}
   }

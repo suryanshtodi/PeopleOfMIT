@@ -59,7 +59,7 @@ void main(){vec2 u=uv;vec4 s=textureLod(tC,u,0.);vec3 c=s.rgb;
   c*=textureLod(tE,vec2(.5),0.).r*uP.z;
   { // the eye opens up a little where it looks into shade; neighbours across a brightness edge do not count
     const vec3 W=vec3(.2126,.7152,.0722);float e=textureLod(tE,vec2(.5),0.).r*uP.z,l0=log(max(dot(c,W),1e-4)),s=l0*.6,w=.6;
-    for(int i=0;i<5;i++){vec2 d=i==0?vec2(0.):i==1?vec2(1.3,.5):i==2?vec2(-.5,1.3):i==3?vec2(-1.3,-.5):vec2(.5,-1.3);float l=log(max(dot(textureLod(tL,u+d*pxL,0.).rgb,W)*e,1e-4)),k=exp(-(l-l0)*(l-l0)*.45);s+=l*k;w+=k;}
+    for(int i=0;i<NEAR;i++){vec2 d=i==0?vec2(0.):i==1?vec2(1.3,.5):i==2?vec2(-.5,1.3):i==3?vec2(-1.3,-.5):vec2(.5,-1.3);float l=log(max(dot(textureLod(tL,u+d*pxL,0.).rgb,W)*e,1e-4)),k=exp(-(l-l0)*(l-l0)*.45);s+=l*k;w+=k;}
     c*=exp(clamp((log(uLoc.y)-s/w)*uLoc.x,0.,.95));}
   vec2 v=(u-.5)*vec2(1.,.82);c*=mix(1.,smoothstep(.98,.18,length(v)*1.05),uP.w);
   c*=uTint;c=tone(c);
@@ -91,7 +91,7 @@ export function createPost(ctx,q){
   const pShaft=q.shafts&&new Pass(SHAFT,{tH:{value:null},uCam:{value:cam},mShadow:G.mShadow,mShMat:G.mShMat,mShC:G.mShC,mShP:G.mShP,uInv:{value:new T.Matrix4()},uEye:{value:new T.Vector3()},uL:{value:new T.Vector3()},uC:{value:new T.Color()},uDens:{value:0},uSkip:{value:0}});
   const pDown=new Pass(DOWN,{t:{value:null},px:{value:v2()},uFirst:{value:0}}),pUp=new Pass(UP,{t:{value:null},tB:{value:null},px:{value:v2()},uMix:{value:.5}});
   const pEx=new Pass(EXPO,{t:{value:null},tP:{value:null},uX:{value:new T.Vector4()},uRate:{value:1}});
-  const pF=new Pass((q.ao?'#define M_AO\n':'')+(q.shafts?'#define M_SHAFT\n':'')+FINAL,{tC:{value:null},tB:{value:null},tA:{value:null},tH:{value:null},tE:{value:null},tS:{value:null},tL:{value:null},pxL:{value:v2()},uLoc:{value:v2()},uP:{value:new T.Vector4()},uG:{value:new T.Vector4()},uV:{value:new T.Vector4()},uTint:{value:P.grade.tint},uLift:{value:P.grade.lift},px:{value:v2()},uTime:G.mTime});
+  const pF=new Pass(`#define NEAR ${q.defines.MIT_FAST?3:5}\n`+(q.ao?'#define M_AO\n':'')+(q.shafts?'#define M_SHAFT\n':'')+FINAL,{tC:{value:null},tB:{value:null},tA:{value:null},tH:{value:null},tE:{value:null},tS:{value:null},tL:{value:null},pxL:{value:v2()},uLoc:{value:v2()},uP:{value:new T.Vector4()},uG:{value:new T.Vector4()},uV:{value:new T.Vector4()},uTint:{value:P.grade.tint},uLift:{value:P.grade.lift},px:{value:v2()},uTime:G.mTime});
   const pFX=new Pass(FXAA,{t:{value:null},px:{value:v2()},uSharp:{value:.12},uAA:{value:1}});
   const pDof=new Pass(DOF,{tC:{value:null},tH:{value:null},uF:{value:new T.Vector4()},px:{value:v2()},uCam:{value:cam}});
   const free=()=>{for(const t of [rt,half,ao,ao2,shaft,ldr,dofRT,...mips,...ups])t?.dispose();rt?.depthTexture?.dispose();mips=[];ups=[];dofRT=null;};

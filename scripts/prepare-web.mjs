@@ -3,6 +3,7 @@ import {readFile,writeFile,mkdir,readdir,lstat,rm} from 'node:fs/promises';
 import {resolve,dirname,relative,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {assets,FOLDERS,HOSTED_GAME,LANDING,isPublicFile} from './web-assets.mjs';
+import {packGround,packMesh,packModel} from './pack.mjs';
 
 const out=resolve('.web-assets'),ledger='.wrangler/web-assets.json';
 const files=new Map();
@@ -73,12 +74,20 @@ await mkdir(dirname(ledger),{recursive:true});
 await writeFile(ledger,JSON.stringify([...new Set([...stale,...files.keys()])]));
 for(const name of stale)await rm(resolve(out,name));
 
+// World and people files are packed tighter here than they lie in the project; the game reads both forms.
+const packed=new Map(),map=files.has('public/world/ground.json')?JSON.parse(await readFile(files.get('public/world/ground.json'),'utf8')).map:null;
+{ const queue=[...files].filter(([name])=>/^public\/world\/(pieces|ground)\/.*\.mesh$|^public\/world\/groundmap\.bin$|^public\/models\/(people|vehicles)\/.*\.(glb|bin)$/.test(name));let before=0,after=0;
+  await Promise.all(Array.from({length:6},async()=>{for(let job;job=queue.pop();){
+    const [name,source]=job,own=await readFile(source),small=name.endsWith('.mesh')?await packMesh(own):name.endsWith('groundmap.bin')?map?await packGround(own,map.w,map.h):own:await packModel(own);
+    packed.set(name,small);before+=own.length;after+=small.length;}}));
+  if(packed.size)console.log('Packed '+packed.size+' world and people files: '+(before/1048576).toFixed(1)+' to '+(after/1048576).toFixed(1)+' MiB'); }
+
 const hashes=new Set();
 let size=0;
 for(const [name,source] of files){
   const path=resolve(out,name);
   if(!path.startsWith(out+sep))throw Error(name);
-  let bytes=await readFile(source);
+  let bytes=packed.get(name)??await readFile(source);
   if(name==='index.html')bytes=Buffer.from(bytes.toString().replaceAll('href="/"','href="/play"').replaceAll('href="/home"','href="/"'));
   if(name==='play.html')bytes=Buffer.from(bytes.toString().replace('<body>','<body data-hosted>').replace('href="/home"','href="/"'));
   if(name==='play.html'&&HOSTED_GAME==='new'){

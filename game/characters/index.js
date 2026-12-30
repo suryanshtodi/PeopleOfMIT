@@ -1,7 +1,7 @@
 // People and animals of the campus: players, mission actors, the avatar of the wardrobe and the crowd.
 import * as T from 'three';
 import {passenger} from '../../shared/buggy.mjs';
-import {createPeople, readGlb, picture, url} from './people.js';
+import {bytes, createPeople, readGlb, picture, url} from './people.js';
 import {Figure} from './figure.js';
 import {B, Skeleton, loadClips} from './rig.js';
 import {GESTURES} from './gestures.js';
@@ -17,7 +17,8 @@ export async function create(ctx) {
   const people = createPeople(ctx), zoo = animals(people), kit = {skeletons: {}, clips: {}}, store = new Map();
   const once = (key, make) => { if (!store.has(key)) store.set(key, make()); return store.get(key); };
   const body = sex => once('body-' + sex, async () => {
-    const [glb, map, fine, mask, limbs] = await Promise.all([readGlb(`body-${sex}.glb`), picture(`skin-${sex}-head.webp`), picture(`skin-${sex}-fine.webp`), picture(`skin-${sex}-mask.webp`), picture(`skin-${sex}-limbs.webp`)]);
+    const half = ctx.gfx?.tier === 'low', skin = part => picture(`skin-${sex}-${part}.webp`, {half});
+    const [glb, map, fine, mask, limbs] = await Promise.all([readGlb(`body-${sex}.glb`), skin('head'), skin('fine'), skin('mask'), skin('limbs')]);
     kit.skeletons[sex] = new Skeleton(glb.extras);
     return {head: people.addPart(glb.parts.head, 'skin', 'skin', {face: true, map, fine, mask, tex: [1, glb.extras.eye[0][1], 0, 1], defines: {P_FACE: 1}, side: T.DoubleSide}), limbs: people.addPart(glb.parts.limbs, 'skin', 'skin', {map: limbs, defines: {P_LIMBS: 1}}), solid: people.addPart(glb.parts.proxy, 'skin', 'skin', {map: limbs})};
   });
@@ -134,8 +135,8 @@ export async function create(ctx) {
     return api;
   }
 
-  await Promise.all([body('m'), body('f'), loadClips(url('clips.bin'), kit.clips), outfit(encode({body: 'm', hair: '1'})), outfit(encode({body: 'f', hair: '4'})).catch(error => console.warn('Clothes: ' + error.message))]);
-  loadClips(url('emotes.bin'), kit.clips).catch(error => console.warn('Emotes: ' + error.message));
+  await Promise.all([body('m'), body('f'), loadClips(bytes(url('clips.bin')), kit.clips), outfit(encode({body: 'm', hair: '1'})), outfit(encode({body: 'f', hair: '4'})).catch(error => console.warn('Clothes: ' + error.message))]);
+  loadClips(bytes(url('emotes.bin')), kit.clips).catch(error => console.warn('Emotes: ' + error.message));
   for (const name of Object.keys(GESTURES)) kit.clips[name] = kit.clips.idle;
   let crowd = null, strays = null, full = 1;
   createCrowd({ctx, people, kit, Avatar, random, covered, stage: () => showcase}).then(c => { crowd = c; c.level = full; strays = createStrays(ctx, actor, c.groups); }).catch(error => console.warn('Crowd: ' + error.message));

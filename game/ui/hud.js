@@ -102,7 +102,7 @@ export function createHud(ui) {
     if (!p || /^Near |^MIT Manipal$/.test(name) || arrived.id === p.id && performance.now() - arrived.at < 90000) return;
     arrived = {id: p.id, at: performance.now()};
     say(arriveName, p.name);
-    say(arriveLine, placeKind(p));
+    const kind = placeKind(p); say(arriveLine, kind === p.name ? '' : kind);
     place.classList.remove('old');
     place.classList.add('new');
     clearTimeout(arriveTimer);

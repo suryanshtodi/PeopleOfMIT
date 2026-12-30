@@ -25,6 +25,8 @@ export function createWheel(ui) {
       svg.setAttribute('viewBox', '-200 -200 400 400'); svg.setAttribute('aria-hidden', 'true');
       const at = (r, a) => (Math.sin(a) * r).toFixed(1) + ' ' + (-Math.cos(a) * r).toFixed(1);
       svg.innerHTML = Array.from({length: n}, (_, i) => { const a = (i - .5) * step + .012, b = (i + .5) * step - .012; return `<path data-i="${i}" class="${i % 2 ? 'odd' : ''} ${list[i] ? '' : 'none'}" d="M${at(104, a)}L${at(194, a)}A194 194 0 0 1 ${at(194, b)}L${at(104, b)}A104 104 0 0 0 ${at(104, a)}z"/>`; }).join('');
+      // The whole stone answers, not only its word.
+      svg.addEventListener('click', e => { const i = e.target.dataset?.i; if (i !== undefined) run(Number(i)); });
       ring.append(svg, ...list.map((e, i) => { const a = i * step, b = h('button.wheelitem', {role: 'menuitem', class: i % 2 ? 'odd' : '', data: {i}, onclick: () => run(i), onfocus: () => pick(i), onpointerenter: () => pick(i)}, input.device === 'keyboard' && h('small', {}, String(i + 1)), e.name); b.style.left = 50 + Math.sin(a) * 37.2 + '%'; b.style.top = 50 - Math.cos(a) * 37.2 + '%'; return b; }));
       const f = hub.querySelector('.flip>span'); if (f) f.textContent = `${page + 1} of ${pages.length}`;
       pick(-1);

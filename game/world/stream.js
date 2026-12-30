@@ -10,7 +10,7 @@ const getJson=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);re
 export async function createStream(ctx,mats){
   const root=new T.Group();root.name='world';root.matrixAutoUpdate=false;ctx.scene.add(root);
   const items=[],byName=new Map(),shown=new Set(),fades=[],ready=[],hooks={show:[],hide:[]};
-  const S={root,items,world:{pieces:[],lights:[],signs:[],spots:[]},version:0,range:1,jobs:6,hooks,busy:0,triangles:0,bytes:0,flat:null};
+  const S={root,items,world:{pieces:[],lights:[],signs:[],spots:[]},version:0,range:1,groundRange:1,jobs:6,hooks,busy:0,triangles:0,bytes:0,flat:null};
   const pool={};
 
   const add=(list,dir,kind,ranges)=>{for(const p of list){const lods=p.lods||[p];
@@ -79,7 +79,7 @@ export async function createStream(ctx,mats){
     const wants=[];
     for(const it of items){
       const d=it.d=dist(it);let w=-1;
-      for(let k=0;k<it.lods.length;k++){const r=it.ranges[k]*(it.kind==='piece'?S.range:Math.max(1,S.range))*(it.cur>=0&&it.cur<=k?1.08:1);if(d<r){w=k;break;}}
+      for(let k=0;k<it.lods.length;k++){const r=it.ranges[k]*(it.kind==='piece'?S.range:S.groundRange)*(it.cur>=0&&it.cur<=k?1.08:1);if(d<r){w=k;break;}}
       it.want=w;
       if(w<0){if(it.cur>=0)show(it,-1);}
       else if(it.cur!==w){

@@ -1,9 +1,10 @@
 // Fetches and unpacks world meshes and textures away from the main thread.
+import {unpackMesh} from './pack.js';
 async function mesh(url,solid){
   const res=await fetch(url);if(!res.ok)throw Error(res.status+' '+url);
   const buf=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const v=new DataView(buf);if(v.getUint32(0,true)!==0x3154494d)throw Error('not a mesh: '+url);
-  const n=v.getUint32(4,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,n))),at=8+n;
+  const n=v.getUint32(4,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,n))),at=8+n;unpackMesh(buf,head,at);
   // tight bounds per draw group, in normalised units
   for(const g of head.groups){const p=new Uint16Array(buf,at+g.off[0],g.nv*4),lo=[65535,65535,65535],hi=[0,0,0];
     for(let i=0;i<p.length;i+=4)for(let k=0;k<3;k++){const q=p[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q;}
