@@ -3,7 +3,7 @@
 Positions are deterministic. Run after terrain (needs groundmap.bin). Rerun after buildings change: porches and steps
 that modellers add outside a footprint are read from world/.meta so nothing grows through them.
 """
-from math import atan2, cos, degrees, hypot, pi, sin, sqrt
+from math import atan2, cos, degrees, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 import base64, gzip, json, sys
 import numpy as np
@@ -88,6 +88,18 @@ class Field:
         return n0
 
 
+# Ground in front of the name wall of each gate: road centre and direction as in gates.py, then the wall's x range beside the road.
+GATE_WALLS = [((-189.9, 618.3), 5.2, 6.5, 16), ((-272., -512.6), -23.3, 5, 14), ((-204.5, -63.1), 4.7, 4, 8), ((-269.6, -283.6), -31.8, 8.5, 16.5), ((90.6, 787.), -82.1, 4, 8)]
+
+
+def gate_views():
+    out = []
+    for (e, n), deg, x0, x1 in GATE_WALLS:
+        c, s = cos(radians(deg-90)), sin(radians(deg-90))
+        out.append(Polygon([(e+x*c-y*s, n+x*s+y*c) for x, y in ((x0, .5), (x0-3, -14), (x1, -14), (x1, .5))]))
+    return out
+
+
 def forbidden():
     """(for trees, for shrubs, for hedges): paving, footprints with a margin, forecourts, courts and modelled steps."""
     P = roads.paving()
@@ -107,7 +119,7 @@ def forbidden():
     ring = Point(0, 0).buffer(place.RING_OUT)
     garden = sh.union_all([place.GARDEN.buffer(1), place.POOL.buffer(9), LineString([place.garden_at(-8), place.garden_at(92)]).buffer(11.5, cap_style='flat'),      # laid out by hand below
                            LineString([(-235, -273), place.garden_at(0)]).buffer(8, cap_style='flat')])      # nothing in front of the temple
-    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(1.2), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7), place.PARK_LOW, Polygon([place.park(*w) for w in ((-111, 6.5), (-111, 29), (-93, 29), (-93, 6.5))])]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
+    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(1.2), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7), place.PARK_LOW, *gate_views(), Polygon([place.park(*w) for w in ((-111, 6.5), (-111, 29), (-93, 29), (-93, 6.5))])]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
     out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d), doors.buffer(e)]) for a, b, c, d, e in ((1., 3.2, 1.3, 2.2, 6), (.55, 2.6, .5, 1.5, 2.6), (.18, 2.6, .25, 1.2, 2.6))]      # doors stay open to the view
     for g in out:
         sh.prepare(g)

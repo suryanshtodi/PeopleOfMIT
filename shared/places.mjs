@@ -63,7 +63,7 @@ export const PLACES = [
   P('pool', 'Pool', 'Swimming Pool', 'sports', -112, -29, 24, 'West of the plaza.'),
 
   P('temple', 'Temple', 'Sri Venugopala Temple', 'sight', -235, -273, 24, 'Krishna temple with a golden shell and a tall tower. Shoes off, voices low.', {quiet: true}),
-  P('temple-garden', 'Garden', 'Temple Garden', 'sight', -206, -214, 42, 'Two elephants, a stepped water channel and rows of mast trees.'),
+  P('temple-garden', 'Garden', 'Temple Garden', 'sight', -203, -215, 42, 'Two elephants, a stepped water channel and rows of mast trees.'),
   P('temple-run', 'Temple Run', 'Temple Run', 'sight', 249, 48, 40, 'The forest footpath between Food Court 1 and Blocks 16, 17 and 18. It drops about 17 metres, and mornings go uphill.',
     {path: [[118, 3], [161, -5], [231, -44], [249, -48], [266, -8], [278, 23], [301, 56], [322, 66]]}),
 

@@ -25,6 +25,19 @@ test('every mission starts on free ground and its goals can be stood on', () => 
   for (const bad of ['nothing', 'temple-run', 'temple-run.ab9', 'perm-time.16.moon', 'buggy-shift.x', 'perm-time.16.constructor']) assert.equal(openRun(bad, T), null, bad);
 });
 
+test('every block is one home, and each of its doors counts', () => {
+  assert.equal(HOMES.length, 23);
+  assert.deepEqual(HOMES.map(h => h.id), Array.from({length: 23}, (_, i) => String(i + 1)));
+  assert.equal(new Set(HOMES.map(h => h.label)).size, 23);
+  assert.ok(HOMES.find(h => h.id === '21').doors.length >= 2, 'Block 21 has two doors');
+  for (const h of HOMES) for (const d of h.doors) {
+    const run = openRun(`perm-time.${h.id}.sp`, T);
+    trackRun(run, d.x + 30, d.z, T + 1000);
+    trackRun(run, d.x, d.z, T + 2000);
+    assert.equal(run.done, T + 2000, `${h.label} at ${d.x}, ${d.z}`);
+  }
+});
+
 test('sixteen drivers get their own buggy', () => {
   const all = [];
   for (let i = 0; i < 16; i++) { const p = createPlayer({x: 0, y: .6, z: 0, yaw: 0}, T); if (act(p, 'mission:buggy-shift', T, all)) all.push(p); }

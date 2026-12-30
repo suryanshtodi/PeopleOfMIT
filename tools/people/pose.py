@@ -25,7 +25,7 @@ def rims(v, F, held=None, rounds=30):
     for _ in range(14): d = A @ d; d[on] = move[on]
     return v + d
 
-STAND = dict(tee=(.003, .015), shirt=(.008, .014), kurta=(.009, .015), kurti=(.009, .014), hoodie=(.013, .021))      # how far a sleeve may stand off the arm: at the shoulder, at the cuff
+STAND = dict(tee=(.004, .018), shirt=(.008, .014), kurta=(.009, .015), kurti=(.009, .014), hoodie=(.013, .021))      # how far a sleeve may stand off the arm: at the shoulder, at the cuff
 def hug(v, F, S, sex, kind):
     """Sleeves lie on the arm: with the arm hanging down, loose cloth over the shoulder looks like a pad."""
     import bake

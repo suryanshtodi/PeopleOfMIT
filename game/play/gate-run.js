@@ -8,7 +8,8 @@ const WORTH = [0, 100, 230, 390, 580, 800], MOST = 5, PICK = .55, HAND = .98;
 const FOOD = ['biryani', 'shawarma', 'pizza', 'momos', 'dosa'];
 
 export async function create(run) {
-  const {kit, ctx, home} = run, {player, cam, clock, input} = ctx, goal = run.goals[0], door = {x: goal.x, y: goal.y, z: goal.z}, from = {x: player.state.x, y: player.state.y, z: player.state.z};
+  const {kit, ctx, home} = run, {player, cam, clock, input} = ctx, goal = run.goals[0], from = {x: player.state.x, y: player.state.y, z: player.state.z};
+  let door = run.door();
   const rnd = dice(Math.floor(clock.now() / 1000)), main = way(from, door), limit = Math.round(clamp(main.length / 4.9 + 26, 60, 230));
   run.sky({cloud: .3, wet: .1});
   run.hour(t => 22.85 + .15 * Math.min(1, t / limit));
@@ -109,6 +110,7 @@ export async function create(run) {
       const here = line.project(p.x, p.z, along);
       along = here.s; left = line.length - along + here.d;
       lost = here.d > 14 ? lost + dt : 0;
+      if (run.door() !== door && kit.distance(run.door()) < 25) { door = run.door(); lost = 3; beacon.at(door.x, kit.floor(door.x, door.z), door.z); run.waypoint(door, home.label); }
       if (lost > 2) { lost = 0; line = way({x: p.x, y: p.y, z: p.z}, door); along = 0; guide.line(line); }
 
       // What makes it sway: weight, speed, turning, jumping, bumps. Walking calms it.

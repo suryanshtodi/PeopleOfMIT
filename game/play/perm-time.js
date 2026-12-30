@@ -8,7 +8,8 @@ const EXCUSES = ['stopped for chai', 'met a senior', 'saw a cat', 'is taking a s
 const BASE = 200, FRIEND = 150, SCAN = 2.2, CALL = 30, GAP = 1.25;
 
 export async function create(run) {
-  const {kit, ctx, home} = run, {player, cam, clock, input} = ctx, goal = run.goals[0], door = {x: goal.x, y: goal.y, z: goal.z}, from = {x: player.state.x, y: player.state.y, z: player.state.z};
+  const {kit, ctx, home} = run, {player, cam, clock, input} = ctx, goal = run.goals[0], from = {x: player.state.x, y: player.state.y, z: player.state.z};
+  let door = run.door();
   const main = way(from, door), rnd = dice(Math.floor(clock.now() / 1000));
   const limit = Math.round(clamp(main.length / 5 + 34, 75, 210));
   run.sky({cloud: .25, wet: .1, wind: .2});
@@ -92,6 +93,7 @@ export async function create(run) {
       const here = line.project(p.x, p.z, along);
       along = here.s; left = line.length - along + here.d;
       lost = here.d > 14 ? lost + dt : 0;
+      if (run.door() !== door && kit.distance(run.door()) < 25) { door = run.door(); lost = 3; beacon.at(door.x, kit.floor(door.x, door.z), door.z); run.waypoint(door, home.label); }
       if (lost > 2) { lost = 0; line = way({x: p.x, y: p.y, z: p.z}, door); along = 0; guide.line(line); }
 
       const list = crew(), stray = friends.find(f => f.state === 'stray');

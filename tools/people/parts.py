@@ -98,7 +98,8 @@ def body(sex):
     kind = np.where(isarm, np.where(hand, 3, np.digitize(a, [.42, .92, 9])), 4 + np.where(foot, 4, np.digitize(l, [.62, 1.0, 1.62])))
     # every triangle belongs to one region: points on a border exist once per region
     pair, T = np.unique(np.stack([T.ravel(), np.repeat(kind[T].max(1), 3)], 1), axis=0, return_inverse=True); T = T.reshape(-1, 3); kind = pair[:, 1]; src, uv = src[pair[:, 0]], uv[pair[:, 0]]; u = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
-    limbs = dict(pos=v[src], nor=N[src], uv=u, kind=kind, W=W[src], builds=[b[src] for b in builds]); jobs['limbs'] = dict(strict=True, pos=limbs['pos'], nor=limbs['nor'], uv=u + kind[:, None] * 3., tri=T, targets=[4600, 900, 220]); parts.append(('limbs', limbs))
+    slim = .009 * (np.isin(kind, (0, 1)) * (1 - cut.smooth_step(.46, .66, cut.arm_t(v, J)[src])))[:, None]      # under a short sleeve the arm steps back, so that coarse levels do not cut through the cloth
+    limbs = dict(pos=v[src] - N[src] * slim, nor=N[src], uv=u, kind=kind, W=W[src], builds=[b[src] for b in builds]); jobs['limbs'] = dict(strict=True, pos=limbs['pos'], nor=limbs['nor'], uv=u + kind[:, None] * 3., tri=T, targets=[4600, 900, 220]); parts.append(('limbs', limbs))
     # inner body for shadows
     q = v - N * .007; src, uv, T = split(['body'], lambda V: ~np.isin(V, list({i for g in ('helper-l-eye',) for i in mh.group_verts(g)})).any(1)); _, first, inv = np.unique(src, return_index=True, return_inverse=True); T = inv[T]; src = src[first]
     proxy = dict(pos=q[src], nor=N[src], uv=np.zeros((len(src), 2)), W=W[src], builds=[b[src] for b in builds]); jobs['proxy'] = dict(pos=proxy['pos'], nor=proxy['nor'], uv=proxy['uv'], tri=T, targets=[1500, 420], nw=.1); parts.append(('proxy', proxy))

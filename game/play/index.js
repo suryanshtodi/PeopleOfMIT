@@ -13,6 +13,7 @@ export async function create(ctx) {
   await roadsReady();
   let saved = {best: {}, home: '16', ghosts: {}};
   try { saved = {...saved, ...JSON.parse(localStorage.getItem(STORE))}; } catch { /* first visit or no storage */ }
+  if (!HOMES.some(h => h.id === saved.home)) saved.home = HOMES.find(h => h.id === String(parseInt(saved.home)))?.id ?? '16';
   const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* storage is optional */ } };
   const text = (id, value) => value === undefined || value === null ? '' : MISSIONS.find(m => m.id === id).order === 'time' ? exact(value) : value + ' points';
 
@@ -111,6 +112,8 @@ export async function create(ctx) {
   const makeRun = s => ({
     kit, ctx, variant: s.variant, home: HOMES.find(h => h.id === saved.home) ?? HOMES[0], again: s.again, start: s.m.start(s.variant), mission: s.m,
     goals: s.m.course?.(s.variant) ?? [],
+    /** The nearest door of the player's block. */
+    door() { return this.goals.at(-1).doors.reduce((a, b) => kit.distance(b) < kit.distance(a) ? b : a); },
     get t() { return s.t; },
     /** The buggy the player drives: {group, seat(i, out)}. */
     get buggy() { return driven.get(net.me?.id)?.car; },

@@ -57,7 +57,7 @@ async function ways() {
   const b = await (await fetch(url('walks.bin'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), d = new Int16Array(b, 4 + n); let o = 0;
   const read = count => { const p = new Float32Array(count * 4), s = new Float32Array(count); for (let i = 0; i < count; i++, o += 4) { p[i * 4] = d[o] / 10; p[i * 4 + 1] = d[o + 1] / 100; p[i * 4 + 2] = d[o + 2] / 10; p[i * 4 + 3] = d[o + 3] / 10; } for (let i = 1; i < s.length; i++) { const a = (i - 1) * 4, e = i * 4; s[i] = s[i - 1] + Math.hypot(p[e] - p[a], p[e + 2] - p[a + 2]); } return {p, s, n: count, len: s[s.length - 1]}; };
   const cat = id => id === 'sp' || id === 'fc1' || id === 'fc2' ? 'hub' : place(id)?.cat ?? 'shop';
-  const routes = j.routes.map(([a, b, w, n], i) => ({...read(n), i, w, from: cat(a), to: cat(b)})), groups = j.groups.map(id => { const q = read(1).p; return {id, cat: cat(id), x: q[0], y: q[1], z: q[2], room: q[3]}; });
+  const routes = j.routes.map(([a, b, w, n], i) => ({...read(n), i, w, from: cat(a), to: cat(b)})), groups = j.groups.map(id => { const q = read(1).p; return {id, cat: cat(id), x: q[0], y: q[1], z: q[2], room: q[3]}; }).filter(g => Math.hypot(g.x, g.z) > 9.2);      // nobody stands where new students arrive
   return {routes, groups};
 }
 /** Point at s metres along a way: out = {x, y, z, room}. */
@@ -71,7 +71,7 @@ function along(way, s, out, hint) {
   return out;
 }
 
-export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
+export async function createCrowd({ctx, people, kit, Avatar, random, covered, stage}) {
   const [poses, {routes, groups}] = await Promise.all([bake(kit), ways()]), members = new Map(), A = {}, C = {}, Q = {};
   const seats = spots.kind('seat').map((s, i) => ({...s, i, cat: (p => p ? p.id === 'sp' || p.id === 'fc1' || p.id === 'fc2' ? 'hub' : p.cat : 'shop')(nearestPlace(s.x, s.z, 200))}));
 
@@ -171,7 +171,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
     set level(v) { level = v; if (!v) this.clear(); }, get level() { return level; },
     count: () => members.size,
     plan(dt) {
-      const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', max = LIMIT[tier] ?? 120, reach = REACH[tier] ?? 115, real = ctx.net.players;
+      const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', show = stage(), max = LIMIT[tier] ?? 120, reach = REACH[tier] ?? 115, real = ctx.net.players;
       if (Math.hypot(c.x - was.x, c.z - was.z) > 40) { filling = 3; next = 0; search = null; }     // after a jump across the campus people may simply be there
       was.x = c.x; was.z = c.z; filling -= dt;
       if (!search && (next -= dt) < 0) { next = 1; search = wanted(c.x, c.z, reach, now, level); }
@@ -192,7 +192,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
       for (const m of members.values()) {                                          // who is far away or out of view moves in fewer, longer steps
         const p = m.slot, turn = tick + p.row; m.due += dt;
         if (m.h !== null && turn % (m.near ? 1 : !p.seen ? 8 : p.near < 12 ? 2 : 4)) { if (p.seen) m.glide(dt); continue; }
-        m.follow(m.due, now, real); m.due = 0; p.on = !!m.ready && !m.over;
+        m.follow(m.due, now, real); m.due = 0; p.on = !!m.ready && !m.over && !(show && inTheWay(m.s, show, c));
         if (!m.held || turn % 16 === 0) { m.held = true; m.hands(null, dt * 16); }
       }
       if (tick % 12 === 0) {
@@ -204,6 +204,11 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
     update(dt, frame) { for (const m of members.values()) m.update(dt, frame); },
     clear() { close.length = 0; for (const m of members.values()) m.remove(); members.clear(); filling = 3; next = 0; search = null; }
   };
+  /** While somebody chooses clothes: close to that figure or between it and the camera. */
+  function inTheWay(s, show, c) {
+    const x = c.x - show.x, z = c.z - show.z, t = clamp(((s.x - show.x) * x + (s.z - show.z) * z) / (x * x + z * z || 1), 0, 1);
+    return Math.hypot(s.x - show.x, s.z - show.z) < 4.6 || Math.hypot(s.x - show.x - x * t, s.z - show.z - z * t) < 1.8;
+  }
   /** A player stands or sits there. */
   function taken(plan) { for (const p of ctx.net.players.values()) if (Math.abs(p.pos.y - plan.y) < 1.5 && Math.hypot(p.pos.x - plan.x, p.pos.z - plan.z) < .7) return true; return false; }
   function inView(p) { const e = ctx.camera.matrixWorld.elements, dx = p.x - e[12], dz = p.z - e[14], l = Math.hypot(dx, dz) || 1; return (dx * -e[8] + dz * -e[10]) / l > .45; }

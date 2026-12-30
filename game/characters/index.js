@@ -94,7 +94,7 @@ export async function create(ctx) {
       const {slot, s, ready} = this;
       if (!slot || !ready) return;
       this.skipped += dt;
-      const every = !slot.seen && !slot.casts ? 0 : slot.near < 25 ? 1 : slot.near < 60 ? 2 : 4;
+      const every = !slot.seen && !slot.casts ? 0 : slot.near < (slot.crowd ? 5 : 25) ? 1 : slot.near < 60 ? 2 : 4;
       const bones = slot.ownPose();
       if (!bones) return;
       if (this.figure.first || every && (frame + this.beat) % every === 0) { this.figure.update(Math.min(this.skipped, .2), s, bones, slot.near < 16 ? 0 : 1); this.skipped = 0; }
@@ -138,7 +138,7 @@ export async function create(ctx) {
   for (const name of Object.keys(GESTURES)) kit.clips[name] = kit.clips.idle;
   await people.warm();
   let crowd = null, strays = null, full = 1;
-  createCrowd({ctx, people, kit, Avatar, random, covered}).then(c => { crowd = c; c.level = full; strays = createStrays(ctx, actor, c.groups); }).catch(error => console.warn('Crowd: ' + error.message));
+  createCrowd({ctx, people, kit, Avatar, random, covered, stage: () => showcase}).then(c => { crowd = c; c.level = full; strays = createStrays(ctx, actor, c.groups); }).catch(error => console.warn('Crowd: ' + error.message));
 
   const chars = {
     looks, encode, decode, random, emotes, actor, stats: people.stats,

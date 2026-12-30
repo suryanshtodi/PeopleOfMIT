@@ -10,7 +10,7 @@ const GUIDE = 'Riya', PATIENCE = 42;
 const TALK = ['The big circle is where every fest starts.', 'Monsoon is June to September. Never trust a dry morning.', 'Hostel gates shut at half past eleven. Watch the clock!', 'Shortcut to the academic blocks: straight up past Blocks 1 to 3.', 'The best noodles are the ones at one in the morning.', 'Seniors look scary. They are not.'];
 
 export async function create(run) {
-  const {kit, ctx, home} = run, {player, cam, clock, input, net, bus, interact} = ctx, goal = run.goals[0], door = {x: goal.x, y: goal.y, z: goal.z};
+  const {kit, ctx, home} = run, {player, cam, clock, input, net, bus, interact} = ctx, goal = run.goals[0];
   const canteen = spots.get('plaza-canteen') ?? {x: 20, y: 1.35, z: -8}, stop = id => { const s = BUGGY_STOP_WORLD.find(q => q.id === id); return {x: s.wx, y: s.wy, z: s.wz, yaw: s.yaw}; };
   const kerb = s => kit.world.openSpot(s.x + Math.cos(s.yaw) * 3.3, s.z - Math.sin(s.yaw) * 3.3, s.y, 4, null, 2) ?? s;
   const sp = kerb(stop('sp')), courts = kerb(stop('courts')), hall = {x: -37, y: kit.floor(-37, -441), z: -441}, key = action => input.device === 'touch' ? '' : input.label(action);
@@ -37,7 +37,7 @@ export async function create(run) {
       when: () => { rode ||= player.mode === 'ride'; return player.mode === 'walk' && kit.distance(courts) < (rode ? 45 : 14); }, after: 'Here the academic half begins.'},
     {text: 'Take a cycle', tip: () => 'Cycles stand at every block', at: cycleSpot, near: 0, only: s => s.kind === 'cycle', when: () => player.mode === 'cycle', after: 'Fast downhill, honest uphill.'},
     {text: 'Ride to your first class at AB3', tip: () => `Steer with ${key('left') ? 'A and D' : 'the stick'}, ${key('sprint') || 'push'} for more speed`, at: () => hall, near: 6, hold: 'Hold to answer "Present!"', sound: 'punch', after: 'Attendance: 1 of 1. Keep it above 75.'},
-    {text: 'Go home to ' + home.label, tip: () => player.mode === 'walk' ? 'A cycle is faster: there are racks everywhere' : 'The map shows the whole campus', only: s => s.kind === 'cycle' || s.kind === 'dismount' || s.kind === 'buggy' || s.kind === 'alight', at: () => door, near: goal.r - .5, hold: 'Hold to open your door', after: ''}
+    {text: 'Go home to ' + home.label, tip: () => player.mode === 'walk' ? 'A cycle is faster: there are racks everywhere' : 'The map shows the whole campus', only: s => s.kind === 'cycle' || s.kind === 'dismount' || s.kind === 'buggy' || s.kind === 'alight', at: () => run.door(), near: goal.r - .5, hold: 'Hold to open your door', after: ''}
   ];
   const stepSpot = spots.nearest(canteen.x, canteen.y, canteen.z, 14, s => s.kind === 'seat') ?? canteen;
   const place = s => ({x: s.x, y: s.y ?? kit.floor(s.x, s.z), z: s.z});

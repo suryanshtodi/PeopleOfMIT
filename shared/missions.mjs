@@ -25,10 +25,14 @@ export function trackAt(s, lane = 1) {
 }
 
 // ---- hostels: the player's own block is where the evening missions end
-export const HOMES = spots.kind('door').filter(s => s.block).map(s => ({id: String(s.block).toLowerCase(), label: s.label, x: s.x, y: s.y, z: s.z, yaw: s.yaw}))
-  .sort((a, b) => parseInt(a.id) - parseInt(b.id) || a.id.localeCompare(b.id));
+// One entry per block; a block may have several doors (21 and 21S), and any of them will do.
+export const HOMES = [];
+for (const d of spots.kind('door').filter(s => parseInt(s.block)).sort((a, b) => parseInt(a.block) - parseInt(b.block) || String(a.block).length - String(b.block).length || a.id.localeCompare(b.id))) {
+  const id = String(parseInt(d.block)), at = {x: d.x, y: d.y, z: d.z, yaw: d.yaw}, last = HOMES.at(-1);
+  if (last?.id === id) last.doors.push(at); else HOMES.push({id, label: d.label, ...at, doors: [at]});
+}
 const home = id => HOMES.find(h => h.id === id);
-const door = (id, r = 4.5) => { const h = home(id); return h ? [{x: h.x, y: h.y, z: h.z, r}] : null; };
+const door = (id, r = 4.5) => { const h = home(id); return h ? [{x: h.x, y: h.y, z: h.z, r, doors: h.doors}] : null; };
 /** Places to be at 11:20 in the evening. */
 export const HANGOUTS = {sp: ['Student Plaza', 3, 5], fc2: ['Food Court 2', 343, 170], park: ['Sports Park', 32, 306], fc1: ['Food Court 1', 31.2, -16.2], library: ['Library', -8, -404]};
 
@@ -72,7 +76,7 @@ export function openRun(text, now) {
 export function trackRun(run, x, z, at) {
   if (!run || run.done) return;
   const course = mission(run.id)?.course?.(run.variant), goal = course?.[run.step];
-  if (!goal || Math.hypot(goal.x - x, goal.z - z) > goal.r) return;
+  if (!goal || !(goal.doors ?? [goal]).some(d => Math.hypot(d.x - x, d.z - z) <= goal.r)) return;
   if (++run.step === course.length) run.done = at;
 }
 
