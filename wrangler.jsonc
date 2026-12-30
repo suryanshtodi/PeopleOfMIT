@@ -136,6 +136,13 @@
   },
   "workers_dev": true,
   "preview_urls": false,
+  // Cloudflare builds a preview for every work branch: the landing page only, its Play button opens the live game.
+  "previews": {
+    "vars": {
+      "ALLOWED_ORIGIN": "",
+      "PLAYTEST_ORIGIN": "https://peopleofmit-staging.suryanshtodiedu.workers.dev"
+    }
+  },
   "build": {
     "command": "node scripts/prepare-web.mjs",
     "watch_dir": [
