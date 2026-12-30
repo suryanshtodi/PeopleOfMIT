@@ -1,6 +1,6 @@
 // The renderer. `create(ctx)` returns gfx: update(dt, now) once per frame, then render(dt, now) instead of renderer.render.
 import * as T from 'three';
-import {G,setTierDefines,makeNoise} from './shared.js';
+import {G,setTierDefines,makeNoise,passes} from './shared.js';
 import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner,soften} from './quality.js';
 import {loadArrays,createMaterials} from './materials.js';
 import {createSky} from './sky.js';
@@ -43,9 +43,14 @@ export async function create(ctx){
     dispose(){for(const p of [sky,shadows,post,lamps,stream,...parts])p?.dispose?.();}};
   let cpu=0;const info={calls:0,triangles:0};r.info.autoReset=false;
   /** Compile the materials of these meshes in the background, so that their first frame does not stall. */
-  gfx.warm=async(...meshes)=>{post.resize();const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,scene);r.setRenderTarget(old);await wait;};
+  const compile=async(meshes,...at)=>{post.resize();const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,...at);r.setRenderTarget(old);await wait;};
+  gfx.warm=(...meshes)=>compile(meshes,scene);
   const probe=new T.BufferGeometry();probe.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));
-  const warmWorld=()=>gfx.warm(...Object.values(mats).map(m=>{const o=new T.Mesh(probe,m);o.receiveShadow=true;return o;}),...post.passes().map(m=>new T.Mesh(probe,m)));
+  const probes=(list,shade=false)=>list.map(m=>{const o=new T.Mesh(probe,m);o.receiveShadow=shade;return o;});
+  /** Passes and environment shaders are drawn without lights, which makes them programs of their own. */
+  const warmFlat=()=>compile(probes([...passes].map(p=>p.mat).concat(sky.materials)));
+  const warmWorld=()=>{const seen=new Map();scene.traverse(o=>{if(o.isMesh&&!seen.has(o.material)){seen.set(o.material,o);if(o.customDepthMaterial)seen.set(o.customDepthMaterial,new T.Mesh(o.geometry,o.customDepthMaterial));}});
+    return gfx.warm(...probes(Object.values(mats),true),...seen.values());};
   /** Another tier. `soft` changes amounts only and is safe while playing; a full change recompiles shaders in the background with the last image standing. */
   async function change(t,soft){
     if(busy)await busy;if(t===tier&&(soft||load===t)&&post.q===q){post.setScale(scale=Math.min(1,scale));return;}
@@ -57,12 +62,12 @@ export async function create(ctx){
         load=t;sky.dispose();shadows.dispose();post.dispose();build();first=true;scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
       shadows.force=true;stream.range=q.range;stream.jobs=q.jobs;post.setScale(scale);
       for(const p of parts)await p.setQuality?.(q,soft?null:t);
-      if(!soft){post.resize();sky.update(1/60,performance.now(),clock.hour,Object.assign(wx,clock.weather),0,true);await warmWorld();const seen=new Map();scene.traverseVisible(o=>{if(o.isMesh&&!seen.has(o.material))seen.set(o.material,o);});await gfx.warm(...[...seen.values()].flatMap(o=>o.customDepthMaterial?[o,new T.Mesh(o.geometry,o.customDepthMaterial)]:[o]));}
+      if(!soft){post.resize();const flat=warmFlat();sky.update(1/60,performance.now(),clock.hour,Object.assign(wx,clock.weather),0,true);await Promise.all([flat,warmWorld()]);}
       tuner.reset();};
     if(soft)await work();else{busy=work();await busy;busy=null;}
     bus?.emit('quality',{tier,auto});
   }
-  const tuner=createTuner({get:()=>({scale,min:q.minScale,tier}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier,true);}});
+  const tuner=createTuner({get:()=>({scale,min:q.minScale,tier,top:load}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier,true);}});
   for(const [name,path,fn] of [['plants','../world/plants.js','createPlants'],['grass','../world/grass.js','createGrass'],['signs','../world/signs.js','createSigns'],['weather','./weather.js','createWeather']]){
     const p=await optional(path,fn,ctx,{q,tier,stream,ground,G,gfx});if(p){extra[name]=p;parts.push(p);gfx[name]=p;}
   }
@@ -104,7 +109,7 @@ export async function create(ctx){
   };
   gfx.snap=()=>{first=true;shadows.force=true;};
   // bake sky and light once and compile the world's materials while the loading screen is still up
-  say(.9,'Mixing the light');gfx.update(1/60,performance.now());post.resize();await warmWorld();
+  say(.9,'Mixing the light');await Promise.all([warmFlat(),warmWorld()]);gfx.update(1/60,performance.now());await warmWorld();
   gfx.shadows=()=>shadows;
   bus?.on?.('settings',({key,value})=>{if(key==='quality')gfx.setQuality(value);});
   bus?.emit('quality',{tier,auto});

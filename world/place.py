@@ -129,7 +129,7 @@ for _i, _k in enumerate(B):                        # a small building inside a y
             _base[_i] = YARDS[_y][1]+PAD_DROP
 _firm = np.array([3e6 if B[k]['floors'] > 0 else 1e4 for k in B]+[3e6]*len(_level))   # buildings win over open courts and gardens
 _tree = sh.STRtree(_pads)
-_ab1 = _names.index('AB1')
+_ab1, _fc2 = _names.index('AB1'), _names.index('Food Court 2')
 # AB5's courtyard is one sloping lawn, fitted to its W, N and S corners (heights above the base).
 _court = Polygon(B['AB5']['poly'].interiors[0])
 _slope = np.linalg.solve([(-3., 716.7, 1), (27.7, 740.9, 1), (39., 663.8, 1)], [6.8, 5.3, 5.])
@@ -170,12 +170,12 @@ sh.prepare(BANK)
 
 def bank_wear(u):
     """How far the face has crumbled back at u metres along it."""
-    return .36*np.clip(np.asarray(u)/1.5, 0, 1)*(.5+.25*np.sin(u*2.1+.7)+.15*np.sin(u*5.3+2)+.1*np.sin(u*.83))
+    return .62*np.clip(np.asarray(u)/2.5, 0, 1)*(.5+.24*np.sin(u*2.1+.7)+.16*np.sin(u*3.7+2)+.1*np.sin(u*.83))
 
 
 def _bank(x, y, z):
     u, d = sh.line_locate_point(BANK_FACE, sh.points(x, y)), sh.distance(BANK_FACE, sh.points(x, y))
-    top = np.interp(u, [0, 18, 26, 37], [-20.95, -20.5, -20.75, -23.8])
+    top = np.interp(u, [0, 18, 26, 37], [-20.95, -20.5, -20.75, -23.8])+(.17*np.sin(u*1.27+1)+.1*np.sin(u*2.9))*np.clip((u-2)/4, 0, 1)*np.clip(1.6-d/3, 0, 1)*np.clip((30-u)/6, 0, 1)
     v = np.clip((-(x-339.5)*.818-(y+162.5)*.576-15.2)/14.6, 0, 1)
     top = top-1.55*v*v*(3-2*v)
     high = np.maximum(z, top)+np.maximum(.5-np.abs(z-top), 0)**2/2
@@ -238,6 +238,7 @@ def grounds(p, roads=True, pit=True):
         inside = dist <= 0
         dist[inside] = -sh.distance(_rims[j[inside]], pts[i[inside]])
         dist -= 1.4
+        dist += 2.4*(j == _fc2)*np.clip((x[i]-345)/1.5, 0, 1)          # its deck wall stands in the slope: the footpath beside it stays at road level
         h = _base[j]-PAD_DROP
         five, side = j == _names.index('AB5'), np.isin(j, [_names.index('NLH'), _names.index('AB2')])
         if five.any():                  # the uphill entrance is three storeys above the lower side

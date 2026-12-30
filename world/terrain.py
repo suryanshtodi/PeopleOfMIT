@@ -157,9 +157,9 @@ def covers():
     # paint and roads
     add('white', 'paint', 'e9e6da', .10, 'asphalt', ink['white'], (0,))
     add('zebra', 'paint', 'eeebe2', .08, 'asphalt', ink['zebra'].union(ink['hump']), (0, 1))
-    add('patch', 'concrete', 'cfc8ba', .3, 'asphalt', ink['patch'], (0, 1))
-    add('crack', 'asphalt', '4d4a48', .2, 'asphalt', ink['crack'], (0,))
-    add('worn asphalt', 'asphalt', 'f8efe2', .3, 'asphalt', asphalt.intersection(roads.beside16(1, *roads.WORN, .3).union(roads.beside16(-1, *roads.WORN, .3))).difference(asphalt.difference(asphalt.buffer(-.36))))
+    add('patch', 'concrete', '9c968b', .3, 'asphalt', ink['patch'], (0, 1))
+    add('crack', 'asphalt', '5c5855', .3, 'asphalt', ink['crack'], (0,))
+    add('worn asphalt', 'concrete', '55514f', .34, 'asphalt', asphalt.intersection(roads.beside16(1, *roads.WORN, .3).union(roads.beside16(-1, *roads.WORN, .3))).difference(asphalt.difference(asphalt.buffer(-.36))))
     add('dust', 'asphalt', 'e3cbb0', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.5)).difference(kerbed), (0,))
     add('gutter', 'laterite', 'a0eaf4', .22, 'asphalt', asphalt.difference(asphalt.buffer(-.36)).intersection(kerbed), (0,))         # soil gathers against the kerb
     quiet = sh.union_all([r['line'].buffer(r['w']/2) for r in net if r['cls'] == 'lane'])
@@ -173,7 +173,7 @@ def covers():
     add('stripe', 'paver_grey', 'f6ecd4', .08, 'paver', P['stripe'])
     add('red path', 'paver_red', 'f4ece8', .12, 'paver', P['paver_red'])
     add('worn path', 'paver_grey', 'ccd3bd', .22, 'paver', P['worn'])
-    add('concrete path', 'concrete', 'c3b9a6', .22, 'paver', P['concrete'], (0, 1))
+    add('concrete path', 'concrete', 'a89c8c', .22, 'paver', P['concrete'], (0, 1))
     add('grey path', 'paver_grey', 'eee9e0', .10, 'paver', P['paver_grey'], (0, 1))
     add('cobble', 'cobble', 'f2ebdf', .08, 'paver', P['cobble'], (0, 1))
     add('temple run', 'paver_grey', 'efd2c6', .14, 'paver', P['paver_temple'])
@@ -482,7 +482,7 @@ def dress(xy, z, bary_n, face_n, cover, moss, earth=None):
     fade = 1+var*((smoothnoise(x, y, 31)-.5)*1.1+(smoothnoise(x, y, 8, 3)-.5)*.9)
     col = np.array(tint)[None, None]*fade[..., None]
     if KINDS[kind] in ('asphalt', 'paver'):          # grime and moss in shade
-        g = np.clip(moss*(smoothnoise(x, y, 6, 7)*1.3-.15), 0, .55)[..., None]
+        g = np.clip(moss*(smoothnoise(x, y, 6, 7)*1.3-.15), 0, .55)[..., None]*(.12 if name in ('worn asphalt', 'concrete path') or mat == 'paint' else 1)
         col = col*(1-g)+np.array([168, 186, 140])*g
     if KINDS[kind] in ('grass', 'lawn_short'):       # drier, yellower swells
         g = np.clip(smoothnoise(x, y, 44, 5)*1.5-.75, 0, .5)[..., None]
@@ -501,7 +501,7 @@ def dress(xy, z, bary_n, face_n, cover, moss, earth=None):
     col = np.where(wall[:, None, None], np.array([168, 240, 214] if soft else [190, 214, 206])*fade[..., None], col)
     if name == 'cut bank':                           # dark, streaked earth
         streak = smoothnoise(u*2.2, z*.5, 1., 11)*.6+smoothnoise(u*.5, z*1.4, 1., 12)*.55
-        col = np.array([132, 168, 150])*(.55+.75*streak)[..., None]
+        col = np.array([146, 166, 156])*(.5+.85*streak)[..., None]
     rows = np.empty((n*3, 8), 'f4')
     rows[:, 0], rows[:, 1], rows[:, 2] = x.ravel(), y.ravel(), z.ravel()
     rows[:, 3:6] = nor.reshape(-1, 3)

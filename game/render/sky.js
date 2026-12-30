@@ -143,7 +143,9 @@ export function createSky(ctx,q){
   const envScene=new T.Scene(),envDome=new T.Mesh(box,mk(true,T.DoubleSide));envDome.frustumCulled=false;envScene.add(envDome);
   const cube=new T.WebGLCubeRenderTarget(q.envSize,{type:T.HalfFloatType,format:T.RGBAFormat,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false});
   const rig=new T.CubeCamera(.1,10,cube),pmrem=new T.PMREMGenerator(r);rig.coordinateSystem=r.coordinateSystem;rig.updateCoordinateSystem();rig.updateMatrixWorld(true);
-  let face=0,env=null,envs=[];
+  pmrem._setSize(q.envSize);let face=0,env=null,envs=[pmrem._allocateTargets()];
+  /** Materials drawn outside the main scene, made early so that they can compile in the background. */
+  sky.materials=[envDome.material,pmrem._ggxMaterial];pmrem.compileCubemapShader();
   function renderFace(i){const old=r.getRenderTarget();r.setRenderTarget(cube,i);r.render(envScene,rig.children[i]);r.setRenderTarget(old);}
   function bakeEnv(){
     const next=envs.length>1?envs.shift():null;const rt=pmrem.fromCubemap(cube.texture,next);envs.push(rt);env=rt;scene.environment=rt.texture;sky.version++;}

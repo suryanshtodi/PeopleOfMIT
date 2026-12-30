@@ -48,9 +48,12 @@ export function createTuner({frame=16.9,get,set}){
     if(dt>.25&&++jerk<4){s.length=0;since=0;return;}     // a hidden tab or a level change; four in a row mean a slow machine
     if(dt<=.25)jerk=0;
     s.push(ms);since+=dt;if(since<1.4||s.length<(dt>.12?6:24))return;
-    s.sort((a,b)=>a-b);const m=s[s.length>>1];s.length=0;since=0;const {scale,min,tier}=get(),budget=tier==='low'?28:frame;   // the lowest tier aims at a steady 30 to 40 frames
+    s.sort((a,b)=>a-b);const m=s[s.length>>1];s.length=0;since=0;const {scale,min,tier,top}=get(),budget=tier==='low'?28:frame;   // the lowest tier aims at a steady 30 to 40 frames
     if(m>budget*1.16){calm=0;if(clock-tried<8)wait=Math.min(300,wait*2);
       if(scale>min+.01){set({scale:Math.max(min,scale-(m>budget*1.6?.14:.07))});low=0;}else if(++low>=3&&tier!=='low'){low=0;set({tier:ORDER[ORDER.indexOf(tier)-1]});}}
-    else{low=0;calm+=1.4;if(scale<1&&(gpu>0?gpu<budget*.62&&calm>4:m<budget*.7&&calm>4||calm>wait)){calm=0;tried=clock;set({scale:Math.min(1,scale+.05)});}}
+    else{low=0;calm+=1.4;const up=ORDER[ORDER.indexOf(tier)+1];
+      // back towards the tier the game was loaded with, once full resolution runs with time to spare
+      if(scale>=1&&up&&ORDER.indexOf(up)<=ORDER.indexOf(top)&&calm>Math.max(12,wait*.6)&&(gpu>0?gpu<frame*.5:m<frame*.62)){calm=0;tried=clock;set({tier:up});}
+      else if(scale<1&&(gpu>0?gpu<budget*.62&&calm>4:m<budget*.7&&calm>4||calm>wait)){calm=0;tried=clock;set({scale:Math.min(1,scale+.05)});}}
   },reset(){warm=5;s.length=0;since=0;low=0;calm=0;}};
 }

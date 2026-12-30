@@ -18,11 +18,11 @@ FLOOR, GAL, F1, ROOF, PARA, TOWER = .6, 1.35, 5.5, 9.65, 10.7, 12.4
 STEP0, FRONT, BACK, WALL, OUT = 17.75, 19.55, 20.15, 22.5, 28.4
 PIL = [3.0, 17.9, 28.4, 38.9, 49.4, 59.9, 70.4, 80.9]     # pilaster centres: the bay beside the seats is wider
 
-W, CREAM, BRICK = 'f1eee5', 'f3e2b0', '984f3a'
+W, CREAM, BRICK = 'f1eee5', 'f3e2b0', '7e4f3a'
 MOULD, STONE, NOSE, MAROON = '5f5e58', '8c7b6c', '4e2f2c', '5a2f2e'
 PARAPET = 'f2e8c9'
 RED, TAN, SAND, ALGAE = '823836', 'bf8a5c', 'dfbb80', '8e8468'
-PERG, SHEET, IRON, STEEL = '7d4a35', 'b3a898', '26282a', 'c3c7c9'
+PERG, SHEET, IRON, STEEL = '7d4a35', 'd2cfc6', '26282a', 'c3c7c9'
 
 
 # Average colour of the texture layers that carry their own colour. Tints in this file are the colour we want to see.
@@ -579,12 +579,12 @@ def seating(p, a0, a1, name):
             sweep(p, [(r1, -.1), (r1, z), (r0, z), (r0, -.1)], c0, c1, 'granite', '6a4540', caps=True)
             p.block([P(r0, c0), P(r1, c0), P(r1, c1), P(r0, c1)], 0, z)
 
-    # pergola: six round posts, curved front beam, radial rafters and a thin corrugated sheet roof
+    # pergola: five round posts, curved front beam, radial rafters and a thin corrugated sheet roof
     zf, zb, rf, lip = 4.05, 4.62, 22.75, 21.9
     slope = (zb-zf)/(wr-rf)
     zz = lambda r: zf+.17+(r-rf)*slope
-    for j in range(6):
-        with facing(p, rf, a0+3.+(a1-a0-6.)*j/5, FLOOR):
+    for j in range(5):
+        with facing(p, rf, a0+3.+(a1-a0-6.)*j/4, FLOOR):
             p.cyl(0, 0, 0, zf-FLOOR-.12, .085, 'metal', PERG, (12, 6, 4)[lod], caps=False)
             if lod == 0:
                 p.cyl(0, 0, 0, .03, .17, 'metal', PERG, 12)

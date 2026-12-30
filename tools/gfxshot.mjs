@@ -27,6 +27,9 @@ try{for(const [out,...args] of shots){
   const page=await browser.newPage({viewport:{width:w,height:h}}),seen=new Set();
   page.on('pageerror',e=>{bad=1;console.error('page error:',e.message);});
   page.on('console',m=>{if(!['error','warning'].includes(m.type()))return;const t=m.text().slice(0,1800);if(seen.has(t))return;seen.add(t);console.error(m.type()+':',t);});
+  // trace: which shader programs still make the page wait
+  if(opt.trace)await page.addInitScript(()=>{const P=WebGL2RenderingContext.prototype,f=P.getProgramInfoLog,l=P.linkProgram,at=new Map();let n=0;P.linkProgram=function(p){at.set(p,[performance.now(),++n]);return l.call(this,p);};
+    P.getProgramInfoLog=function(p){const t=performance.now(),x=f.call(this,p),d=performance.now()-t;if(d>40){const s=this.getAttachedShaders(p).map(s=>this.getShaderSource(s)).join(' '),[l0,i]=at.get(p);console.warn(`waited ${d.toFixed(0)} ms for program ${i}, linked ${(t-l0).toFixed(0)} ms before:`,(s.match(/#define SHADER_NAME [^\n]*/)||['?'])[0].slice(20),['MIT_CROWN','uAtlas','mFade','gBlade','uCol','iS;','M_AO','tV;','uLeaf','CUBEUV','sampleGGX','DEPTH_PACKING','lampsAt','uEnv','aSide'].filter(k=>s.includes(k)).join(' '));}return x;};});
   const t0=Date.now();await page.goto(`http://127.0.0.1:${server.address().port}/tools/gfx.html?`+Object.entries({shot:1,...opt}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&'));
   await page.waitForFunction(()=>window.ready,null,{timeout:+(opt.wait||60000)}).catch(async()=>{bad=1;console.error('not ready in time',JSON.stringify(await page.evaluate(()=>window.gfx?.stats()).catch(()=>null)));});
   await mkdir(dirname(resolve(out)),{recursive:true});await page.screenshot({path:out});

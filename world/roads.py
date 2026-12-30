@@ -339,7 +339,7 @@ def _dash(line, on=3., gap=4.5, w=.13, skip=None):
 # Zebra crossings: (road, position nearest to, walking length along the road)
 ZEBRAS = [('Academic avenue', (-6, 48), 3.4), ('FC1 road', (45, -20), 3.2), ('Hostel road', (24, -88), 3.2), ('Academic avenue', (-30.5, 162), 3.2),
           ('Library road', (-52, 400.4), 3.4), ('Library road', (24, 478), 3.2), ('Gate 1 road', (-45, 662), 3.2), ('AB1 east road', (9, 522), 3.2),
-          ('Hostel ridge road', (366.5, -186), 3.2), ('Tech Shop road', (61, -250), 3.2), ('Hostel ridge road', (318, -113), 3.2), ('Temple road', (-219, -242), 3.4),
+          ('Tech Shop road', (61, -250), 3.2), ('Hostel ridge road', (318, -113), 3.2), ('Temple road', (-219, -242), 3.4),
           ('Hostel ridge road', (56, -194), 3.), ('Hostel ridge road', (240, -164.5), 3.)]
 HUMPS = [('Academic avenue', (-20, 116)), ('Academic avenue', (-47, 233)), ('Hostel road', (17.7, -57)), ('Hostel road', (40, -161)), ('Hostel ridge road', (103, -183)),
          ('Hostel ridge road', (300, -222)), ('Library road', (25, 440)), ('West avenue', (-110, 400)), ('Gate 1 road', (-125, 627)), ('Workshop road', (128, -260)),
@@ -402,15 +402,16 @@ def paint():
     rng = np.random.default_rng(16)
     out['patch'] = LineString([at(551.2, 3.3), at(551, 1.2), at(551.6, -.9), at(552.2, -3.3)]).buffer(.13, cap_style='flat').intersection(inside)    # filled trench
     cracks = []
-    for s in np.arange(WORN[0]+3, WORN[1]-3, 5.5):
+    for s in np.arange(WORN[0]+3, WORN[1]-3, 2.6):
         o, a = rng.uniform(-2.6, 2.6), rng.uniform(-.5, .5)+(pi/2 if rng.random() < .35 else 0)
+        a0 = a
         q = []
-        for _ in range(int(rng.integers(6, 15))):
-            q.append(at(s, o)); s += .45*cos(a); o += .45*sin(a); a += rng.normal(0, .42)
+        for _ in range(int(rng.integers(9, 30))):
+            q.append(at(s, o)); s += .17*cos(a); o += .17*sin(a); a = .8*a+.2*a0+rng.normal(0, .5)
             if abs(o) > 3.1:
                 break
         if len(q) > 3:
-            cracks.append(LineString(q).buffer(.016+.012*rng.random(), cap_style='flat', join_style='mitre', mitre_limit=2))
+            cracks.append(LineString(q).buffer(.007+.007*rng.random(), cap_style='flat', join_style='mitre', mitre_limit=2))
     out['crack'] = sh.set_precision(sh.union_all(cracks).intersection(inside), .001)
     return out
 

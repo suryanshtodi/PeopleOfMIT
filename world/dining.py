@@ -1758,8 +1758,8 @@ def apoorva(p, lod):
             for a, b, t in ((lo+.2, 7.9, 'The Indian'), (10.15, hi-.15, 'Kitchen')):
                 p.sign(t, (a+b)/2, y-.07, 1.75, b-a-.2, .36, 'letters', 'ffd21f', '6f8084')
         p.box(lo-.3, hi+.3, -.14, -.02, 3.5, 4.12, 'paint', '7c1f24', skip='n')
-        p.sign('The Indian Kitchen', (lo+hi)/2, -.155, 3.9, 4.6, .32, 'letters', 'ffd21f', '7c1f24')
-        p.sign('APOORVA MESS', (lo+hi)/2, -.155, 3.62, 3.4, .2, 'letters', 'ffffff', '7c1f24')
+        p.sign('The Indian Kitchen', (lo+hi)/2, -.155, 3.93, 4.4, .25, 'letters', 'ffd21f', '7c1f24')
+        p.sign('APOORVA MESS', (lo+hi)/2, -.155, 3.62, 3.2, .16, 'letters', 'ffffff', '7c1f24')
         # --- ledge, counter, raised veranda, ramp with a steel rail
         p.box(-.3, L1+.3, -1., 0, 3.1, 3.2, 'concrete', 'c9c4b6', skip='n')
         weather(p, 0, lo, 3.1, .7, 4, white, 31); weather(p, hi, 14.2, 3.1, .6, 2, white, 34); weather(p, 0, L1, H+.62, .5, 12, white, 32)
@@ -1925,7 +1925,7 @@ def ashraya(p, lod):
         weather(p, 0, L1, E-.12, 1., 14, cream, 51)
         veranda(p, 3.9, 23.4, 2.7, 2.62, 3.2, 8, 'square', cream, dado, .15, '7a4632')
         p.sign('ASHRAYA', 12.3, -3.29, 2.42, 1.9, .2, 'letters', '1e1a18', '6d4a38')
-        mess_board(p, 14.8, -.03, 3.02+.92, 'ASHRAYA', 1.9, .56)
+        mess_board(p, 14.8, -.03, 3.6, 'ASHRAYA', 1.9, .5)
         double_door(p, 11.4, 13.2, .16, '6b3a2c', '3b3f3e', 2.17)
         counter(p, *hatch, .15, 'ashraya-counter', 'Ashraya Mess', 'TAKE AWAY', 'Chapati 12  Egg curry 60\nVeg thali 80  Chicken curry 90', 52, '7b2f28', 2.3, 0., cream)
         if lod == 0:                                                    # griddle with fresh chapatis on the sill
@@ -2168,7 +2168,7 @@ def sindhi(p, lod):
                 p.lathe([(0, 2.34), (.025, 2.31), (.035, 2.25)], 'metal', 'c99a3a', 6, 5.12+k*.215, -.07)
             p.box(6.45, 7.05, -.05, -.01, 1.25, 2.05, 'paint', '3f7a4a', skip='n'); poster(p, 6.75, -.055, 1.31, .5, .68, 112)
         counter(p, *hatch, .2, 'sindhi-counter', 'Sindhi Mess', 'SINDHI MESS', 'Dal pakwan 60  Kadhi rice 80\nChapati 10  Lassi 25', 113, '7a2e24', 2.15, 0., must, 'stone')
-        p.box(4.2, 7.1, -2.78, -2.74, 2.02, 2.42, 'wood', '8a5a34'); p.sign('SINDHI MESS', 5.65, -2.8, 2.24, 2.6, .24, 'painted', 'f6e7bd', '8a5a34'); p.sign('Closed on Sundays', 5.65, -2.8, 2.09, 1.6, .09, 'painted', 'f6e7bd', '8a5a34')
+        p.box(4.2, 7.1, -2.78, -2.74, 2.02, 2.42, 'wood', '8a5a34'); p.sign('SINDHI MESS', 5.65, -2.8, 2.28, 2.6, .19, 'painted', 'f6e7bd', '8a5a34'); p.sign('Closed on Sundays', 5.65, -2.8, 2.1, 1.5, .08, 'painted', 'f6e7bd', '8a5a34')
         for k, x in enumerate((1.5, 3.8)):
             table(p, x, -1.25, .2, 0, 'b3222a', f'sindhi-v{k+1}-', 'f1efe9', 1.2, 4, .65)
         for k, (x, y, d) in enumerate(((2.2, -4.7, 12), (5.6, -5., -6), (8.8, -4.6, 5))):
@@ -2384,10 +2384,10 @@ def noodle_point(p, lod):
             toward(p, [(x, 0, 2.35), (x, D, 2.35), (x, D, 2.95), (x, 0, 2.6)], (-1 if x == 0 else 1, 0, 0), 'sheet_metal', '55595a')
         toward(p, [(0, D, 2.35), (L, D, 2.35), (L, D, 2.95), (0, D, 2.95)], (0, 1, 0), 'sheet_metal', '55595a')
         toward(p, [(0, 0, 2.35), (L, 0, 2.35), (L, 0, 2.6), (0, 0, 2.6)], (0, -1, 0), 'sheet_metal', '55595a')
-        tin_top(p, -.5, L+.5, -2.3, D+.3, 2.38, 3.02, '3d4244')
+        tin_top(p, -.5, L+.5, -2.05, D+.3, 2.38, 3.02, '3d4244')
         for x in (-.3, L/2, L+.3):
-            p.cyl(x, -2.15, -.4, 2.4, .04, 'metal', '4a5054', 6, caps=False); p.block(rect2(x-.06, -2.21, x+.06, -2.09), -.4, 2.4)
-        slab(p, -.4, L+.4, -2.4, 0, .02, 'concrete', 'aaa394')
+            p.cyl(x, -1.95, -.4, 2.4, .04, 'metal', '4a5054', 6, caps=False); p.block(rect2(x-.06, -2.01, x+.06, -1.89), -.4, 2.4)
+        slab(p, -.4, L+.4, -2.15, 0, .02, 'concrete', 'aaa394')
         counter(p, 1., 5.2, .02, 'noodle-point-counter', 'Noodle Point', '', 'Plain 40  Cheese 55\nChicken 75  Egg bun 45', 251, red, 2.3, 0., wall)
         if lod == 0:                                                    # packets hung in strips, stove with a pan
             for k in range(8):
@@ -2395,10 +2395,10 @@ def noodle_point(p, lod):
                     x = 1.2+k*.17
                     p.box(x, x+.13, .06, .08, 2.1-r*.2, 2.27-r*.2, 'paint', ('e8b21c', 'd9722a', 'c23a22')[(k+r) % 3], skip='n')
             p.box(3.6, 4.4, .1, .6, .97, 1.08, 'metal', '3a3d3f', skip='b'); p.lathe([(.12, 1.08), (.2, 1.2), (.21, 1.2), (0, 1.16)], 'metal', '55595b', 12, 4., .35)
-        edge_sign(p, L/2, -2.32, 2.4, 3.4, 'NOODLE POINT', red)
+        edge_sign(p, L/2, -2.07, 2.4, 3.4, 'NOODLE POINT', red)
         for k, x in enumerate((.6, 1.7, 2.8, 4.6, 5.7)):
-            stool(p, x, -1.55, .02, ('c23a22', 'e8b21c')[k % 2]); p.spot(f'noodle-point-s{k+1}', 'seat', x, -1.55, .46)
-        slab_bench(p, .4, 3.4, -3.1, s.ground(2., -3.1), 'noodle-point-b'); tube(p, 3., -1., 2.45, 1.2); bin_(p, 6.9, -2.9, s.ground(6.9, -2.9))
+            stool(p, x, -1.35, .02, ('c23a22', 'e8b21c')[k % 2]); p.spot(f'noodle-point-s{k+1}', 'seat', x, -1.35, .46)
+        tube(p, 3., -1., 2.45, 1.2); bin_(p, 8.3, -1., s.ground(8.3, -1.))
 
 
 @piece('fast-food', (390., -66., -28.05), ranges=(110, 300, 1000))

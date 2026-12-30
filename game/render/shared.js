@@ -232,6 +232,8 @@ export function makeNoise(size=256){
 // ---- full-screen passes ----------------------------------------------------------------------------
 const tri=new T.BufferGeometry();tri.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
 const fsScene=new T.Scene(),fsMesh=new T.Mesh(tri),fsCam=new T.Camera();fsMesh.frustumCulled=false;fsScene.add(fsMesh);fsScene.matrixWorldAutoUpdate=false;
+/** Every live pass, so that their shaders can be compiled together. */
+export const passes=new Set();
 /** Full-screen pass. The fragment shader gets `vec2 uv` and writes `vec4 o`. */
 export class Pass{
   constructor(frag,uniforms={},opt={}){
@@ -239,6 +241,7 @@ export class Pass{
     this.mat=new T.ShaderMaterial({glslVersion:T.GLSL3,uniforms,depthTest:false,depthWrite:false,toneMapped:false,fog:false,
       vertexShader:'out vec2 uv0;void main(){uv0=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:'precision highp float;precision highp int;precision highp sampler3D;in vec2 uv0;layout(location=0) out vec4 o;\n#define uv uv0\n'+frag,...opt});
+    passes.add(this);
   }
   render(r,target,layer){const old=r.getRenderTarget(),ac=r.autoClear;fsMesh.material=this.mat;r.autoClear=false;r.setRenderTarget(target,layer||0);r.render(fsScene,fsCam);r.autoClear=ac;r.setRenderTarget(old);}
 }

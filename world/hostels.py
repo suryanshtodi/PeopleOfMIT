@@ -131,6 +131,15 @@ class H(Piece):
             for b in self.blocks[n:]:
                 b['p'].reverse()
 
+    def walk(self, poly, z):
+        """A raised floor also gets a solid base, so nobody walks in underneath it from the side."""
+        Piece.walk(self, poly, z)
+        if self.lod == 0 and isinstance(z, (int, float)):
+            q = poly if isinstance(poly, Polygon) else Polygon(poly)
+            low = min(gz(self, *c[:2]) for c in (*q.exterior.coords, q.representative_point().coords[0]))
+            if .3 < z-low < 2.2:
+                self.block(q, low-.3, z-.01)
+
     def solid(self, poly, z0, z1):
         """Collision for any shape, courtyards allowed."""
         if self.lod == 0:
@@ -1368,13 +1377,17 @@ def strips13(p, a, b, z0, pairs, top, key, front, skip=()):
             if k == 'V':
                 holes = [dict(x0=.08, x1=w-.08, z0=z0+.4, z1=top-1.2, d=.25, kind='louvre', frame='cfc9ba', pitch=.24)]
             with p.at(x, -out):
-                p.skin((0, 0), (w, 0), -3, zt, tint=P13, holes=holes, key=key*50+i, step=1.3)
+                p.skin((0, 0), (w, 0), -3, zt, tint=P13, holes=holes if p.lod == 0 or k == 'V' else (), key=key*50+i, step=1.3)
                 if out:
                     for u, v in (((0, out), (0, 0)), ((w, 0), (w, out))):
                         p.skin(u, v, -3, zt, tint=mul(P13, .97), key=key*50+i+20)
                     p.box(0, w, out, out+.3, top-.6, zt, 'plaster_old', mix(P13, ALGAE, .4), skip='sb')
                     p.face([(0, 0, zt), (w, 0, zt), (w, out, zt), (0, out, zt)], 'concrete', mix(CORN, ALGAE, .5))
-                for u, zb in frames:
+                for u, zb in frames if p.lod else ():         # far away: flat strip, brick panel and two panes
+                    for q0, q1, z1, z2, o, m_, t in ((u-.72, u+.72, zb-.04, zb+4.9, .03, 'plaster', FR13), (u-.59, u+.59, zb+1.55, zb+3.3, .05, 'brick', 'e6d2c6'),
+                                                     (u-.55, u+.55, zb+.1, zb+1.45, .05, 'glass', '4a5659'), (u-.55, u+.55, zb+3.4, zb+4.75, .05, 'glass', '4a5659')):
+                        p.face([(q0, -o, z1), (q1, -o, z1), (q1, -o, z2), (q0, -o, z2)], m_, t, a=int(254*h01(p.seed, key, i, int(z1*9))) if m_ == 'glass' else 255)
+                for u, zb in frames if p.lod == 0 else ():
                     p.frame(u-.72, u+.72, zb-.04, zb+4.9, .13, FR13, .07)
                     p.stripe(u-.59, u+.59, zb+1.45+.1, zb+3.3, 'e6d2c6', .015, 'brick')
                     if p.lod == 0:
@@ -1586,7 +1599,7 @@ def b23(p, lod):
 DOORS = {'1': (-28.2, 224.3, 282.), '2': (-20.9, 203.3, 101.3), '3': (-1.8, 106.1, 281.8), '4': (2.1, 84.9, 101.4), '5': (35.5, -76.1, 281.1),
          '6': (43.1, -93.1, 101.), '7': (53.4, -170.9, 192.4), '8': (145.1, -148.3, 190.1), '9': (240.4, -344.8, 11.3), '10': (133., -583.6, 111.9),
          '11': (-101.6, -470.3, 153.9), '12': (-190.4, -415.7, 151.9), '13': (60., 169.7, 191.1), '14': (231.8, -237., 192.7), '15': (272.7, -228.4, 192.7),
-         '16': (350.5, -134.3, 215.), '17': (375.4, -247., 165.5), '18': (374.1, -28.7, 329.8), '19': (382.5, -125.3, 209.), '20': (409.4, -236.2, 177.7),
+         '16': (350.5, -134.3, 215.), '17': (375.4, -247., 165.5), '18': (355.6, -17., 150.6), '19': (382.5, -125.3, 209.), '20': (409.4, -236.2, 177.7),
          '21N': (14.3, -181.6, 12.2), '21S': (24.5, -228.8, 8.3), '22': (15., -102.2, 11.2), '23': (121.1, 637.8, 184.)}
 YARD = (150,)                            # small things: one level, gone past 150 m
 IRON_, GALV, GREEN_ = '1f2124', 'c3c8ca', '2f8a57'
@@ -2157,7 +2170,7 @@ def plain_yard(n, tag, length, width=3.2, mat='paver_grey', tint='d8d0c4', cyc=(
 plain_yard('7', 'b7', 5.4, cy=2.6)
 plain_yard('8', 'b8', 5.8, cy=2.6)
 plain_yard('9', 'b9', 9., 6.4, 'concrete', 'a9a294', cyc=(8., 14.), cy=3.4, bx=-7.2, seats=2)
-plain_yard('10', 'b10', 45., 3., 'paver_red', 'e2d2c8', cyc=(-9., -15.), cy=8., bx=9.5, seats=2)
+plain_yard('10', 'b10', 45., 3., 'paver_red', 'e2d2c8', cyc=(-4., -8.6), cy=8., bx=9.5, seats=2)
 plain_yard('11', 'b11', 22.8, 3., cy=3.)
 plain_yard('13', 'b13', 24.6, 5., 'concrete', 'b5ad9f', cyc=(7., 13.), cy=3.2, bx=-7., seats=2)
 plain_yard('21N', 'b21n', 24.8, 3.4, cyc=(8., 14.), cy=4., bx=-8., seats=2)

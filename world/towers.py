@@ -576,9 +576,9 @@ YEL, YPALE = 'd8a852', 'efd79e'
 YWIN = dict(d=.16, frame='f0efe9', nx=1, nz=1, bar=.07, tilt=.55, curtain=(.45, '3d5a7a', '6f7f95', 'd8d2c0', '8f6f4a'),
             glass=('5f8088', '7296a0', '46626a', '87a5ad'))
 # wear, seed, entrance floor above the pad, porch depth, floors under a stained ledge (Block 20 photo: above two floors)
-# wear, seed, entrance floor, porch depth, ledge floors, entrance side (index of the outline edge), amount of condensers, name board.
-# The building behind Block 16 at (366, -23) is the one in photo 5290, seen along its east side. Its number is being checked with the owner.
-YELLOW = {'18': (.15, 18, .06, 3.3, (1, 3), 2, 1., 'BLOCK-18'), '19': (.18, 19, .72, 2.9, (1, 3), 0, .5, 'BLOCK-19'), '20': (.22, 20, .52, 3.3, (2,), 0, .35, 'BLOCK-20')}
+# wear, seed, entrance floor, porch depth, ledge floors, condensers on the front and on the back, second plain porch on the back.
+# Block 18: named entrance on the west side (2018 photo); photo 5290 is its east side with the flat porch and full condenser rows.
+YELLOW = {'18': (.15, 18, .1, 3.3, (1, 3), .45, 1., True), '19': (.18, 19, .72, 2.9, (1, 3), .5, .3, False), '20': (.22, 20, .52, 3.3, (2,), .35, .2, False)}
 
 
 def yellow_wall(p, a, b, key, door=None, acs=1.):
@@ -649,7 +649,8 @@ def yellow_wall(p, a, b, key, door=None, acs=1.):
 
 
 def yellow(p, lod, n):
-    wear, seed, F1, deep, over, di, acs, _ = YELLOW[n]
+    wear, seed, F1, deep, over, ac0, ac1, back = YELLOW[n]
+    di = 0
     dress(p, seed, wear, 3., .15, 'plaster')
     poly = sh.orient_polygons(place.get('Block '+n)['poly'])
     E = edges(poly)
@@ -658,7 +659,7 @@ def yellow(p, lod, n):
     with p.at(-p.origin[0], -p.origin[1]):
         for i, (a, b) in enumerate(E):
             L = hypot(b[0]-a[0], b[1]-a[1])
-            yellow_wall(p, a, b, i*17+3, L/2 if i == di else None, acs if i == di else acs*.6)
+            yellow_wall(p, a, b, i*17+3, L/2 if i == di or (back and i == 2) else None, (ac0, .3*ac0, ac1, .3*ac0)[i])
         p.floor_grid(poly, YTOP, 'concrete', '8a8780', 4, .2)
         p.parapet(poly, YTOP, .7, .2, YEL)
         p.solid(poly, -3, YTOP+.7)
@@ -687,20 +688,25 @@ def yellow(p, lod, n):
                         with p.at(3+k*7, w-1.2, YTOP):
                             p.ac(0, .05, 0)
             yellow_porch(p, n, m, F1, deep)
+        if back:
+            with p.along(*E[2]) as L:
+                yellow_porch(p, n, L/2, F1, deep, False)
 
 
-def yellow_porch(p, n, m, F1, d):
+def yellow_porch(p, n, m, F1, d, named=True):
     """Porch almost level with the road: round columns, deep fascia with a tan board, polished floor and a green mat."""
     lod = p.lod
     x0, x1 = m-3.25, m+3.25
     z1 = F1+2.9
     fascia = 'd4922f'
     p.box(x0-.3, x1+.3, -d-.4, 0, z1, z1+1.05, 'plaster', fascia, skip='n', top=('concrete', '9a8f7a'))
-    p.sign(YELLOW[n][7], m, -d-.5, z1+.66, 3.6, 1., bg='cfb099', fg='ffffff')
+    if named:
+        p.sign(f'BLOCK-{n}', m, -d-.5, z1+.66, 3.6, 1., bg='cfb099', fg='ffffff')
     p.box(x0-.2, x1+.2, -d-.2, 0, -2, F1, 'plaster', YEL, skip='nb', top=('granite', 'e6c6b2'))
     if lod == 2:
         return
-    p.box(m-1.85, m+1.85, -d-.48, -d-.4, z1+.12, z1+1.2, 'paint', 'c0a088', skip='n')
+    if named:
+        p.box(m-1.85, m+1.85, -d-.48, -d-.4, z1+.12, z1+1.2, 'paint', 'c0a088', skip='n')
     for x in (x0+.35, x1-.35):
         p.cyl(x, -d+.15, F1, z1, .3, 'plaster', YEL, 16, caps=False)
         p.solid(sh.Point(x, -d+.15).buffer(.3, 3), F1-.2, z1)
@@ -722,7 +728,8 @@ def yellow_porch(p, n, m, F1, d):
         pot(p, x+.55*s, -d+.9, F1, .26, 'a8322c')
     p.light(m, -2, z1-.1, 'tube', 'fff2dc', 1.)
     notice(p, m+2.85, -.02, F1+1.5, .7, .9)
-    door_spot(p, n, m, -.75, F1)
+    if named:
+        door_spot(p, n, m, -.75, F1)
 
 
 for _n in YELLOW:
@@ -972,41 +979,44 @@ def yellow_yard(n, seed):
 
     @yard(tag+'-yard', (round(e+3*cos(radians(d)), 2), round(n_+3*sin(radians(d)), 2)), seed, ranges=(170,), coat='plaster', wear=.3)
     def fn(p):
-        """Rusty green chain-link along the road, a way in at the porch, cycles against the wall (owner's photo)."""
-        poly = sh.orient_polygons(place.get('Block '+n)['poly'])
-        a, b = edges(poly)[YELLOW[n][5]]
-        half = hypot(b[0]-a[0], b[1]-a[1])/2
-        with out_frame(p, n):
-            y0, _ = gap(p, 0.)
-            pave(p, [(-3.4, y0-.1), (3.4, y0-.1), (3.4, -2.6), (-3.4, -2.6)], 'concrete', 'a39d90')
-            lines = []
+        """Rusty green chain-link along the road, a way in at each porch, cycles against the wall; Block 18's east side from photo 5290."""
+        E = edges(sh.orient_polygons(place.get('Block '+n)['poly']))
+        for side in (0, 2) if YELLOW[n][7] else (0,):
+            yellow_side(p, n, tag if side == 0 else tag+'-e', E[side], side == 2)
+
+
+def yellow_side(p, n, tag, edge, photo):
+    with p.along(*edge) as L, p.at(L/2, 0.):
+        half = L/2
+        y0, _ = gap(p, 0.)
+        pave(p, [(-3.4, y0-.1), (3.4, y0-.1), (3.4, -2.6), (-3.4, -2.6)], 'concrete', 'a39d90')
+        lines = []
+        for s in (-1, 1):
+            q, x = [], 4.4
+            while x < half-1.:
+                yr, yw = gap(p, s*x)
+                if yw-yr > 1.5:
+                    q.append(p.world((s*x, max(yr+.45, -7.), 0))[:2])
+                x += 5.4
+            lines.append(q if s > 0 else q[::-1])
+        litter(p, 4.2, -2.2)
+        pot(p, -4.1, -2.1, gz(p, -4.1, -2.1), .3, 'a8322c')
+        if photo:                                    # lawn, dirt strip, manhole slabs and lady palms
             for s in (-1, 1):
-                q, x = [], 4.4
-                while x < half-1.:
-                    yr, yw = gap(p, s*x)
-                    if yw-yr > 1.5:
-                        q.append(p.world((s*x, max(yr+.45, -7.), 0))[:2])
-                    x += 5.4
-                lines.append(q if s > 0 else q[::-1])
-            litter(p, 4.2, -2.2)
-            pot(p, -4.1, -2.1, gz(p, -4.1, -2.1), .3, 'a8322c')
-            if n == '18':                                # lawn, dirt strip and lady palms of photo 5290
-                for s in (-1, 1):
-                    xs = [s*(4.2+k*4.) for k in range(12) if 4.2+k*4. < half]
-                    for u0, u1 in zip(xs, xs[1:]):
-                        u0, u1 = sorted((u0, u1))
-                        w0, w1 = (max(gap(p, u)[0]+.7, -3.6) for u in (u0, u1))
-                        paint_on(p, [(u0, w0), (u1, w1), (u1, -1.05), (u0, -1.05)], 'grass', 'fbf6d6', .03)
-                        paint_on(p, [(u0, -1.05), (u1, -1.05), (u1, -.02), (u0, -.02)], 'forest_floor', 'a49a86', .03)
-                for x in (-22., -9.5, 12.):                  # manhole slabs on the lawn
-                    paint_on(p, [(x, -2.7), (x+1.3, -2.7), (x+1.3, -1.7), (x, -1.7)], 'concrete', '8d8777', .055)
-                for k, x in enumerate((-31., -23.5, -17., -11.5, -6.6, 7.6, 15.5, 27.)):
-                    yr = gap(p, x)[0]
-                    lady_palm(p, x, max(yr+.05, -7.4), k)
-        for q in lines:
-            low_fence(p, q)
-        c = road_line(n, (9.4, 14.6), .75) if n != '18' else road_line(n, (-19.5, -14.5), 1.7)
-        cycles(p, c[1], c[0], 6, tag, 2, rail=n != '18')
+                xs = [s*(4.2+k*4.) for k in range(12) if 4.2+k*4. < half]
+                for u0, u1 in zip(xs, xs[1:]):
+                    u0, u1 = sorted((u0, u1))
+                    w0, w1 = (max(gap(p, u)[0]+.7, -3.6) for u in (u0, u1))
+                    paint_on(p, [(u0, w0), (u1, w1), (u1, -1.05), (u0, -1.05)], 'grass', 'fbeec2', .03)
+                    paint_on(p, [(u0, -1.05), (u1, -1.05), (u1, -.02), (u0, -.02)], 'forest_floor', 'a49a86', .03)
+            for x in (-22., -9.5, 12.):
+                paint_on(p, [(x, -2.7), (x+1.3, -2.7), (x+1.3, -1.7), (x, -1.7)], 'concrete', '8d8777', .055)
+            for k, x in enumerate((-31., -23.5, -17., -11.5, -6.6, 7.6, 15.5, 27.)):
+                lady_palm(p, x, max(gap(p, x)[0]+.05, -7.4), k)
+        c = [p.world((x, -.75 if not photo else -1.7, 0))[:2] for x in ((9.4, 14.6) if not photo else (-19.5, -14.5))]
+    for q in lines:
+        low_fence(p, q)
+    cycles(p, *c, 6, tag, 2, rail=not photo)
 
 
 def lady_palm(p, x, y, k):
