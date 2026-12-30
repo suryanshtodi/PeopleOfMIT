@@ -84,13 +84,15 @@ test('a run counts only when it was started, finished and possible', () => {
   const run = openRun('temple-run.ab3', T), [goal] = MISSIONS.find(m => m.id === 'temple-run').course('ab3'), claim = {id: 'temple-run', variant: 'ab3', time: 100};
   assert.match(judge(null, claim, T), /not started/);
   assert.match(judge(run, claim, T + 105000), /did not reach/);
-  trackRun(run, 0, 0, T + 50000);
+  // Eight seconds of loading and counting down on a slow computer, then the first step.
+  trackRun(run, 0, 0, T + 2000); trackRun(run, .1, 0, T + 7900); trackRun(run, 1, 0, T + 8100); trackRun(run, 60, 0, T + 50000);
   assert.equal(run.done, 0);
   trackRun(run, goal.x, goal.z, T + 104000);
   trackRun(run, goal.x, goal.z, T + 109000);
   assert.equal(run.done, T + 104000, 'the first arrival counts');
   assert.deepEqual(judge(run, claim, T + 104500), {key: 'temple-run.ab3', value: 100, stars: 2});
-  for (const time of [60, 90, 107, NaN, Infinity, '1', undefined, -5]) assert.match(judge(run, {...claim, time}, T + 104500), /does not fit/, String(time));
+  assert.equal(judge(run, {...claim, time: 95}, T + 104500).value, 95, 'slow to load is not cheating');
+  for (const time of [60, 90, 94, 107, NaN, Infinity, '1', undefined, -5]) assert.match(judge(run, {...claim, time}, T + 104500), /does not fit/, String(time));
   assert.match(judge(run, {...claim, variant: 'ab1'}, T + 104500), /not started/);
   assert.match(judge(run, claim, T + 3600000), /too old/);
   const night = openRun('perm-time.16.sp', T), [gate] = MISSIONS.find(m => m.id === 'perm-time').course('16.sp');

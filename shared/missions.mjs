@@ -75,6 +75,9 @@ export function openRun(text, now) {
 /** Marks the places of a run as passed. at: server time of the position. */
 export function trackRun(run, x, z, at) {
   if (!run || run.done) return;
+  // The clock of the claim cannot be younger than the first step. Counting down and loading may take any time before it.
+  run.from ??= [x, z];
+  if (!run.go && Math.hypot(x - run.from[0], z - run.from[1]) > .6) run.go = at;
   const course = mission(run.id)?.course?.(run.variant), goal = course?.[run.step];
   if (!goal || !(goal.doors ?? [goal]).some(d => Math.hypot(d.x - x, d.z - z) <= goal.r)) return;
   if (++run.step === course.length) run.done = at;
@@ -94,9 +97,8 @@ export function judge(run, claim, now) {
   if (now - run.at > RUN_MS) return 'This run is too old';
   if (m.course && !run.done) return 'This run did not reach its end';
   // A race ends at the goal. Where points count, something is left to do there: a scan, a delivery.
-  const race = m.order === 'time' && run.done, real = ((race || now) - run.at) / 1000;
-  // The client may hold the player for a countdown; everything else counts.
-  if (!Number.isFinite(time) || time > real + 1.5 || time < real - LEAD - (race ? 1.5 : 8) || time < m.least(run.variant)) return 'The time does not fit this run';
+  const race = m.order === 'time' && run.done, since = from => ((race || now) - from) / 1000;
+  if (!Number.isFinite(time) || time > since(run.at) + 1.5 || time < since(run.go ?? run.at + LEAD * 1000) - (race ? 1.5 : 8) || time < m.least(run.variant)) return 'The time does not fit this run';
   if (m.order === 'score' && (!whole(score) || score > m.most(time))) return 'The score does not fit this run';
   const value = m.order === 'time' ? Math.round(time * 100) / 100 : score;
   return {key: recordKey(m.id, run.variant), value, stars: starsFor(m.id, run.variant, value)};

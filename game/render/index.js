@@ -16,8 +16,10 @@ const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
 export async function create(ctx){
   const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);rememberUnpack(r.getContext());
   r.debug.checkShaderErrors=!!globalThis.game;                 // reading shader logs stops the game; `game` exists only locally and with ?debug
+  // shared-memory graphics end up near .6 anyway; starting there saves ten slow seconds
+  const start=()=>auto&&tier==='low'&&/intel/i.test(gpu)?.6:q.scale;
   const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
-  let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),load=tier,q={...TIERS[tier]},scale=q.scale,busy=null;
+  let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),load=tier,q={...TIERS[tier]},scale=start(),busy=null;
   const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
   setTierDefines(q.defines);G.mNoise.value=makeNoise();
   scene.fog=new T.FogExp2(0,.0001);scene.background=null;
