@@ -26,7 +26,7 @@ PERG, IRON, STEEL = '8f4527', '26282a', 'c3c7c9'
 
 
 # Average colour of the texture layers that carry their own colour. Tints in this file are the colour we want to see.
-BASE = {k: rgb(v) for k, v in dict(brick='9b4932', granite='b0a7a0', granite_dark='493c37', plaza_stone='d8b274', paver_red='85443c', wood='95623c').items()}
+BASE = {k: rgb(v) for k, v in dict(brick='984f3a', brick_dark='6b3c2e', clay_tile='9b4e33', granite='b0a7a0', granite_dark='493c37', plaza_stone='d8b274', paver_red='7b5248', stone_wall='8f5e47', wood='95623c').items()}
 
 
 # ---- helpers ----

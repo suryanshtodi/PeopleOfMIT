@@ -26,9 +26,9 @@ void main(){vec3 p=P(uv);if(-p.z>220.){o=vec4(1.);return;}
 const AOBLUR=/*glsl*/`uniform sampler2D tA,tH;uniform vec2 px;
 void main(){float z=textureLod(tH,uv,0.).a,s=0.,w=0.;for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){vec2 u=uv+(vec2(x,y)+.5)*px;float k=exp(-abs(textureLod(tH,u,0.).a-z)*22./(z*.12+.35));s+=textureLod(tA,u,0.).r*k;w+=k;}o=vec4(s/max(w,1e-4));}`;
 // sunlight scattered by humid air, stopped by the shadow cascades
-const SHAFT=NOISE+LINZ+/*glsl*/`uniform sampler2D tH;uniform highp sampler2DShadow mShadow;uniform mat4 mShMat,uInv;uniform vec4 mShC[4],mShP;uniform vec3 uEye,uL,uC;uniform float uDens;
+const SHAFT=NOISE+LINZ+/*glsl*/`uniform sampler2D tH;uniform highp sampler2DShadow mShadow;uniform mat4 mShMat,uInv;uniform vec4 mShC[4],mShP;uniform vec3 uEye,uL,uC;uniform float uDens,uSkip;
 float sh(vec3 w){vec3 l=(mShMat*vec4(w,1.)).xyz;for(int i=1;i<int(mShP.x);i++){vec2 u=(l.xy-mShC[i].xy)*mShC[i].z;if(max(abs(u.x),abs(u.y))<.48)return texture(mShadow,vec3((u+.5+vec2(i&1,i>>1))*vec2(.5,1./mShP.w),l.z));}return 1.;}
-void main(){float z=min(textureLod(tH,uv,0.).a,130.);vec3 r=vec3((uv*2.-1.)*uCam.zw,-1.);float k=length(r);r=(uInv*vec4(r/k,0.)).xyz;float L=z*k,s=0.,j=mIGN(gl_FragCoord.xy);
+void main(){if(uSkip>.5){o=vec4(0.);return;}float z=min(textureLod(tH,uv,0.).a,130.);vec3 r=vec3((uv*2.-1.)*uCam.zw,-1.);float k=length(r);r=(uInv*vec4(r/k,0.)).xyz;float L=z*k,s=0.,j=mIGN(gl_FragCoord.xy);
   for(int i=0;i<18;i++){float t=(float(i)+j)/18.;t=t*t*L;s+=sh(uEye+r*t)*(2.*sqrt(t/max(L,.01)));}
   s*=L/18.;float c=dot(r,uL),g=.72,ph=(1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5));o=vec4(uC*s*ph*uDens,1.);}`;
 const DOWN=/*glsl*/`uniform sampler2D t;uniform vec2 px;uniform float uFirst;
@@ -84,7 +84,7 @@ export function createPost(ctx,q){
   const pHalf=new Pass(HALF,{tC:{value:null},tZ:{value:null},px:{value:v2()},uCam:{value:cam}});
   const pAO=q.ao&&new Pass(AO.replaceAll('SLICES',q.ao>1?'3':'2').replaceAll('TAPS',q.ao>1?'4':'3'),{tH:{value:null},px:{value:v2()},uCam:{value:cam},uR:{value:1.5}});
   const pBlur=new Pass(AOBLUR,{tA:{value:null},tH:{value:null},px:{value:v2()}});
-  const pShaft=q.shafts&&new Pass(SHAFT,{tH:{value:null},uCam:{value:cam},mShadow:G.mShadow,mShMat:G.mShMat,mShC:G.mShC,mShP:G.mShP,uInv:{value:new T.Matrix4()},uEye:{value:new T.Vector3()},uL:{value:new T.Vector3()},uC:{value:new T.Color()},uDens:{value:0}});
+  const pShaft=q.shafts&&new Pass(SHAFT,{tH:{value:null},uCam:{value:cam},mShadow:G.mShadow,mShMat:G.mShMat,mShC:G.mShC,mShP:G.mShP,uInv:{value:new T.Matrix4()},uEye:{value:new T.Vector3()},uL:{value:new T.Vector3()},uC:{value:new T.Color()},uDens:{value:0},uSkip:{value:0}});
   const pDown=new Pass(DOWN,{t:{value:null},px:{value:v2()},uFirst:{value:0}}),pUp=new Pass(UP,{t:{value:null},tB:{value:null},px:{value:v2()},uMix:{value:.5}});
   const pEx=new Pass(EXPO,{t:{value:null},tP:{value:null},uX:{value:new T.Vector4()},uRate:{value:1}});
   const pF=new Pass((q.ao?'#define M_AO\n':'')+(q.shafts?'#define M_SHAFT\n':'')+FINAL,{tC:{value:null},tB:{value:null},tA:{value:null},tH:{value:null},tE:{value:null},tS:{value:null},uP:{value:new T.Vector4()},uG:{value:new T.Vector4()},uV:{value:new T.Vector4()},uTint:{value:P.grade.tint},uLift:{value:P.grade.lift},px:{value:v2()},uTime:G.mTime});
@@ -101,7 +101,9 @@ export function createPost(ctx,q){
     ldr=target(w,h,{type:T.UnsignedByteType});P.w=w;P.h=h;G.mPrevOn.value=0;
   }
   const rot=new T.Matrix4();let flip=0,first=true;
-  P.setScale=s=>{P.scale=s;};
+  P.setScale=s=>{P.scale=s;};P.resize=resize;P.target=()=>rt;
+  P.passes=()=>[pHalf,pAO,pAO&&pBlur,pShaft,pDown,pUp,pEx,pF,pFX].filter(Boolean).map(p=>p.mat);
+  P.setQuality=n=>{const s=n.msaa!==q.msaa;P.q=q=n;if(s)w=0;};              // amounts only, the shaders stay
   P.render=(dt,sky)=>{
     resize();const {scene}=ctx,tm=r.toneMapping,oc=r.outputColorSpace;r.toneMapping=T.NoToneMapping;
     cam.set(camera.near,camera.far,Math.tan(camera.fov*Math.PI/360)/camera.zoom*camera.aspect,Math.tan(camera.fov*Math.PI/360)/camera.zoom);
@@ -109,8 +111,9 @@ export function createPost(ctx,q){
     pHalf.u.tC.value=rt.texture;pHalf.u.tZ.value=rt.depthTexture;pHalf.u.px.value.set(1/w,1/h);pHalf.render(r,half);
     if(q.ssr){rot.copy(camera.matrixWorldInverse).setPosition(0,0,0);G.mPrevVP.value.multiplyMatrices(camera.projectionMatrix,rot);camera.getWorldPosition(G.mPrevCam.value);G.mPrev.value=half.texture;G.mPrevOn.value=1;}
     const hx=1/half.width,hy=1/half.height;
-    if(q.ao){pAO.u.tH.value=half.texture;pAO.u.px.value.set(hx,hy);pAO.render(r,ao);pBlur.u.tA.value=ao.texture;pBlur.u.tH.value=half.texture;pBlur.u.px.value.set(hx,hy);pBlur.render(r,ao2);}
-    if(q.shafts){const u=pShaft.u;u.tH.value=half.texture;u.uInv.value.copy(camera.matrixWorld).setPosition(0,0,0);camera.getWorldPosition(u.uEye.value);u.uL.value.copy(sky.key);u.uC.value.copy(sky.keyColor);u.uDens.value=P.shaft??.0006;pShaft.render(r,shaft);}
+    if(q.ao&&q.skipAO){if(!ao2.clean){const old=r.getRenderTarget(),c=r.getClearColor(new T.Color()),k=r.getClearAlpha();r.setRenderTarget(ao2);r.setClearColor(0xffffff,1);r.clear();r.setClearColor(c,k);r.setRenderTarget(old);ao2.clean=true;}}
+    else if(q.ao){ao2.clean=false;pAO.u.tH.value=half.texture;pAO.u.px.value.set(hx,hy);pAO.render(r,ao);pBlur.u.tA.value=ao.texture;pBlur.u.tH.value=half.texture;pBlur.u.px.value.set(hx,hy);pBlur.render(r,ao2);}
+    if(q.shafts){const u=pShaft.u;u.uSkip.value=q.skipShafts?1:0;u.tH.value=half.texture;u.uInv.value.copy(camera.matrixWorld).setPosition(0,0,0);camera.getWorldPosition(u.uEye.value);u.uL.value.copy(sky.key);u.uC.value.copy(sky.keyColor);u.uDens.value=P.shaft??.0006;pShaft.render(r,shaft);}
     let src=half;mips.forEach((m,i)=>{pDown.u.t.value=src.texture;pDown.u.px.value.set(1/src.width,1/src.height);pDown.u.uFirst.value=i?0:1;pDown.render(r,m);src=m;});
     let up=mips.at(-1);for(let i=mips.length-2;i>=0;i--){pUp.u.t.value=up.texture;pUp.u.tB.value=mips[i].texture;pUp.u.px.value.set(1/up.width,1/up.height);pUp.u.uMix.value=.62;pUp.render(r,ups[i]);up=ups[i];}
     const e0=ex[flip],e1=ex[flip^=1];pEx.u.t.value=mips.at(-2>=-mips.length?-2:-1).texture;pEx.u.tP.value=e0.texture;pEx.u.uX.value.set(P.expo.key,P.expo.lo,P.expo.hi,0);pEx.u.uRate.value=first||P.snap?1:1-Math.exp(-dt*1.7);pEx.render(r,e1);first=false;
@@ -118,7 +121,7 @@ export function createPost(ctx,q){
     if(P.dof){dofRT??=target(w,h);const u=pDof.u;u.tC.value=col;u.tH.value=half.texture;u.uF.value.set(P.dof.focus||4,P.dof.aperture||1,P.dof.sharp||.08,P.dof.radius||h*.016);u.px.value.set(1/w,1/h);pDof.render(r,dofRT);col=dofRT.texture;}
     const u=pF.u,g=P.grade;u.tC.value=col;u.tB.value=up.texture;u.tA.value=ao2?.texture;u.tH.value=half.texture;u.tE.value=e1.texture;u.tS.value=shaft?.texture;u.px.value.set(1/w,1/h);
     u.uP.value.set(g.ao,g.bloom,g.exposure,g.vignette);u.uG.value.set(g.sat,g.contrast,g.grain,0);
-    const two=q.fxaa||P.scale<.99||q.sharpen;pF.render(r,two?ldr:null);
+    const two=q.fxaa||P.scale<.99||q.sharpen||q.skipAO;pF.render(r,two?ldr:null);
     if(two){pFX.u.t.value=ldr.texture;pFX.u.px.value.set(1/w,1/h);pFX.u.uAA.value=q.fxaa?1:0;pFX.u.uSharp.value=q.sharpen||0;pFX.render(r,null);}
     r.outputColorSpace=oc;
   };

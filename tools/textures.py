@@ -315,7 +315,7 @@ def clay_tile():
 
 # layer: (builder, metres per repeat (64/n), hint: breakup 0 pattern / 1 stochastic, puddles, normal strength)
 L = {
-    'plaster':      (lambda: scan('Plaster001', NEUTRAL, flat=.9, contrast=.55, sat=.3, bump=.75, rough=(.78, .95)), 32, 1, 0),
+    'plaster':      (lambda: scan('Plaster001', NEUTRAL, flat=.96, contrast=.22, sat=.12, bump=.4, rough=(.78, .95)), 32, 1, 0),
     'plaster_old':  (plaster_old, 16, 1, 0),
     'concrete':     (lambda: scan('Concrete036', 'e8e8e6', flat=.95, contrast=.5, sat=.45, bump=1., rough=(.66, .94), px=70), 16, 1, .8),
     'brick':        (lambda: scan('red_brick', '99503b', flat=.8, contrast=.92, sat=.95, bump=1.1, rough=(.66, .93)), 46, 0, .15),
@@ -326,7 +326,7 @@ L = {
     'granite':      (lambda: scan('Granite005A', 'b4aaa2', flat=.8, contrast=1., sat=.7, rough=(.34, .52)), 64, 1, .7),
     'granite_dark': (lambda: scan('Granite002B', '4a3c38', flat=.8, contrast=.62, sat=.8, rough=(.26, .42)), 64, 1, .7),
     'plaza_stone':  (plaza_stone, 16, 1, 1),
-    'paver_red':    (lambda: scan('brick_pavement', '86453d', flat=.6, contrast=.85, sat=.95, bump=1., rough=(.60, .88)), 32, 0, .8),
+    'paver_red':    (lambda: scan('brick_pavement', '7c5249', flat=.65, contrast=.8, sat=.55, bump=1., rough=(.60, .88)), 32, 0, .8),
     'paver_grey':   (paver_grey, 26, 0, .8),
     'asphalt':      (lambda: scan('asphalt_04', '6b6a69', flat=.75, contrast=1.05, sat=.35, bump=1.2, rough=(.74, .96)), 16, 1, 1),
     'cobble':       (lambda: scan('cobblestone_floor_08', '8f877c', flat=.5, contrast=.9, sat=.8, rough=(.6, .9)), 32, 0, .6),

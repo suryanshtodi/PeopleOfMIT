@@ -8,7 +8,7 @@ export const MATS=['plaster','plaster_old','concrete','brick','brick_dark','clay
 const id=Object.fromEntries(MATS.map((m,i)=>[m,i]));
 const N=29;
 // weathering on walls, how much rain darkens it, metalness
-const WEAR={plaster:.55,plaster_old:1,concrete:.95,brick:.4,brick_dark:.3,stone_wall:.55,clay_tile:.35,sheet_metal:.3,paint:.12,granite:.15};
+const WEAR={plaster:.14,plaster_old:.8,concrete:.9,brick:.4,brick_dark:.3,stone_wall:.55,clay_tile:.35,sheet_metal:.3,paint:.12,granite:.15};
 const SOAK={plaster:.55,plaster_old:.7,concrete:.85,brick:.75,brick_dark:.6,clay_tile:.7,sheet_metal:.15,metal:.05,granite:.45,granite_dark:.35,plaza_stone:.62,paver_red:.85,paver_grey:.9,asphalt:1,cobble:.8,grass:.4,laterite:.95,forest_floor:.8,stone_wall:.8,track:.6,turf:.35,court:.5,floor_tile:.08,wood:.6,solar:0,fabric:.6,paint:.15,marble:.08,sand:.95};
 const METAL={sheet_metal:.25,metal:.45};
 
@@ -86,9 +86,10 @@ vec2 q=m*M_RATE[L],gx=dFdx(q),gy=dFdy(q);vec4 A,B;
 #ifdef MIT_STOCHASTIC
 if(M_STO[L]>.5&&dot(gx,gx)+dot(gy,gy)<.04){ // two shifted copies chosen by slow noise, so no repeat is ever recognisable
   float k=textureLod(mNoise,q*.043,0.).r*9.,f=fract(k),i=floor(k);vec2 a=sin(vec2(3.1,7.3)*i),b=sin(vec2(3.1,7.3)*(i+1.));
-  vec4 A0=textureGrad(mA,vec3(q+a,L),gx,gy),A1=textureGrad(mA,vec3(q+b,L),gx,gy);
-  f=smoothstep(.2,.8,f-.35*dot(A0.rgb-A1.rgb,vec3(1.)));A=mix(A0,A1,f);
-  B=mix(textureGrad(mB,vec3(q+a,L),gx,gy),textureGrad(mB,vec3(q+b,L),gx,gy),f);
+  if(f<.12||f>.88){a=f<.5?a:b;A=textureGrad(mA,vec3(q+a,L),gx,gy);B=textureGrad(mB,vec3(q+a,L),gx,gy);}
+  else{vec4 A0=textureGrad(mA,vec3(q+a,L),gx,gy),A1=textureGrad(mA,vec3(q+b,L),gx,gy);
+  f=smoothstep(.2,.8,f-.35*dot(A0.rgb-A1.rgb,vec3(1.))*smoothstep(.0,.2,min(f,1.-f)-.12));A=mix(A0,A1,f);
+  B=mix(textureGrad(mB,vec3(q+a,L),gx,gy),textureGrad(mB,vec3(q+b,L),gx,gy),f);}
 }else
 #endif
 {A=textureGrad(mA,vec3(q,L),gx,gy);B=textureGrad(mB,vec3(q,L),gx,gy);}
@@ -100,16 +101,16 @@ float macro=(n1.r-.5)*.34+(n2.g-.5)*.22;
 bool green=L==${id.grass}||L==${id.turf}||L==${id.forest_floor};
 alb*=1.+macro*(green?1.25:floorish?.9:.55);
 if(L==${id.grass}){alb=mix(alb,alb*vec3(1.32,1.10,.62),smoothstep(.52,.80,n1.g+.25*(n2.r-.5)));alb*=mix(1.,.8,smoothstep(.55,.8,n2.r));} // dry and lush patches
-if(L==${id.asphalt}){float o=smoothstep(.60,.78,n2.r);alb*=1.-.22*o;alb=mix(alb,alb*vec3(1.22,1.07,.94),smoothstep(.5,.85,n1.g)*.5);}
+if(L==${id.asphalt}){float o=smoothstep(.60,.78,n2.r);alb*=1.-.22*o;alb=mix(alb,alb*vec3(1.10,1.03,.97),smoothstep(.5,.85,n1.g)*.5);}
 float open=mOpen(Wp+Nw*.3),wear=M_WEAR[L];
 #ifndef MIT_FAST
 if(wear>0.&&!floorish&&Nw.y>-.3){ // rain streaks from the parapet, damp and laterite dust at the foot
-  float s=texture(mNoise,vec2(W.x*.21,W.y*.013)).g*.5+texture(mNoise,vec2(W.x*1.1,W.y*.03)).r*.5;
+  float s=texture(mNoise,vec2(W.x*.11,W.y*.006)).g*.62+texture(mNoise,vec2(W.x*.43,W.y*.015)+.4).r*.38;
   float dh=9.;if(mCoverP.w>.5)dh=max(textureLod(mCover,mCoverUv(Wp-Nw*.5),0.).r-Wp.y,0.);
-  float str=(smoothstep(.56,.86,s+.16*exp(-dh*1.1))*exp(-dh*.55)*.85+smoothstep(.70,.95,s)*.22)*wear;
+  float str=smoothstep(.54,.90,s+.10*exp(-dh*1.4))*exp(-dh*.42)*mix(.25,1.,smoothstep(.45,.70,n1.b*.4+n1.r*.6))*.55*wear; // sparse, only below parapets
   alb*=1.-str*vec3(.50,.51,.55);rough=mix(rough,.95,str*.5);
   if(mGroundP.w>0.){float h=Wp.y-mGroundY(Wp.xz+Nw.xz*.7),d=exp(-max(h,0.)*2.6)*(.45+n2.r*.9);
-    alb=mix(alb,alb*vec3(.62,.44,.32),clamp(d,0.,1.)*wear*.55);
+    alb=mix(alb,alb*vec3(.62,.44,.32),clamp(d,0.,1.)*max(wear,.22)*.55);
     alb=mix(alb,vec3(.045,.055,.028),smoothstep(.62,.95,d*n2.g*1.9)*wear*.45);}
 }
 #endif

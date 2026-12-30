@@ -230,7 +230,10 @@ class H(Piece):
         if kind == 'door':
             self.face(rim, 'glass' if o.get('glass') else 'paint', gl if o.get('glass') else o.get('tint', '5a3a2a'), a=seed if o.get('glass') else 255)
         else:
-            self.face(rim, 'glass', gl if near else mix(gl, frame, .22), a=seed)
+            if o.get('lit'):                    # open corridor behind the bars, lit all night
+                self.face(rim, 'glow', o.get('back', '80817a'), a=o['lit'])
+            else:
+                self.face(rim, 'glass', gl if near else mix(gl, frame, .22), a=seed)
         if not near:
             return
         t, fine = o.get('bar', .055), z0 < 5

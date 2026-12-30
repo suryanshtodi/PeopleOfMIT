@@ -1,5 +1,7 @@
 // Real renderer on its own, with a fly camera. Coordinates are east,north,up in metres.
 //   from=e,n,z to=e,n,z fov=60   or   p=ab3 az=215 el=20 d=1.6 (same framing as tools/view.js; h=1.7 eye above ground instead of el)
+//   strike=.05 lightning of that age in s, with bearing=30 (degrees from north) and far=900 m
+//   perf keeps the loop running after the shot is ready; otherwise it stops so that the capture is quick
 //   t=17.5 hour   rain=.6 wet=1 cloud=.4 wind=.5 thunder=1   q=low|medium|high|ultra   eye (from z is height above ground)
 // Keys: WASD move, Q E down up, Shift fast, drag to look, [ ] change the hour, R rain, H hide text.
 import * as T from 'three';
@@ -8,7 +10,7 @@ const q=new URLSearchParams(location.search),num=(k,d)=>q.has(k)?q.get(k).split(
 const canvas=document.getElementById('c'),r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:q.has('shot')});
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(one('fov',62),innerWidth/innerHeight,.12,6000),lists={};
 const bus={on:(k,f)=>{(lists[k]??=[]).push(f);return ()=>{};},emit:(k,d)=>{for(const f of lists[k]||[])f(d);return d;}};
-const rain=one('rain',0),clock={hour:one('t',16),weather:{rain,wet:one('wet',Math.min(1,rain*1.6)),cloud:one('cloud',rain?.6+.4*rain:.32),wind:one('wind',.2+.5*rain),thunder:one('thunder',0)},strike:null,now:()=>Date.now()};
+const rain=one('rain',0),clock={hour:one('t',16),weather:{rain,wet:one('wet',Math.min(1,rain*1.6)),cloud:one('cloud',rain?.6+.4*rain:.32),wind:one('wind',.2+.5*rain),thunder:one('thunder',0)},strike:q.has('strike')?{id:1,age:one('strike',.05),bearing:one('bearing',0),distance:one('far',900)}:null,now:()=>Date.now()};
 if(!q.has('q')&&q.has('shot'))q.set('q','high');
 const ctx={T,scene,camera,renderer:r,canvas,bus,clock,query:q,settings:{values:{quality:q.get('q')||'auto'}},width:innerWidth,height:innerHeight};
 const gfx=window.gfx=await create(ctx);window.ctx=ctx;
@@ -27,14 +29,21 @@ canvas.addEventListener('pointermove',m=>{if(m.buttons&1){e.y-=m.movementX*.0032
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();gfx.resize(innerWidth,innerHeight);});
 const shot=q.has('shot');gfx.stream.instant=shot;
 let last=performance.now(),frames=0,quiet=0,t0=last,slow=16;const times=[];window.times=times;
+let still=false;
 function loop(now){
-  requestAnimationFrame(loop);const ms=now-last,dt=Math.min(.1,ms/1000);last=now;slow+=(ms-slow)*.05;times.push(ms);if(times.length>400)times.shift();
+  if(!still)requestAnimationFrame(loop);const ms=now-last,dt=Math.min(.1,ms/1000);last=now;slow+=(ms-slow)*.05;times.push(ms);if(times.length>400)times.shift();
   const s=(keys.has('ShiftLeft')?45:9)*dt;v.set((keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0),(keys.has('KeyS')?1:0)-(keys.has('KeyW')?1:0)).multiplyScalar(s);
   camera.quaternion.setFromEuler(e);camera.position.add(v.applyQuaternion(camera.quaternion));
   if(shot&&frames>2&&quiet===0&&gfx.ready()){gfx.snap();}
   gfx.update(shot?1/30:dt,now);gfx.render(shot?1/30:dt,now);frames++;
   if(gfx.ready())quiet++;else quiet=0;
-  if(quiet>(shot?+(q.get('settle')||24):60))window.ready=true;
+  if(quiet>(shot?+(q.get('settle')||24):60)){window.ready=true;still=shot&&!q.has('perf');}
   if(frames%20===0){const s=gfx.stats();hud.textContent=`${s.tier} x${s.scale} ${s.width}x${s.height}  ${slow.toFixed(1)} ms  gpu ${s.gpuMs}  cpu ${s.cpuMs}\n${s.calls} calls  ${(s.triangles/1e6).toFixed(2)} M tris  ${s.pieces} parts  ${s.pending} pending\n${s.gpu}\nhour ${clock.hour.toFixed(2)}  at ${camera.position.x.toFixed(1)},${(-camera.position.z).toFixed(1)},${camera.position.y.toFixed(1)}`;}
 }
 requestAnimationFrame(loop);
+/** Frames one at a time, each waited for: total ms (script + graphics card) and script ms alone. Not disturbed by queueing. */
+window.bench=async(n=40)=>{
+  still=true;await new Promise(f=>setTimeout(f,120));const gl=r.getContext(),px=new Uint8Array(4),sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px),js=[],all=[];
+  for(let i=0;i<n+6;i++){sync();const a=performance.now();gfx.update(1/60,performance.now());gfx.render(1/60,performance.now());const b=performance.now();sync();const c=performance.now();if(i>5){js.push(b-a);all.push(c-a);}if(i%10===9)await new Promise(f=>setTimeout(f,0));}
+  const mid=a=>+a.sort((x,y)=>x-y)[a.length>>1].toFixed(2),s=gfx.stats();return `total ${mid(all)} ms (best tenth ${all[all.length*.1|0].toFixed(1)}, worst ${all[all.length*.9|0].toFixed(1)}), script ${mid(js)} ms, ${s.calls} calls ${(s.triangles/1e6).toFixed(2)}M tris, ${s.tier} x${s.scale} ${s.width}x${s.height}`;
+};

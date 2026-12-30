@@ -55,7 +55,7 @@ uniform sampler2D mNoise;uniform vec4 mWet,mCloud,mAmb;
 uniform highp sampler2D mCanopy;uniform vec4 mGroundP;
 ${NOISE}
 float mPCF(vec2 uv,float z){
-#ifdef MIT_FAST
+#if defined(MIT_FAST)||defined(MIT_CROWN)
   vec2 o=vec2(.75)/vec2(mShP.y,mShP.y*mShP.w*.5);
   return .25*(texture(mShadow,vec3(uv+o,z))+texture(mShadow,vec3(uv-o,z))+texture(mShadow,vec3(uv+vec2(o.x,-o.y),z))+texture(mShadow,vec3(uv+vec2(-o.x,o.y),z)));
 #else // 5x5 tent in nine hardware-filtered taps
@@ -75,7 +75,11 @@ float mCascade(int i,vec3 wp,vec3 n,out float e){
 float mSunShadow(vec3 wp,vec3 n){
   int N=int(mShP.x);
   for(int i=0;i<N;i++){float e,s=mCascade(i,wp,n,e);
-    if(e<.485){float k=smoothstep(.42,.482,e);
+    if(e<.485){
+#ifdef MIT_CROWN
+      return s;
+#endif
+      float k=smoothstep(.42,.482,e);
       if(k>0.){float e2,t=1.;if(i+1<N)t=mCascade(i+1,wp,n,e2);s=mix(s,t,k);}
       return s;}}
   return 1.;
@@ -135,8 +139,10 @@ if(!C.mitPatched){
     .replace('IncidentLight directLight;',`IncidentLight directLight;
 vec3 mWp=vRel+cameraPosition;
 vec3 mNw=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
+#ifdef MIT_CROWN
+float mVis=mix(.3,1.,mOpen(mWp));
+#else
 float mVis=mSkyVis(mWp,mNw);
-#ifndef MIT_CROWN
   float mTree=mUnder(mWp);mVis*=1.-.60*mTree;
 #endif`)
     .replace('getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
@@ -156,6 +162,8 @@ float mVis=mSkyVis(mWp,mNw);
   { // light through the leaf: strongest when looking towards the sun
     float bl=saturate(dot(-geometryNormal,directLight.direction)),fw=pow(saturate(dot(geometryViewDir,-directLight.direction)),3.);
     reflectedLight.directDiffuse+=directLight.color*(bl*.42+fw*.38)*mLeafThin*BRDF_Lambert(material.diffuseColor*vec3(1.35,1.25,.45));
+    float gz=pow(saturate(dot(geometryNormal,normalize(directLight.direction+geometryViewDir))),20.);
+    reflectedLight.directDiffuse+=directLight.color*gz*(.012+.05*mWet.x)*mLeafThin; // waxy glint
   }
   #endif
 #endif`)
@@ -163,7 +171,7 @@ float mVis=mSkyVis(mWp,mNw);
 if(mLampP.w>0.){
   ivec2 mc=ivec2(floor((mWp.xz-mLampP.xy)*mLampP.z));
   if(all(greaterThanEqual(mc,ivec2(0)))&&all(lessThan(mc,ivec2(64)))){
-    for(int k=0;k<MIT_LAMPS;k++){
+    for(int k=0;k<MIT_LN;k++){
       uint id=texelFetch(mLampG,ivec2(mc.x*2+(k>>2),mc.y),0)[k&3];if(id==0u)break;
       vec4 la=texelFetch(mLampD,ivec2(0,int(id)),0),lb=texelFetch(mLampD,ivec2(1,int(id)),0);
       vec3 l=la.xyz-mWp;float d2=dot(l,l),q=d2/(la.w*la.w);if(q>=1.)continue;
@@ -176,7 +184,7 @@ if(mLampP.w>0.){
 }
 #endif
 #if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )`);
-  C.lights_pars_begin+='\n#ifndef MIT_LAMPS\n#define MIT_LAMPS 8\n#endif\n#ifdef MIT_LEAF\nfloat mLeafThin=1.,mLeafShift=0.;\n#endif\n';
+  C.lights_pars_begin+='\n#ifndef MIT_LAMPS\n#define MIT_LAMPS 8\n#endif\n#ifdef MIT_CROWN\n#define MIT_LN 3\n#else\n#define MIT_LN MIT_LAMPS\n#endif\n#ifdef MIT_LEAF\nfloat mLeafThin=1.,mLeafShift=0.;\n#endif\n';
   // Under cover the sky contributes less, but light still bounces in from the sunlit ground outside.
   C.lights_fragment_maps+=`
 #if defined( RE_IndirectDiffuse )
@@ -184,6 +192,7 @@ if(mLampP.w>0.){
 #ifndef STANDARD // these have no environment map, so give them the average sky
   irradiance+=PI*mix(textureLod(mSky,vec2(.25,.62),0.).rgb,textureLod(mSky,vec2(.75,.8),0.).rgb,.5)*(.65+.35*mNw.y);
 #endif
+  iblIrradiance=mix(vec3(dot(iblIrradiance,vec3(.2126,.7152,.0722))),iblIrradiance,.66);   // light bounced between walls and ground is less blue than the open sky
   iblIrradiance=iblIrradiance*k+vec3(1.,.86,.66)*mAmb.z*(1.-mVis*.75);irradiance*=k; }
 #endif
 #if defined( RE_IndirectSpecular )

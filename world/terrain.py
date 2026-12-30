@@ -56,7 +56,7 @@ WOODS = [sh.make_valid(Polygon(p)) for p in (
     [(212, -495), (238, -460), (262, -440), (270, -530), (268, -580), (270, -640), (252, -600), (246, -545)],
     [(182, -285), (205, -292), (236, -300), (262, -320), (250, -300), (212, -240), (202, -200), (198, -240)],
     [(320, -165), (300, -120), (300, -100), (316, -112), (342, -150)], [(255, -290), (300, -285), (292, -200), (285, -180), (297, -250)],
-    [(98, 755), (62, 772), (30, 768), (-5, 748), (-42, 715), (-34, 695), (-10, 725), (30, 765), (70, 745)])]
+    [(196, -152), (203, -150), (228, -147), (236, -157), (256, -156), (254, -118), (205, -116)], [(98, 755), (62, 772), (30, 768), (-5, 748), (-42, 715), (-34, 695), (-10, 725), (30, 765), (70, 745)])]
 LAWNS = [sh.make_valid(Polygon(p)) for p in (
     [(-27, -56), (2, -50), (22, -150), (-30, -152), (-38, -90)], [(24, -28), (90, -20), (94, -60), (90, -134), (36, -136)], [(-40, 100), (45, 40), (45, 100), (100, 290), (-42, 280)],
     [(13, -160), (45, -160), (42, -205), (28, -252), (5, -255), (-8, -205)], [(-72, 640), (-20, 640), (12, 600), (-20, 540), (-105, 560), (-108, 612), (-90, 640)],
@@ -120,6 +120,19 @@ def wild(x, y):
     return np.array([92, 120, 70])*(1-a)+np.array([136, 158, 96])*a
 
 
+def yards():
+    """Paving laid by the hostel pieces, by material, so no grass or shrub grows through it."""
+    out = {}
+    try:
+        import build
+        build.load()
+        for mat, pts in sys.modules['hostels'].paths():
+            out.setdefault(mat, []).append(sh.make_valid(Polygon([q[:2] for q in pts])))
+    except Exception as e:                           # their module may be mid-edit; the ground must still build
+        print('  !! hostel paths skipped:', repr(e))
+    return {k: sh.union_all(v) for k, v in out.items()}
+
+
 def covers():
     """Land cover, top layer first: (name, material, tint, variation, kind, geometry, lods); and the soil edges to soften."""
     P, ink, B = roads.paving(), roads.paint(), place.B
@@ -135,14 +148,21 @@ def covers():
         geo = areas(geo)
         if not geo.is_empty:
             out.append((name, mat, rgb(tint), var, K[kind], geo, lods))
+    # AB1's parking forecourt, confirmed by the owner's photo; its outer edge is an estimate
+    park = Polygon([(-67, 642), (-63, 628), (-60.8, 626.6), (-88.5, 600.3), (-100, 612), (-103, 633), (-92, 647), (-80, 652.5), (-76, 650)]).difference(walls)
+    a, d = np.array([-66.5, 624.]), np.array([-22., -21.])/30.4
+    n = np.array([d[1], -d[0]])
+    bays = sh.union_all([LineString([a+d*s+n*1.2, a+d*s+n*6.]).buffer(.05, cap_style='flat') for s in np.arange(1.5, 29, 2.6)])
+    add('parking bays', 'paint', 'e9e6da', .12, 'asphalt', bays.intersection(park), (0,))
     # paint and roads
     add('white', 'paint', 'e9e6da', .10, 'asphalt', ink['white'], (0,))
     add('zebra', 'paint', 'eeebe2', .08, 'asphalt', ink['zebra'].union(ink['hump']), (0, 1))
     add('dust', 'asphalt', 'e3cbb0', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.5)).difference(kerbed), (0,))
-    add('gutter', 'asphalt', 'cfc8bd', .10, 'asphalt', asphalt.difference(asphalt.buffer(-.22)).intersection(kerbed), (0,))
+    add('gutter', 'laterite', 'a0eaf4', .22, 'asphalt', asphalt.difference(asphalt.buffer(-.36)).intersection(kerbed), (0,))         # soil gathers against the kerb
     quiet = sh.union_all([r['line'].buffer(r['w']/2) for r in net if r['cls'] == 'lane'])
     add('old asphalt', 'asphalt', 'efe6da', .16, 'asphalt', asphalt.intersection(quiet), (0, 1))
     add('asphalt', 'asphalt', 'ffffff', .12, 'asphalt', asphalt)
+    add('amphitheatre', 'paver_red', 'ecdcd2', .12, 'paver', place.PIT)
     # footpaths
     hostel = next(r['line'] for r in net if r['name'] == 'Hostel road')
     bands = sh.union_all([sh.ops.substring(hostel, s, s+1.2).buffer(6.5, cap_style='flat') for s in np.arange(0, hostel.length, 2.4)])
@@ -154,8 +174,9 @@ def covers():
     add('temple run', 'paver_grey', 'efd2c6', .14, 'paver', P['paver_temple'])
     add('track road', 'laterite', 'd2f2ea', .14, 'laterite', P['laterite'].buffer(.4))
     # under and round the buildings
-    add('floor', 'concrete', 'b9b3a6', .05, 'building', walls.buffer(-.05))
+    add('floor', 'concrete', '99937f', .14, 'building', walls.buffer(-.05))
     big = sh.union_all([p for k, p in solid.items() if p.area > 60])
+    add('ab1 parking', 'asphalt', 'efe8dc', .14, 'asphalt', park)
     add('apron', 'concrete', 'b7b1a2', .16, 'paver', big.buffer(1., join_style='mitre', mitre_limit=2).difference(walls), (0, 1))
     disc = lambda r: Point(0, 0).buffer(r, quad_segs=32)
     inner = roads.RING_R-roads.RING_W/2
@@ -173,8 +194,9 @@ def covers():
     # forecourts
     poly = lambda *p: Polygon(p).buffer(0)
     add('ab plaza', 'paver_red', 'f2e4d8', .10, 'paver', poly((-67, 399), (-12, 403), (-12, 421), (-28, 440), (-26, 476), (-18, 486), (6, 500), (10, 506), (5, 510), (-62, 485), (-74, 489), (-72, 478), (-60, 462)))
+    add('chemical court', 'paver_grey', 'd9d8d2', .12, 'paver', box(-66, 377, -44, 400))
     add('library bay', 'asphalt', 'f2ece2', .16, 'asphalt', poly((7, 412), (20, 412), (25, 458), (14, 459), (8, 450)), (0, 1))
-    add('ab1 front', 'paver_red', 'f4e8e0', .10, 'paver', poly((-76, 634), (-70, 655), (-50, 659.5), (-42, 653), (-44, 628), (-60, 624)))
+    add('ab1 front', 'paver_red', 'f4e8e0', .10, 'paver', poly((-67, 642), (-76, 650), (-70, 655), (-50, 659.5), (-42, 653), (-44, 628), (-60, 626)))
     add('ab1 walk', 'paver_red', 'ecdcd4', .10, 'paver', LineString([(-52, 612), (-40.5, 542)]).buffer(1.6, cap_style='flat'), (0, 1))
     add('ab5 court', 'asphalt', 'efe8dc', .14, 'asphalt', Point(-17, 668).buffer(9.5))
     add('fc1 lawn strip', 'grass', 'e4f4c8', .10, 'lawn_short', Polygon([(r*cos(a), r*sin(a)) for r, a in [(39, t) for t in np.linspace(-.3, .92, 12)]+[(44.5, t) for t in np.linspace(.92, -.3, 12)]]), (0, 1))
@@ -186,6 +208,13 @@ def covers():
     add('techshop rear', 'paver_grey', 'eee6d8', .10, 'paver', poly((13, -279), (33, -243), (28, -240), (8, -254), (4, -270), (10, -288)), (0, 1))
     add('workshop yard', 'concrete', 'b3a998', .18, 'paver', poly((-46, 298), (44, 300), (43, 398), (-48, 396)))
     add('fc2 deck', 'paver_grey', 'efe6da', .10, 'paver', poly((364, -172), (361, -165), (347, -153), (341, -152), (306, -181), (320, -196), (318, -222), (364, -226), (369, -205)))
+    add('amphitheatre rim', 'concrete', 'b7b1a2', .16, 'paver', place.PIT.buffer(1.1, quad_segs=2))
+    for mat, g in yards().items():
+        add('yard '+mat, mat, 'b7b1a2' if mat == 'concrete' else 'eee6da', .12, 'paver', g, (0, 1))
+    for k, (g, _, surface) in place.YARDS.items():
+        if surface != 'earth':
+            mat, tint = {'floor': ('concrete', '99937f'), 'paver': ('paver_grey', 'eee6da'), 'concrete': ('concrete', 'c4beb0')}[surface]
+            add('yard '+k, mat, tint, .14, 'building' if surface == 'floor' else 'paver', g, (0, 1, 2) if g.area > 300 else (0, 1))
     ridge = sh.union_all([solid[k] for k in ('14th Block', '15th Block', '16th Block', '17th Block', 'Block 18', 'Block 19', 'Block 20', 'Block 22', 'Block 21 N', 'Block 21 S', '9th Block', '10th Block', 'Block 13')])
     add('hostel apron', 'paver_grey', 'e8e0d4', .12, 'paver', ridge.buffer(3.4, join_style='mitre', mitre_limit=2), (0, 1))
     add('gate 3 plot', 'asphalt', 'efe8dc', .14, 'asphalt', poly((-214, -8), (-203, -10), (-206, -55), (-216, -58)))
@@ -195,6 +224,9 @@ def covers():
     add('pool deck', 'floor_tile', 'c9a797', .08, 'stone', place.rect(-112, -28, 47, 37, 1), (0, 1))
     add('garden', 'grass', 'd9ebc4', .10, 'lawn_short', B['Temple garden']['poly'])
     add('temple yard', 'plaza_stone', 'e6dcc6', .08, 'stone', B['Temple']['poly'].buffer(1.5))
+    # beside the Block 14 garden: leaf-covered soil strip and a ditch instead of a footpath
+    add('ditch', 'forest_floor', '8d8a7c', .2, 'laterite', place.DITCH.buffer(.6), (0, 1))
+    add('leaf strip', 'forest_floor', 'e6d8c4', .22, 'laterite', roads.garden_side(1.2), (0, 1))
     # soft ground
     verge = asphalt.buffer(.75).difference(kerbed)
     verge = sh.union_all([verge, blobs(verge, 420, .7, 1.5, 5).intersection(asphalt.buffer(2.1))]).difference(kerbed)
@@ -206,7 +238,7 @@ def covers():
                           blobs(beyond.difference(FENCE.buffer(40)), 46, 5, 17, 17)])
     bare = sh.union_all([blobs(houses, 40, 1.3, 3.6, 11), blobs(waste, 12, 4, 9, 12), blobs(FENCE, 80, .9, 2.4, 13), blobs(oval.buffer(12).difference(oval), 16, 1.5, 4, 14)]).difference(woods)
     court = sh.offset_curve(LineString([(27.7, 740.9), (69.8, 687.9)]), -5.5)          # worn path along the north-east side of AB5's courtyard
-    soil = areas(sh.union_all([verge, bare, wiggle(court.buffer(2.3), .7, 9, 40)]))
+    soil = areas(sh.union_all([*(wiggle(g, .8, 7, 60) for g, _, s in place.YARDS.values() if s == 'earth'), verge, bare, wiggle(court.buffer(2.3), .7, 9, 40)]))
     far = areas(beyond.difference(woods))
     lawns = wiggle(sh.union_all(LAWNS), 1.5, 14, 50)
     edges = [(areas(g).simplify(.15).boundary.difference(site.boundary.buffer(.5)), w) for g, w in ((soil, 1.3), (woods, 3.2), (far, 11.))]
@@ -223,7 +255,7 @@ def tolerance(p, lod):
     """Allowed height error at p: fine on roads and by buildings, loose in the woods outside the fence."""
     near = sh.contains_xy(_near_built(), p[:, 0], p[:, 1])
     play = sh.contains_xy(_play(), p[:, 0], p[:, 1])
-    t = np.where(near, .05, np.where(play, .10, .45))
+    t = np.where(near, .055, np.where(play, .14, .45))
     return t*(1, 4, 12)[lod]
 
 
@@ -262,6 +294,12 @@ def skeleton():
         off = np.c_[-d[:, 1], d[:, 0]]*h
         level = np.where(np.arange(n) % 2 == 0, 1, 0)
         rows += [np.c_[m+off, level], np.c_[m-off, level]]
+    for d in (-.65, 0, .65):
+        c = sh.get_coordinates(sh.segmentize(sh.offset_curve(place.DITCH, d), 4))
+        rows.append(np.c_[c, np.ones(len(c))])
+    for k in place._level:
+        c = sh.get_coordinates(place.YARDS[k][0].buffer(1.4, quad_segs=1).segmentize(6))
+        rows.append(np.c_[c, np.full(len(c), 2)])
     t = np.linspace(0, 2*pi, 41)[:-1]
     for r in (place.PLAZA_R-.02, place.PLAZA_R+.35, place.RING_OUT):
         rows.append(np.c_[r*np.cos(t), r*np.sin(t), np.full(40, 2)])
@@ -306,6 +344,13 @@ def triangulate(p):
     return ix[np.abs(area) > 1e-5]
 
 
+@lru_cache(maxsize=1)
+def pit_edge():
+    """Two rows of points 6 cm apart along every sharp drop, so the mesh falls straight down there."""
+    pair = lambda c: sh.get_parts(sh.boundary(sh.buffer(c, .03, cap_style='flat', join_style='mitre')))
+    return np.concatenate([np.round(sh.get_coordinates(sh.segmentize(g, 1.)), 3) for c in place.CUTS for g in pair(c)])
+
+
 def mesh_tile(c, r, rim, lod):
     x0, y0 = E0+c*SIZE, N0+r*SIZE
     sk = skeleton()
@@ -318,6 +363,13 @@ def mesh_tile(c, r, rim, lod):
     pts = np.concatenate([rim]+p)
     q = np.unique(np.floor(pts[len(rim):]/.6).astype(int), axis=0, return_index=True)[1]
     pts = np.concatenate([rim, pts[len(rim):][np.sort(q)]])
+    pit = pit_edge()
+    pit = pit[sh.contains_xy(box(x0, y0, x0+SIZE, y0+SIZE), pit[:, 0], pit[:, 1])]
+    if len(pit):
+        cuts = sh.union_all(place.CUTS)
+        away = lambda s: sh.distance(cuts, sh.points(s)) > .75
+        pts, keep = np.concatenate([pts[away(pts)], np.unique(pit, axis=0)]), away(cand)
+        cand, czs, tol = cand[keep], czs[keep], tol[keep]
     z = place.grounds(pts)
     for _ in range(9 if lod == 0 else 6):
         tri = triangulate(pts)
@@ -389,9 +441,9 @@ def cut(pts, tri, layers, tile):
 
 def normals(p):
     e = .7
-    gx = place.grounds(p+[e, 0])-place.grounds(p-[e, 0])
-    gy = place.grounds(p+[0, e])-place.grounds(p-[0, e])
-    n = np.c_[-gx/(2*e), -gy/(2*e), np.ones(len(p))]
+    h = lambda dx, dy: place.grounds(p+[dx, dy], pit=False)
+    n = np.c_[(h(-e, 0)-h(e, 0))/(2*e), (h(0, -e)-h(0, e))/(2*e), np.ones(len(p))]
+    n[sh.contains_xy(place.PIT, p[:, 0], p[:, 1])] = 0, 0, 1
     return n/np.linalg.norm(n, axis=1)[:, None]
 
 
@@ -698,7 +750,8 @@ def build_minimap():
         sports=[dict(k=k, p=flat(cover[k], .5, 30)) for k in ('running track', 'football', 'hockey', 'cricket', 'courts')], water=flat(cover['pool water'], .3, 10),
         plaza=dict(r=place.PLAZA_R, ring=roads.RING_R, w=roads.RING_W),
         roads=[dict(c=r['cls'], w=r['w'], p=line(r)) for r in sorted(net, key=lambda r: ('path', 'track', 'lane', 'town', 'main').index(r['cls']))],
-        buildings=[dict(n='' if k.startswith('Annex') else k, c=category(k), p=rings(b['poly'].simplify(.4))) for k, b in place.B.items() if b['floors'] > 0],
+        buildings=[dict(n='' if k.startswith('Annex') else k, c=category(k), p=rings(b['poly'].simplify(.4))) for k, b in place.B.items() if b['floors'] > 0]
+                  +[dict(n=k, c='gate' if 'hut' in k else 'food' if k not in ('Campus Store', 'Courier Counter', 'Merch store') else 'other', p=rings(g)) for k, (g, _, s) in place.YARDS.items() if s == 'floor'],
         shuttle=[[round(float(a), 1), round(float(-b), 1)] for a, b in LineString(p[:, :2]).simplify(1.).coords])
     text = json.dumps(doc, separators=(',', ':'))
     write(place.ROOT/'public/world/minimap.json', text)

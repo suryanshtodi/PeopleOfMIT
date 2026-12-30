@@ -2,14 +2,14 @@
 export const TIERS={
   low:{msaa:0,fxaa:true,sharpen:.14,maxDpr:1,scale:.85,minScale:.55,cascades:[18,75],shadowSize:1024,shadowEvery:[1,3],ao:0,shafts:0,bloom:4,ssr:false,coverSize:256,coverSpan:120,
     cloudVolume:32,cloudMap:512,cloudSteps:40,cloudLight:3,cloudTiles:8,envSize:64,envEvery:160,range:.62,jobs:3,signs:90,
-    grass:{radius:20,density:.35},plants:{near:16,mid:55,far:520,shadow:45},rain:1400,defines:{MIT_FAST:true,MIT_LAMPS:3}},
+    grass:{radius:15,density:.9},plants:{near:16,mid:55,far:520,shadow:45},rain:1400,defines:{MIT_FAST:true,MIT_LAMPS:3}},
   medium:{msaa:2,fxaa:true,sharpen:.10,maxDpr:1.25,scale:1,minScale:.62,cascades:[15,50,160],shadowSize:1536,shadowEvery:[1,2,5],ao:1,shafts:0,bloom:5,ssr:false,coverSize:512,coverSpan:140,
     cloudVolume:64,cloudMap:1024,cloudSteps:64,cloudLight:4,cloudTiles:8,envSize:128,envEvery:110,range:.85,jobs:5,signs:130,
     grass:{radius:32,density:.65},plants:{near:26,mid:95,far:900,shadow:110},rain:3500,defines:{MIT_LAMPS:5,MIT_STOCHASTIC:true}},
-  high:{msaa:4,fxaa:false,sharpen:0,maxDpr:1.5,scale:1,minScale:.7,cascades:[13,40,120,340],shadowSize:2048,shadowEvery:[1,1,4,12],ao:1,shafts:1,bloom:6,ssr:true,coverSize:512,coverSpan:150,
+  high:{msaa:4,fxaa:false,sharpen:0,maxDpr:1.5,scale:1,minScale:.7,cascades:[13,40,120,340],shadowSize:2048,shadowEvery:[1,2,5,14],ao:1,shafts:1,bloom:6,ssr:true,coverSize:512,coverSpan:150,
     cloudVolume:96,cloudMap:1536,cloudSteps:110,cloudLight:5,cloudTiles:12,envSize:128,envEvery:80,range:1,jobs:6,signs:170,
     grass:{radius:44,density:1},plants:{near:36,mid:130,far:1500,shadow:190},rain:7000,defines:{MIT_LAMPS:8,MIT_STOCHASTIC:true,MIT_SSR:true}},
-  ultra:{msaa:4,fxaa:false,sharpen:0,maxDpr:2,scale:1,minScale:.8,cascades:[13,42,130,380],shadowSize:3072,shadowEvery:[1,1,2,8],ao:2,shafts:1,bloom:6,ssr:true,coverSize:1024,coverSpan:180,
+  ultra:{msaa:4,fxaa:false,sharpen:0,maxDpr:2,scale:1,minScale:.8,cascades:[13,42,130,380],shadowSize:3072,shadowEvery:[1,2,3,10],ao:2,shafts:1,bloom:6,ssr:true,coverSize:1024,coverSpan:180,
     cloudVolume:128,cloudMap:2048,cloudSteps:128,cloudLight:6,cloudTiles:12,envSize:256,envEvery:60,range:1.35,jobs:8,signs:240,
     grass:{radius:62,density:1.4},plants:{near:55,mid:190,far:2000,shadow:260},rain:11000,defines:{MIT_LAMPS:8,MIT_STOCHASTIC:true,MIT_SSR:true}}
 };
@@ -26,21 +26,29 @@ export function guess(name){
 
 /** GPU time of whole frames, when the browser exposes it. */
 export function gpuTimer(r){
-  const gl=r.getContext(),e=gl.getExtension('EXT_disjoint_timer_query_webgl2'),open=[],free=[];let cur=null;const t={ms:0,ok:!!e};
+  const gl=r.getContext(),e=gl.getExtension('EXT_disjoint_timer_query_webgl2'),open=[],free=[];let cur=null;const t={ms:0,ok:!!e};let quiet=0;
   t.begin=()=>{if(!e||cur||open.length>4)return;cur=free.pop()||gl.createQuery();gl.beginQuery(e.TIME_ELAPSED_EXT,cur);};
-  t.end=()=>{if(!cur)return;gl.endQuery(e.TIME_ELAPSED_EXT);open.push(cur);cur=null;
-    while(open.length&&gl.getQueryParameter(open[0],gl.QUERY_RESULT_AVAILABLE)){const q=open.shift(),bad=gl.getParameter(e.GPU_DISJOINT_EXT),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;free.push(q);if(!bad&&ms<500)t.ms=t.ms?t.ms+(ms-t.ms)*.08:ms;}};
+  t.end=()=>{if(++quiet>90)t.ms=0;if(!cur)return;     // no fresh reading for a while: say so instead of repeating an old one
+    gl.endQuery(e.TIME_ELAPSED_EXT);open.push(cur);cur=null;
+    while(open.length&&gl.getQueryParameter(open[0],gl.QUERY_RESULT_AVAILABLE)){const q=open.shift(),bad=gl.getParameter(e.GPU_DISJOINT_EXT),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;free.push(q);if(!bad&&ms<500){quiet=0;t.ms=t.ms?t.ms+(ms-t.ms)*.08:ms;}}};
   return t;
 }
 
-/** Dynamic resolution first, then a lower tier. Raises again only when the GPU timer proves there is room. */
-export function createTuner({budget=16.9,get,set}){
-  const s=[];let since=0,low=0,calm=0,warm=6;        // shaders compile and the campus loads in the first seconds
+/** The lower tier's amounts without anything that would recompile a shader: used while playing. */
+export function soften(q,t){const l=TIERS[t],o={...q};for(const k of ['msaa','cascades','shadowSize','shadowEvery','range','grass','plants','rain','maxDpr','minScale'])o[k]=l[k];
+  if(q.msaa&&!l.msaa)o.msaa=2;                                  // leaves were built for coverage samples
+  o.skipAO=!l.ao;o.skipShafts=!l.shafts;return o;}
+
+/** Dynamic resolution first, then lower amounts. Raises again only when the GPU timer proves there is room. */
+export function createTuner({frame=16.9,get,set}){
+  const s=[];let since=0,low=0,calm=0,jerk=0,warm=6;        // shaders compile and the campus loads in the first seconds
   return {update(dt,ms,gpu){
     if((warm-=dt)>0)return;
-    if(dt>.25){s.length=0;since=0;return;}               // tab was hidden or a level changed
-    s.push(ms);since+=dt;if(since<1.4||s.length<24)return;
-    s.sort((a,b)=>a-b);const m=s[s.length>>1];s.length=0;since=0;const {scale,min,tier}=get(),load=gpu>0?Math.max(gpu,0):m;
+    if(dt>.25&&++jerk<4){s.length=0;since=0;return;}     // a hidden tab or a level change; four in a row mean a slow machine
+    if(dt<=.25)jerk=0;
+    s.push(ms);since+=dt;if(since<1.4||s.length<(dt>.12?6:24))return;
+    s.sort((a,b)=>a-b);const m=s[s.length>>1];s.length=0;since=0;const {scale,min,tier}=get(),budget=tier==='low'?28:frame,   // the lowest tier aims at a steady 30 to 40 frames
+      load=gpu>0?Math.max(gpu,0):m;
     if(m>budget*1.16){calm=0;if(scale>min+.01){set({scale:Math.max(min,scale-(m>budget*1.6?.14:.07))});low=0;}else if(++low>=3&&tier!=='low'){low=0;set({tier:ORDER[ORDER.indexOf(tier)-1]});}}
     else{low=0;if(scale<1&&(gpu>0?load<budget*.62:m<budget*.7)&&++calm>=3){calm=0;set({scale:Math.min(1,scale+.05)});}}
   },reset(){warm=5;s.length=0;since=0;low=0;calm=0;}};

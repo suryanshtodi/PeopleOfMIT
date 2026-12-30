@@ -892,7 +892,7 @@ def court5(p):
     L = dist(W, N)
     n = round(L/4.35)
     b0 = 3                                                         # corridor bay that the stair opens into
-    gallery(p, W, N, zs, F5, NW_GALLERY, 4.35, BEIGE, 'd9bfae', None, None, pier=.6, lintel=.75, open_=[(k, b0) for k in range(5)], floor='b9b0a2', seed=11)
+    gallery(p, W, N, zs, F5, NW_GALLERY, 4.35, BEIGE, 'd9bfae', None, None, pier=.6, lintel=.75, open_=[(k, b0-1) for k in range(5)], floor='b9b0a2', seed=11, ends=(False, False))
     w = L/n
     with p.along(W, N):
         ops = [dict(x0=(k+.5)*w-1, x1=(k+.5)*w+1, z0=z+.9, z1=z+2.2, frame='39434b', glass=DKGLASS) for k in range(n) if k not in (3, 4) for z in (lv5(-2), lv5(-3))
@@ -900,6 +900,10 @@ def court5(p):
         p.wall((0, 0), (L, 0), base, lv5(-1), 'plaster_old', BEIGE, ops, depth=.3)
         if p.lod < 2:
             zigzag5(p, (b0+.5)*w, gz(p, *shift(W, N, (b0+.5)*w, 2.)))
+            x0, x1 = (b0-1)*w+.3, (b0+.5)*w-4.2                              # parapet beside the stair landings
+            for z in zs:
+                p.box(x0, x1, -.04, .16, z, z+1.02, 'plaster_old', BEIGE, skip='b')
+                p.block([(x0, -.04), (x1, -.04), (x1, .16), (x0, .16)], z, z+1.02)
     # south-west wing, court side: door at the end of the entrance passage and steps to the lawn
     with p.along(W5[1], W5[2]):
         c = p.world((5.9, 0, 0)); d = p.world((5.9, 1, 0))
@@ -943,6 +947,28 @@ def zigzag5(p, cx, g):
     zs = [g-.05]+[lv5(k) for k in range(-1, 4) if lv5(k) > g+.1]
     x0, run = cx-2.6, 3.36
     lo, hi = -3.2, -1.68                                           # outer and inner flight, each 1.5 m wide
+
+    def landing(z, front=True):
+        p.box(x0-1.6, x0, lo-.12, .02, z-.2, z, 'plaster_old', 'c9b9a7')
+        p.walk([(x0-1.6, lo-.12), (x0, lo-.12), (x0, .1), (x0-1.6, .1)], z)
+        p.box(x0-1.6, x0-1.45, lo-.12, 0, z, z+1., 'plaster_old', BEIGE)
+        p.block([(x0-1.6, lo), (x0-1.45, lo), (x0-1.45, 0), (x0-1.6, 0)], z-.2, z+1)
+        if front:
+            p.box(x0-1.45, x0, lo-.12, lo, z, z+1., 'plaster_old', BEIGE)
+            p.block([(x0-1.5, lo-.12), (x0, lo-.12), (x0, lo), (x0-1.5, lo)], z-.2, z+1)
+
+    if zs[1]-zs[0] < 2.6:                                          # low first floor: straight steps up to its landing
+        W, N = H5[:2]
+        z1 = zs[1]
+        n = max(1, ceil((z1-g)/.16))
+        g0 = gz(p, *shift(W, N, x0-.75, 3.32+n*.3))
+        n = max(1, ceil((z1-g0)/.16))
+        with p.at(x0-.75, lo-.12-n*.3, g0):
+            flight(p, -.75, .75, 0, 0, n, (z1-g0)/n, .3, 'concrete', 'c4b5a5', BEIGE)
+        landing(z1, False)
+        p.box(x0-1.6, x0, lo-.12, 0, g0-.6, z1-.2, 'plaster_old', BEIGE, skip='tb')
+        p.block([(x0-1.6, lo-.1), (x0, lo-.1), (x0, 0), (x0-1.6, 0)], g0-.6, z1-.1)
+        zs = zs[1:]
     for z, z1 in zip(zs, zs[1:]):
         k = max(2, round((z1-z)/2/.15))
         r = (z1-z)/2/k
@@ -972,12 +998,7 @@ def zigzag5(p, cx, g):
             p.box(run, run+1.4, lo-.12, lo, m, m+1., 'plaster_old', BEIGE)
             p.block([(run+1.4, lo), (run+1.55, lo), (run+1.55, 0), (run+1.4, 0)], m-.2, m+1)
             p.block([(run, lo-.12), (run+1.5, lo-.12), (run+1.5, lo), (run, lo)], m-.2, m+1)
-        p.box(x0-1.6, x0, lo-.12, .02, z1-.2, z1, 'plaster_old', 'c9b9a7')
-        p.walk([(x0-1.6, lo), (x0, lo), (x0, .1), (x0-1.6, .1)], z1)
-        p.box(x0-1.6, x0-1.45, lo-.12, 0, z1, z1+1., 'plaster_old', BEIGE)
-        p.box(x0-1.45, x0, lo-.12, lo, z1, z1+1., 'plaster_old', BEIGE)
-        p.block([(x0-1.6, lo), (x0-1.45, lo), (x0-1.45, 0), (x0-1.6, 0)], z1-.2, z1+1)
-        p.block([(x0-1.5, lo-.12), (x0, lo-.12), (x0, lo), (x0-1.5, lo)], z1-.2, z1+1)
+        landing(z1)
     top = zs[-1]+3.2
     for x in (x0-1.6, x0+run+1.2):
         p.box(x, x+.35, lo-.15, lo+.2, g-1, top, 'plaster_old', BEIGE)
@@ -1055,12 +1076,18 @@ def ab5_lobby(p, lod):
         with p.along(W5[1], W5[2], base+lv5(0)+.15) as L:
             x0, x1, H = 1.1, L-1.1, 5.6
             fl = 'd9d2c4'
+            S, W = H5[3], H5[0]
+            def end(x):                                                      # the passage runs on to the court wall, which is not parallel to the front
+                a, b = shift(W5[1], W5[2], x), shift(W5[1], W5[2], x, -1)
+                dx, dy, ux, uy = b[0]-a[0], b[1]-a[1], W[0]-S[0], W[1]-S[1]
+                return ((S[0]-a[0])*uy-(S[1]-a[1])*ux)/(dx*uy-dy*ux)
+            e0, e1 = end(3.6), end(8.2)
             p.quad((x0, .3, 0), (x1, .3, 0), (x1, 9, 0), (x0, 9, 0), 'floor_tile', fl)
-            p.quad((3.6, 9, 0), (8.2, 9, 0), (8.2, 21, 0), (3.6, 21, 0), 'floor_tile', fl)
+            p.quad((3.6, 9, 0), (8.2, 9, 0), (8.2, e1, 0), (3.6, e0, 0), 'floor_tile', fl)
             p.walk([(x0, .2), (x1, .2), (x1, 9), (x0, 9)], 0)
-            p.walk([(3.6, 9), (8.2, 9), (8.2, 20.4), (3.6, 20.4)], 0)
+            p.walk([(3.6, 9), (8.2, 9), (8.2, e1), (3.6, e0)], 0)
             p.quad((x0, 9, H), (x1, 9, H), (x1, .3, H), (x0, .3, H), 'plaster', 'f2efe6')
-            p.quad((3.6, 21, 2.95), (8.2, 21, 2.95), (8.2, 9, 2.95), (3.6, 9, 2.95), 'plaster', 'f2efe6')
+            p.quad((3.6, e0, 2.95), (8.2, e1, 2.95), (8.2, 9, 2.95), (3.6, 9, 2.95), 'plaster', 'f2efe6')
             wt = 'ecdccc'
             p.wall((x0, 9), (3.6, 9), 0, H, 'plaster', wt)
             p.wall((8.2, 9), (x1, 9), 0, H, 'plaster', wt)
@@ -1069,8 +1096,8 @@ def ab5_lobby(p, lod):
             p.wall((x0, .3), (x0, 9), 0, H, 'plaster', wt)                      # these two face the wrong way on purpose
             p.wall((x0, 9), (x0, .3), 0, H, 'plaster', wt, [dr(6.4)])
             p.wall((x1, .3), (x1, 9), 0, H, 'plaster', wt, [dr(6.4)])
-            p.wall((3.6, 21), (3.6, 9), 0, 2.95, 'plaster', wt, [dr(3.4), dr(7.5)])
-            p.wall((8.2, 9), (8.2, 21), 0, 2.95, 'plaster', wt, [dr(4.4), dr(8.6)])
+            p.wall((3.6, e0-.1), (3.6, 9), 0, 2.95, 'plaster', wt, [dr(3.4), dr(7.5)])
+            p.wall((8.2, 9), (8.2, e1-.1), 0, 2.95, 'plaster', wt, [dr(4.4), dr(8.6)])
             for a, b in (((x0, 9), (x0, .3)), ((x1, .3), (x1, 9))):
                 with p.along(a, b) as l:
                     p.box(0, l, -.015, 0, 0, .12, 'granite_dark', 'cfcac4', skip='n')
@@ -1975,6 +2002,7 @@ F1, FH1, CD1 = 1.2, 3.3, 2.4                       # ground floor above the lawn
 Z1 = [F1+FH1*k for k in range(3)]
 TOP1 = F1+FH1*3
 WHITE1, BROWN1, TRIM1 = 'f1eee5', 'a06f58', 'c09a70'
+CREAM1, PORCH1 = 'f3ead4', -1.55                    # road side paint, forecourt level under the west front
 LAWN1 = -.05                                       # finished ground of the quadrangle
 O1 = [c[:2] for c in place.get('AB1')['poly'].exterior.coords][:-1]
 Q1 = [c[:2] for c in place.get('AB1')['poly'].interiors[0].coords][:-1]
@@ -2013,34 +2041,45 @@ def gaps1(a, b, z=F1, h=2.75):
 
 
 def fins1(p, a, b, seed=1, holes=()):
-    """Road front of the wings: narrow windows between closely spaced brown fins."""
+    """Road front of the wings: narrow dark windows hard against closely spaced brown fins, over a plain plinth."""
     with p.along(a, b) as L:
-        zb = min(gz(p, *shift(a, b, L*k/4, 1.)) for k in range(5))-1.
+        zb = min(gz(p, *shift(a, b, L*k/6, 1.)) for k in range(7))-1.
         n = max(1, round((L-1.2)/1.72))
         w = (L-1.2)/n
         if p.lod == 2:
             p.face([(0, 0, zb), (L, 0, zb), (L, 0, TOP1+.5), (0, 0, TOP1+.5)], 'windows', 'cdbfb2', uv=[(0, -.6), (n, -.6), (n, 3.1), (0, 3.1)])
             return
-        ops = [dict(x0=.6+(i+.5)*w-.38, x1=.6+(i+.5)*w+.38, z0=z+.8, z1=z+2.75, frame='54473f', glass='2f3a40', nx=1, nz=2) for i in range(n) for z in Z1]
-        ops = [o for o in ops if not any(h['x0']-.2 < o['x1'] and o['x0'] < h['x1']+.2 and o['z0'] < h['z1'] for h in holes)]
-        pierced(p, L, zb, TOP1+.5, 'plaster', WHITE1, ops+list(holes), .28)
+        clear = lambda x0, x1, z=0: not any(h['x0']-.2 < x1 and x0 < h['x1']+.2 and z < h['z1'] for h in holes)
+        ops = [dict(x0=.6+(i+1)*w-.21-.8, x1=.6+(i+1)*w-.21, z0=z+.8, z1=z+2.75, frame='4b3c33', glass='1f272c', nx=1, nz=2) for i in range(n) for z in Z1]
+        ops = [o for o in ops if clear(o['x0'], o['x1'], o['z0'])]
+        if seed == 1:                                                        # dark basement doors in the tall plinth beside the porch
+            g = PORCH1
+            ops += [dict(x0=x, x1=x+u, z0=g, z1=g+1.95, frame='3d332c', glass='15181a', nx=k, nz=1) for x, u, k in ((5.3, 1.15, 1), (8.2, 1.7, 2), (17.4, 1.15, 1), (20.3, 1.7, 2))]
+        pierced(p, L, zb, TOP1+.5, 'plaster', CREAM1, ops+list(holes), .3)
         for i in range(n+1):
             x = .6+i*w
-            if any(h['x0']-.2 < x < h['x1']+.2 for h in holes):
-                continue
-            p.box(x-.15, x+.15, -.4, 0, F1-.1, TOP1+.1, 'plaster', BROWN1, skip='nb')
+            if clear(x, x):
+                p.box(x-.15, x+.15, -.44, 0, F1-.1, TOP1+.1, 'plaster', BROWN1, skip='nb')
         p.box(0, L, -.48, .1, TOP1+.1, TOP1+.34, 'plaster', BROWN1, skip='n')
-        p.box(0, L, -.14, 0, F1-.3, F1-.1, 'plaster', 'd9d2c4', skip='n')
+        p.box(0, L, -.46, 0, F1-.28, F1-.1, 'plaster', '8f6552', skip='n')
         if p.lod == 0:
             for i in range(n):                                               # folded panels above and below each window
                 x0, x1 = .6+i*w+.15, .6+(i+1)*w-.15
-                m = (x0+x1)/2
-                if any(h['x0']-.3 < m < h['x1']+.3 for h in holes):
+                if not clear(x0, x1):
                     continue
-                for z0, z1 in ((F1, Z1[0]+.76), (Z1[0]+2.8, Z1[1]+.76), (Z1[1]+2.8, Z1[2]+.76), (Z1[2]+2.8, TOP1+.1)):
-                    for u, v, d0, d1 in ((x0, m, .02, .13), (m, x1, .13, .02)):
-                        p.quad((u, -d0, z0), (v, -d1, z0), (v, -d1, z1), (u, -d0, z1), 'plaster', WHITE1)
-                    p.face([(x0, -.02, z1), (m, -.13, z1), (x1, -.02, z1)], 'plaster', 'dcd6c9')
+                u = [x0+(x1-x0)*t for t in (0, .2, .38, .6, .8, 1.)]
+                d = (.03, .2, .06, .2, .06, .2)
+                for z0, z1 in ((F1-.1, Z1[0]+.78), (Z1[0]+2.77, Z1[1]+.78), (Z1[1]+2.77, Z1[2]+.78), (Z1[2]+2.77, TOP1+.1)):
+                    for j in range(5):
+                        p.quad((u[j], -d[j], z0), (u[j+1], -d[j+1], z0), (u[j+1], -d[j+1], z1), (u[j], -d[j], z1), 'plaster', CREAM1)
+                    if z1 < TOP1:
+                        p.face([(x1, 0, z1), (x0, 0, z1)]+[(u[j], -d[j], z1) for j in range(6)], 'plaster', 'd8ceb9')
+            if seed == 1:                                                    # shallow panels and pipes on the plinth
+                for x in (11.2, 14.2, 23.4, 26.4):
+                    if x+2.1 < L:
+                        for c in ((x, x+2.1, F1-.62, F1-.56), (x, x+2.1, PORCH1+.5, PORCH1+.56), (x, x+.06, PORCH1+.56, F1-.62), (x+2.04, x+2.1, PORCH1+.56, F1-.62)):
+                            p.box(c[0], c[1], -.04, 0, c[2], c[3], 'plaster', 'd9cdb7', skip='n')
+                p.tube([(7.4, -.07, F1-.3), (7.4, -.07, F1-.9), (6.9, -.07, F1-.95), (6.9, -.07, PORCH1)], .035, 'paint', 'cfcabd', 5)
             stains(p, L, F1-.3, int(L/2.2), seed, 'b3a896', most=.7)
             for x in (.25, L-.25):
                 p.tube([(x, -.09, zb+.6), (x, -.09, TOP1)], .06, 'paint', 'd6d1c5', 6)
@@ -2434,7 +2473,7 @@ def tower1(p):
         # portico wall: glass between brown stone piers, open in the middle
         c = line_s(TA, TB, shift(*AXIS1, dist(*AXIS1)))
         w = 4.8
-        for x0, x1 in ((0, 1.6), (L-1.6, L)):
+        for x0, x1 in ((-.08, 1.6), (L-1.6, L+.08)):
             p.box(x0, x1, -.5, .3, zg, zc-.9, 'stone_wall', 'c9a48c', skip='n')
             p.block([(x0, -.5), (x1, -.5), (x1, .3), (x0, .3)], zg, zc-.9)
         glass = [dict(x0=x0+.12, x1=x1-.12, z0=F1+.05, z1=F1+2.9, frame='5b4a40', glass='35505a', nx=3, nz=2) for x0, x1 in ((1.6, c-w/2), (c+w/2, L-1.6))]
@@ -2475,24 +2514,25 @@ def tower1(p):
     for a, b, i in ((TB, TC, 0), (TE, TA, 1), (TC, TE, 2)):
         with p.along(a, b) as L:
             z0 = zg if i < 2 else TOP1-.3
-            ops = [dict(x0=x-.7, x1=x+.7, z0=zc+k*st+.95, z1=zc+k*st+2.35, frame='54473f', glass='2f3a40', nx=2, nz=1) for k in range(3) for x in ((1.6, 3.2, 6.6, 8.2, 11.6, 13.1) if i < 2 else (3., 7.2, 11.4)) if zc+k*st > z0]
-            if i < 2:
-                ops = [dict(o, x0=o['x0']+.12, x1=o['x1']-.12, z0=o['z0']-.15, z1=o['z1']+.25, nx=1, nz=2) for o in ops]
-            pierced(p, L, z0, top, 'plaster', WHITE1, ops, .22)
+            ops = [dict(x0=x-.7, x1=x+.7, z0=zc+k*st+.95, z1=zc+k*st+2.35, frame='54473f', glass='2f3a40', nx=2, nz=1) for k in range(3) for x in (3., 7.2, 11.4) if zc+k*st > z0]
+            if i < 2:                                                        # pairs of windows on every storey, the lowest beside the porch only
+                ops = [dict(x0=x-.52, x1=x+.52, z0=1.85+k*FH1, z1=3.5+k*FH1, frame='4b3c33', glass='1f272c', nx=1, nz=2) for k in range(5) for x in (1.75, 3.15, 6.75, 8.15, 11.6, 13.1) if k or (i == 0 and x < 9)]
+                ops = [o for o in ops if o['x1'] < 10 or o['z0'] > TOP1+.4] if i == 0 else [o for o in ops if o['x0'] > 4 or o['z0'] > TOP1+.4]
+            pierced(p, L, z0, top, 'plaster', CREAM1, ops, .22)
             if i < 2:
                 for x in ((0, .5), (L-.5, L)):
                     p.box(x[0], x[1], -.3, 0, zc-.6, att+.1, 'plaster', BROWN1, skip='nb')
                 for x in (4.6, 5.15, 9.65, 10.2):                             # twin blades that thin out towards the top
-                    zb, zt = F1+.2, att-1.
+                    zb, zt = F1+.02, 8.1
                     a0 = [(x-.11, -.45, zb), (x+.11, -.45, zb), (x+.05, -.12, zt), (x-.05, -.12, zt)]
                     p.face(a0, 'plaster', BROWN1)
                     p.face([(x+.11, -.45, zb), (x+.11, 0, zb), (x+.05, 0, zt), (x+.05, -.12, zt)], 'plaster', BROWN1)
                     p.face([(x-.11, 0, zb), (x-.11, -.45, zb), (x-.05, -.12, zt), (x-.05, 0, zt)], 'plaster', BROWN1)
-                p.box(0, L, -.06, 0, zg, F1, 'stone_wall', 'a98672', skip='nb')
+                p.box(0, L if i else 10.2, -.07, 0, zg, F1, 'plaster', '7d5445', skip='nb')
             p.box(0, L, -.25, .2, top-.12, top+.1, 'plaster', 'c9bfae')
             stains(p, L, top-.12, 10, i+5, 'b6ac9b', most=1.6)
             if i < 2 and p.lod == 0:
-                ac(p, 5.8, zc+.4); ac(p, 10.2, zc+st+.4)
+                ac(p, 5.75, zc+.4); ac(p, 9.15, zc+st+.4)
     p.roof_pitched(Polygon([TA, TB, TC, TE]).buffer(-.6), top+.1, 13, .2, 'sheet_metal', 'f1f0eb')
 
 
@@ -2598,68 +2638,89 @@ PW1 = [shift(TB, TC, 10.2), shift(O1[1], O1[2], 4.4)]                          #
 
 
 def corner1(p):
-    """West corner bay: ground-level porch under a brown band, a row of windows, then fins to the roof. From the 2026 night photo."""
+    """West corner bay, from the July 2026 night photo: ground-level porch under a brown band, four windows, a sheet hood, then fins in pairs to the roof."""
     a, b = PW1
-    zp = 2.65
+    zf = PORCH1+.02
+    zp, z1, z2 = zf+2.35, 1.6, 4.35                                          # soffit, top of the band, top of the hood
     tri = Polygon([a, b, O1[1], TC])
     with p.along(a, b) as L:
-        n = 4
+        n, m = 4, L/3
         w = L/n
         if p.lod == 2:
             p.face([(0, 0, zp), (L, 0, zp), (L, 0, TOP1+.5), (0, 0, TOP1+.5)], 'windows', 'cdbfb2', uv=[(0, 0), (4, 0), (4, 3), (0, 3)])
         else:
-            ops = [dict(x0=(k+.5)*w-.62, x1=(k+.5)*w+.62, z0=3.55, z1=4.95, frame='54473f', glass='2f3a40', nx=2, nz=1) for k in range(n)]
-            ops += [dict(x0=(k+.5)*w-.42, x1=(k+.5)*w+.42, z0=z+.8, z1=z+2.6, frame='54473f', glass='2f3a40', nx=1, nz=2) for k in range(n) for z in (Z1[1]+1.6, Z1[2]+.75)]
-            p.wall((0, 0), (L, 0), zp, TOP1+.5, 'plaster', WHITE1, [o for o in ops if o['z1'] < TOP1], depth=.25)
-            p.box(-.1, L+.1, -.35, .05, zp-.1, 3.35, 'plaster', BROWN1, skip='')
-            p.box(-.1, L+.1, -.3, 0, 5.15, 5.4, 'plaster', BROWN1, skip='n')
+            ops = [dict(x0=(k+.5)*w-.56, x1=(k+.5)*w+.56, z0=2.1, z1=3.7, frame='4b3c33', glass='20282d', nx=2, nz=1) for k in range(n)]
+            ops += [dict(x0=k*m+.36, x1=k*m+1.18, z0=z+.8, z1=z+2.75, frame='4b3c33', glass='1f272c', nx=1, nz=2) for k in range(3) for z in Z1[1:]]
+            pierced(p, L, zp, TOP1+.5, 'plaster', CREAM1, ops, .3)
+            p.box(-.1, L+.1, -.38, .05, zp-.05, z1, 'plaster', BROWN1, skip='')
             for k in range(n+1):
-                x = min(max(k*w, .16), L-.16)
-                p.box(x-.16, x+.16, -.42, 0, 5.4, TOP1+.1, 'plaster', BROWN1, skip='nb')
-                p.box(x-.14, x+.14, -.2, 0, 3.35, 5.15, 'plaster', 'e2dccf', skip='ntb')
+                x = min(max(k*w, .17), L-.17)
+                p.box(x-.17, x+.17, -.26, 0, z1, 3.95, 'plaster', BROWN1, skip='ntb')
+            for k in range(3):                                               # brown fins stand in pairs, one pair to each column of windows
+                for x in (k*m+.21, k*m+1.33):
+                    p.box(x-.14, x+.14, -.44, 0, z2-.1, TOP1+.1, 'plaster', BROWN1, skip='nb')
+                p.box(k*m+1.47, (k+1)*m+.07, -.05, 0, Z1[1]+2.78, Z1[1]+2.84, 'plaster', '8f6552', skip='n')
             p.box(0, L, -.48, .1, TOP1+.1, TOP1+.34, 'plaster', BROWN1, skip='n')
-        for x in (.28, L-.28):
+            p.face([(-.05, -.8, z2-.12), (L+.05, -.8, z2-.12), (L+.05, 0, z2+.1), (-.05, 0, z2+.1)], 'sheet_metal', 'c8b59d')
+            p.face([(-.05, 0, z2+.06), (L+.05, 0, z2+.06), (L+.05, -.8, z2-.16), (-.05, -.8, z2-.16)], 'sheet_metal', '9c8d7b')
+            for y, q in ((-.8, 1), (-.79, -1)):
+                p.face([(-.05, y, z2-.55), (L+.05, y, z2-.55), (L+.05, y, z2-.1), (-.05, y, z2-.1)][::q], 'sheet_metal', 'd9c8b0')
+        for x0, x1 in ((0, .55), (L-.85, L)):
             if p.lod < 2:
-                p.box(x-.26, x+.26, -.1, .42, -.6, zp, 'plaster', BROWN1, skip='tb')
-            p.block([(x-.26, -.1), (x+.26, -.1), (x+.26, .42), (x-.26, .42)], -.6, zp)
+                p.box(x0, x1, -.12, .42, PORCH1-1., zp, 'plaster', BROWN1, skip='tb')
+            p.block([(x0, -.12), (x1, -.12), (x1, .42), (x0, .42)], PORCH1-1., zp)
     p.flat(tri, TOP1+.5, 'concrete', 'dcd8cd')
     if p.lod < 2:
-        p.flat(tri.buffer(.3, join_style='mitre'), .02, 'floor_tile', 'c9b8a4')
+        p.flat(tri.buffer(.3, join_style='mitre'), zf, 'floor_tile', 'c9b8a4')
         p.flat(tri, zp, 'plaster', 'ece8df', up=False)
-    p.walk(tri, .02)
+    p.walk(tri, zf)
     p.block(tri, zp, TOP1)
     if p.lod:
         return
-    with p.along(TB, TC):                                                    # closed glass doors on the tower side
-        glassdoor(p, 12.3, 0, .02, 2.2, 2.25)
+    with p.along(TB, TC):                                                    # tower side of the porch: a window over a bench, closed glass doors
+        glassdoor(p, 13.2, 0, zf, 1.9, 2.15)
+        p.box(10.95, 12.05, -.05, 0, zf+.95, zf+2.1, 'paint', 'ddd5c6', skip='n')
+        p.face([(11., -.06, zf+1.), (12., -.06, zf+1.), (12., -.06, zf+2.05), (11., -.06, zf+2.05)], 'glass', '59656a', 30)
+        bench(p, 'ab1-porch-bench', 11.45, -.36, zf, 1.3, 0, 'b98d4a', 2, mat='wood')
         p.light(12.3, -1., zp-.1, 'tube', 'eef4ff', 1.)
-    with p.along(O1[1], O1[2]):                                              # enquiry counter on the wing side
-        p.box(.8, 3.6, -.5, 0, .02, 1.05, 'wood', '6d4d3a', skip='nb')
-        p.box(.75, 3.65, -.56, 0, 1.05, 1.1, 'granite', 'cbb7a2', skip='n')
-        p.face([(.9, -.03, 1.15), (3.5, -.03, 1.15), (3.5, -.03, 2.3), (.9, -.03, 2.3)], 'glass', '55666a', 30)
-        for x in (.9, 1.77, 2.63, 3.5):
-            p.box(x-.03, x+.03, -.07, 0, 1.1, 2.33, 'metal', '7b6a5c', skip='nb')
-        p.block([(.75, -.56), (3.65, -.56), (3.65, 0), (.75, 0)], 0, 1.1)
+    with p.along(TC, O1[1]) as L:                                            # glazed enquiry booth in the inner corner
+        p.box(.1, L-.05, -.5, 0, zf, zf+1., 'brick', 'a98a7c', skip='nb')
+        p.box(.05, L, -.56, 0, zf+1., zf+1.05, 'granite', 'cbb7a2', skip='n')
+        p.face([(.1, -.05, zf+1.08), (L-.1, -.05, zf+1.08), (L-.1, -.05, zp-.05), (.1, -.05, zp-.05)], 'glass', 'a8b4b2', 30)
+        for k in range(4):
+            x = .1+(L-.2)*k/3
+            p.box(x-.025, x+.025, -.09, 0, zf+1.05, zp-.02, 'metal', 'd7d3c8', skip='nb')
+        p.block([(.05, -.56), (L, -.56), (L, 0), (.05, 0)], zf, zf+1.05)
+    with p.along(O1[1], O1[2]):
+        p.box(.5, 4., -.34, 0, zf, zf+1., 'brick', 'a98a7c', skip='nb')
+        p.box(.45, 4.05, -.4, 0, zf+1., zf+1.05, 'granite', 'cbb7a2', skip='n')
+        p.box(1.95, 3.05, -.05, 0, zf+1.1, zf+2.15, 'paint', 'ddd5c6', skip='n')
+        p.face([(2., -.06, zf+1.15), (3., -.06, zf+1.15), (3., -.06, zf+2.1), (2., -.06, zf+2.1)], 'glass', '4b565b', 30)
+        p.block([(.45, -.4), (4.05, -.4), (4.05, 0), (.45, 0)], zf, zf+1.05)
+        pot(p, 3.4, -.75, zf, 1.5)
         p.light(2.2, -1., zp-.1, 'tube', 'eef4ff', 1.)
-        for x in (5.6, 7., 8.6):                                             # air conditioners standing on the plinth
-            p.box(x-.45, x+.45, -.62, -.42, F1-.1, F1-.04, 'metal', '8a8f90')
-            ac(p, x, F1+.02, -.2)
+        for x in (5.5, 7., 8.7):                                             # air conditioners standing on the ledge
+            ac(p, x, F1-.04, -.12)
         for k, t in enumerate(('2f6fb0', 'd8dadb', '3a3d42', 'b03a34', '3f7a4c')):
-            g = gz(p, *shift(O1[1], O1[2], 6.2+k*.75, 1.1))
-            bicycle(p, 6.2+k*.75, -1.1, g, 82+k*5, t)
-            p.spot(f'ab1-cycle-{k+1}', 'cycle', 6.2+k*.75, -1.9, g)
+            x = 5.9+k*.95
+            g = gz(p, *shift(O1[1], O1[2], x, .85))
+            bicycle(p, x, -.85, g, 34+k*4, t)
+            p.spot(f'ab1-cycle-{k+1}', 'cycle', x, -1.95, gz(p, *shift(O1[1], O1[2], x, 1.95)))
     with p.along(TB, TC):                                                    # round planter seat for the mast tree, slatted benches, pots
         x, y = 4.9, -2.6
         g = gz(p, *shift(TB, TC, x, 2.6))
-        p.cyl(x, y, g-.4, g+.38, 1.15, 'plaster', 'b9604a', 20, caps=False)
-        p.lathe([(1.2, g+.38), (1.2, g+.46), (.85, g+.46), (.85, g+.34), (0, g+.34)], 'plaster', 'efe9dc', 20, x, y)
-        p.cyl(x, y, g+.3, g+.36, .84, 'forest_floor', 'f4efe4', 20)
+        p.cyl(x, y, g-.5, g+.38, 1.15, 'plaster', 'e4ddcf', 20, caps=False)
+        p.lathe([(1.2, g+.38), (1.2, g+.46), (.85, g+.46), (.85, g+.34), (0, g+.34)], 'plaster', 'b9705a', 20, x, y)
+        p.cyl(x, y, g+.3, g+.36, .84, 'grass', 'ffffff', 20)
         p.block(Point(x, y).buffer(1.15, 3), g-.4, g+.46)
         for k, t in enumerate((200, 270, 340)):
             p.spot(f'ab1-planter-{k+1}', 'seat', x+1.02*cos(radians(t)), y+1.02*sin(radians(t)), g+.46, deg=t)
-        for k, bx in enumerate((1.6, 7.7)):
-            bench(p, f'ab1-west-bench{k+1}', bx, -.6, gz(p, *shift(TB, TC, bx, .6)), 1.9, 0, 'e8e6df', 3)
-        for px in (3.1, 9.4):
+        for k, bx in enumerate((2., 7.7)):
+            h = gz(p, *shift(TB, TC, bx, .6))
+            bench(p, f'ab1-west-bench{k+1}', bx, -.6, h, 2.1, 0, 'e8e6df', 3)
+            for j in range(4):                                               # slatted back
+                p.box(bx-1.05, bx+1.05, -.38, -.35, h+.56+j*.15, h+.65+j*.15, 'paint', 'eceae2', skip='')
+        for px in (3.4, 9.5):
             pot(p, px, -.8, gz(p, *shift(TB, TC, px, .8)), 1.2)
 
 
@@ -2711,10 +2772,10 @@ def solids1(p):
     well = Polygon([shift(R1[2], R1[3], x, -y) for x, y in ((WELL1, CD1-.1), (WELL1+3.1, CD1-.1), (WELL1+3.1, 7.45), (WELL1, 7.45))])
     body = P.union(tower).difference(ring_)
     cut = body.difference(sh.union_all([*halls, well]))
-    solid(p, cut, -1.8, TOP1+.6)
+    solid(p, cut, -3.2, TOP1+.6)
     solid(p, ring_.difference(Polygon(DRUM1+R1[2:])), LAWN1-.6, F1-.05)
     for h in halls:
-        solid(p, h.intersection(body), -1.8, F1-.05)
+        solid(p, h.intersection(body), -3.2, F1-.05)
         solid(p, h.intersection(body), F1+2.8, TOP1+.6)
     solid(p, tower, TOP1, 18.)
 
@@ -2742,7 +2803,7 @@ def ab1(p, lod):
         tower1(p)
         corner1(p)
         for a, b in ((TC, O1[1]), (O1[34], TE)):                             # short joints between the tower and the wings
-            p.wall(a, b, -1.4, TOP1+.5, 'plaster', WHITE1)
+            p.wall(a, b, -2.6, TOP1+.5, 'plaster', CREAM1)
         if lod < 2:
             portico1(p)
             seat1(p)
@@ -2990,16 +3051,724 @@ def ab2(p, lod):
             solid(p, rect2(x0, y0, x1, y1), -1.5, h+1.)
 
 
-# ---- first-pass massing: every building exists from the start ----
-for _n, _at, _wall, _tint, _roof in (
-        ('nlh', 'NLH', 'plaster', OFFWHITE, ('sheet_metal', 'f2f1ec')),
-        ('kef', 'KEF', 'paint', 'e4e7ea', ('concrete', 'f0f0ee')),
-        ('chemical', 'Chemical Block', 'plaster', 'f0ddb4', ('sheet_metal', 'efece2')),
-        ('design', 'Department of Design', 'plaster', CREAM, ('concrete', 'a9a79f'))):
-    def _make(at=_at, wall=_wall, tint=_tint, roof=_roof):
-        def fn(p, lod):
-            b = place.get(at)
-            with campus(p):
-                rough(p, b['poly'], b['metres'], b['floors'], wall, tint, roof)
-        return fn
-    piece(_n, _at)(_make())
+# ==== NLH =========================================================================================
+def cloister(p, R, D, zs, h, bay, wall, dado='6f889b', open_=(), gaps=(), name='', mat='plaster', top=True, seed=1, grille='8b7a6b', base=-1.6, back='e3dccf'):
+    """Open corridors on every floor along an open path of court walls R (court on the right), depth D behind them.
+
+    open_: (side, bay) pairs without a parapet on the ground floor. gaps: [((a, b), width)] centre lines of passages through the
+    back wall. Returns the corridor footprint.
+    """
+    B = offs(R, -D)
+    B[0], B[-1] = shift(R[0], R[1], 0, -D), shift(R[-2], R[-1], dist(R[-2], R[-1]), -D)
+    for i in range(len(R)-1):
+        a, b, u, v = R[i], R[i+1], B[i], B[i+1]
+        L, Lb = dist(a, b), dist(u, v)
+        n = max(1, round(L/bay))
+        gallery(p, a, b, zs, h, D, bay, wall, back, None, grille, pier=.42, parapet=.92, lintel=.6, open_=[(0, k) for s, k in open_ if s == i], core=False, mat=mat, seed=seed+i, top=top)
+        if p.lod == 2:
+            continue
+        with p.along(a, b) as LL:
+            p.face([(0, -.04, zs[0]+base), (LL, -.04, zs[0]+base), (LL, -.04, zs[0]), (0, -.04, zs[0])], mat, mix(wall, 'b5a893', .2))
+        o, w = line_s(u, v, a), L/n
+        for lv, z in enumerate(zs):
+            poly = Polygon([a, b, v, u])
+            p.flat(poly, z, 'floor_tile', 'cfc8ba')
+            p.flat(poly, z+h-.12, 'plaster', 'e6e2da', up=False)
+            p.walk([a, b, v, u], z)
+            ops = []
+            for (q, r), gw in gaps if lv == 0 else ():
+                g = LineString([shift(q, r, -.8), shift(q, r, dist(q, r)+.8)]).intersection(LineString([u, v]))
+                if not g.is_empty:
+                    s = line_s(u, v, (g.x, g.y))
+                    ops.append(dict(x0=s-gw/2, x1=s+gw/2, z0=z, z1=z+2.75, fill='void'))
+            void = list(ops)
+            for k in range(n):
+                c = o+(k+.5)*w
+                op = dict(x0=c-.55, x1=c+.55, z0=z, z1=z+2.15, fill='door', frame='6d4a30', glass='4a3626', nx=2, nz=1) if k % 3 == 1 else \
+                    dict(x0=c-.85, x1=c+.85, z0=z+1.05, z1=z+2.35, frame='7b6a5c', glass='37434a', nx=3, nz=2)
+                if op['x0'] > .1 and op['x1'] < Lb-.1 and not any(g['x0']-.3 < op['x1'] and op['x0'] < g['x1']+.3 for g in void):
+                    ops.append(op)
+            with p.along(u, v) as LL:
+                (pierced if p.lod else p.wall)(*((p, LL) if p.lod else ((0, 0), (LL, 0))), z, z+h-.12, 'plaster', back, [q for q in ops if not p.lod or q.get('fill') != 'void'], depth=.12)
+                if p.lod:
+                    continue
+                if lv == 0 and dado:
+                    x = 0.
+                    for g in sorted((g for g in ops if g['z0'] < z+.1), key=lambda g: g['x0'])+[dict(x0=LL, x1=LL)]:
+                        if g['x0'] > x+.05:
+                            p.box(x, g['x0'], -.012, 0, z, z+.98, 'paint', dado, skip='newb')
+                        x = g['x1']
+                for k in range(0, n, 2):
+                    tubelight(p, o+(k+.5)*w, -D/2, z+h-.12)
+                for k in range(3, n, 6):
+                    c = o+k*w
+                    if not any(g['x0']-1 < c < g['x1']+1 for g in void):
+                        noticeboard(p, c, z+1.12, 1.3, .95, 0, ('2f6b3f', '2f4f7a', '8a2f2f')[k % 3], seed=k+lv+seed)
+                if lv == 0 and n > 5:
+                    bench(p, f'{name}-bench{i+1}', o+4.5*w, -.34, z, 1.9, 0, '6b4a33', 3, back=False, mat='wood')
+    if p.lod < 2:
+        for a, b in ((B[0], R[0]), (R[-1], B[-1])):                          # closed ends
+            p.wall(a, b, zs[0]+base, zs[-1]+h, mat, wall)
+            p.wall(b, a, zs[0], zs[-1]+h, 'plaster', back)
+            p.block_line(a, b, .15, zs[0], zs[-1]+h)
+    foot = Polygon([*R, *B[::-1]])
+    solid(p, foot, zs[0]+base, zs[0]-.05)
+    return foot
+
+
+def through(p, a, b, w, z, h=2.75, boards=True):
+    """Plain covered passage from a to b: floor, walls, ceiling, dado, lights. Collision walls are left to the caller."""
+    with p.along(a, b) as L:
+        if p.lod < 2:
+            p.box(-.1, L+.1, -w/2, w/2, z-.02, z, 'floor_tile', 'd2ccbf', skip='nsewb')
+            p.face([(-.1, w/2, z+h), (L+.1, w/2, z+h), (L+.1, -w/2, z+h), (-.1, -w/2, z+h)], 'plaster', 'ece8df')
+            p.wall((L, -w/2), (0, -w/2), z, z+h, 'plaster', 'ece7dc')
+            p.wall((0, w/2), (L, w/2), z, z+h, 'plaster', 'ece7dc')
+        p.walk([(-.4, -w/2), (L+.4, -w/2), (L+.4, w/2), (-.4, w/2)], z)
+        if p.lod == 0:
+            for s in (-1, 1):
+                p.box(0, L, s*w/2-(.012 if s > 0 else 0), s*w/2+(0 if s > 0 else .012), z, z+.98, 'paint', '6f889b', skip='ewb')
+            for k in range(max(1, int(L/4))):
+                tubelight(p, (k+.5)*L/max(1, int(L/4)), 0, z+h)
+            if boards and L > 6:
+                with p.at(0, w/2):
+                    noticeboard(p, L/2, z+1.1, 2., 1.1, 0, '2f4f7a', seed=int(L*7))
+
+
+def porch(p, x, z, w=3.2, d=2., top=2.9, tint='cbbfae', hood=OFFWHITE, sign='', g=None, posts=True):
+    """Landing, steps and flat hood in front of a door at x, in a wall frame. z: floor height; g: ground height in front."""
+    m = max(1, ceil((z-g)/.16)) if g is not None and z-g > .05 else 0
+    if p.lod < 2:
+        p.box(x-w/2, x+w/2, -d, 0, (g if g is not None else z)-.6, z, 'granite', tint, skip='nb')
+        p.box(x-w/2-.2, x+w/2+.2, -d-.25, .02, z+top, z+top+.2, 'plaster', hood, skip='n')
+    p.walk([(x-w/2, -d), (x+w/2, -d), (x+w/2, .3), (x-w/2, .3)], z)
+    if m:
+        with p.at(x, -d-m*.3, g):
+            flight(p, -w/2, w/2, 0, 0, m, (z-g)/m, .3, 'granite', tint)
+    if posts:
+        for s in (-1, 1):
+            if p.lod < 2:
+                p.cyl(x+s*(w/2-.15), -d+.1, z, z+top, .11, 'plaster', hood, 12, caps=False)
+            p.block(Point(x+s*(w/2-.15), -d+.1).buffer(.12, 2), z, z+top)
+    p.light(x, -d/2, z+top-.05, 'wall', 'fff0d8', 1.)
+    if sign:
+        p.sign(sign, x, -d-.27, z+top+.45, min(w+1.4, .38*len(sign)), .42, 'letters', '5a4034')
+
+
+NL = [c[:2] for c in place.get('NLH')['poly'].exterior.coords][:-1]
+FN, HN = .15, 3.5
+ZN = [FN+HN*k for k in range(3)]
+TOPN = FN+HN*3
+
+
+@piece('nlh', 'NLH')
+def nlh(p, lod):
+    """New Lecture Hall: long white bar with a stem to AB1, open corridors round the shared court, white sheet roofs."""
+    with campus(p):
+        P = place.get('NLH')['poly']
+        s0, s1 = NL[5], NL[6]                                                # south front, west to east
+        court = [NL[12], NL[13], NL[14], NL[15]]
+        q = shift(s0, s1, 38.)
+        back = shift(NL[13], NL[14], 5.2, -2.4)
+        hall = [(q, back)]
+        q = shift(*hall[0], 0)
+        L0 = dist(s0, s1)
+        door = line_s(s0, s1, (-16.4, 499.8))                                # where the covered way from the library arrives
+        for i, (a, b) in enumerate(zip(NL, NL[1:]+NL[:1])):
+            if i in (12, 13, 14):
+                continue
+            L = dist(a, b)
+            holes = []
+            if i == 5:
+                holes = [dict(x0=38-1.4, x1=38+1.4, z0=FN, z1=FN+2.75, fill='void'), dict(x0=door-1.6, x1=door+1.6, z0=FN, z1=FN+2.55, fill='door', frame='8f8f88', glass='3a474d', nx=4, nz=1)]
+            elif i in (6, 0):
+                holes = [dict(x0=L/2-.8, x1=L/2+.8, z0=FN, z1=FN+2.3, fill='door', frame='6d4a30', glass='4a3626', nx=2, nz=1)]
+            plain(p, a, b, 3, HN, z0=FN, top=TOPN+.5, tint=WHITE1, trim='ddd6c8', bay=3.4, w=1.9, h=1.5, frame='7b6a5c', glass='37434a', holes=holes, seed=i+40, units=round(L/9), pipes=2 if L > 9 else 1,
+                  jamb=i in (5, 6), lite=i in (7, 8, 9))
+            if holes and i != 5 and lod < 2:
+                with p.along(a, b):
+                    porch(p, L/2, FN, 2.6, 1.3, 2.7, g=gz(p, *shift(a, b, L/2, 2.2)), posts=False)
+        with p.along(s0, s1):
+            porch(p, 38., FN, 3.6, 2.2, 3., sign='NEW LECTURE HALL', g=gz(p, *shift(s0, s1, 38, 2.8)))
+            porch(p, door, FN, 4.4, 1.6, 3.1, g=gz(p, *shift(s0, s1, door, 2.2)), posts=False)
+            if lod < 2:                                                      # stair core with a perforated screen
+                x = 27.5
+                p.box(x-1.9, x+1.9, -.5, .1, -1., TOPN+1.6, 'plaster', WHITE1, skip='b')
+                p.quad((x-1.2, -.51, FN+3), (x+1.2, -.51, FN+3), (x+1.2, -.51, TOPN), (x-1.2, -.51, TOPN), 'paint', '4f4640')
+                for r in range(22 if lod == 0 else 0):
+                    p.box(x-1.2, x+1.2, -.58, -.5, FN+3+r*.345, FN+3.1+r*.345, 'concrete', 'cdbfa8', skip='n')
+                for r in range(9 if lod == 0 else 0):
+                    p.box(x-1.2+r*.29, x-1.12+r*.29, -.57, -.5, FN+3, TOPN, 'concrete', 'cdbfa8', skip='ntb')
+                p.block([(x-1.9, -.5), (x+1.9, -.5), (x+1.9, .1), (x-1.9, .1)], -1, TOPN)
+        foot = cloister(p, court, 2.4, ZN, HN, 3.5, WHITE1, open_=((1, 1), (1, 3)), gaps=[(hall[0], 2.8)], name='nlh', seed=61)
+        through(p, *hall[0], 2.8, FN)
+        with p.along(court[1], court[2]) as L:                               # a step down to the court at the open bays
+            n = max(1, round(L/3.5))
+            for k in (1, 3):
+                x = (k+.5)*L/n
+                g = gz(p, *shift(court[1], court[2], x, 1.))
+                m = max(1, ceil((FN-g)/.16))
+                with p.at(x, -.05-m*.3, g):
+                    p.stairs(-1.5, 1.5, 0, 0, m, (FN-g)/m, .3, 'granite', 'cbbfae')
+                p.walk([(x-1.5, -.2), (x+1.5, -.2), (x+1.5, .3), (x-1.5, .3)], FN)
+        p.flat(P, TOPN+.02, 'concrete', 'dcd8cd')
+        z = TOPN+.5
+        for a, b, c, d in (((-66.5, 501.4), (-63., 483.8), (6.3, 507.6), (5.3, 518.1)), ((-72.3, 525.8), (-70.3, 513.2), (-45.5, 518.5), (-48.8, 530.6)),
+                           ((-56.4, 503.9), (-42.9, 507.4), (-45.5, 518.5), (-58.8, 516.)), ((-25.7, 535.8), (-25.9, 525.8), (.3, 531.9), (-1.3, 541.7)),
+                           ((-26.5, 510.8), (-14.2, 514.5), (-17., 527.9), (-25.9, 525.8))):
+            roof4(p, a, b, c, d, z, 1.7)
+        if lod < 2:
+            with p.along(s0, s1, TOPN+.5):
+                p.box(24.8, 30.2, 1., 6.2, 0, 3.2, 'plaster', WHITE1); p.box(24.6, 30.4, .8, 6.4, 3.2, 3.4, 'concrete', 'c9c2b2')
+                if lod == 0:
+                    tank(p, 26.4, 3.6, 3.4); tank(p, 28.6, 3.6, 3.4)
+        cut = LineString([shift(*hall[0], -.8), shift(*hall[0], dist(*hall[0])+.8)]).buffer(1.4, cap_style='flat')
+        body = P.difference(foot.buffer(.01))
+        solid(p, body.difference(cut), -2., TOPN+.6)
+        solid(p, body.intersection(cut), -2., FN-.05)
+        solid(p, body.intersection(cut), FN+2.8, TOPN)
+
+
+# ==== KEF =========================================================================================
+KE = [c[:2] for c in place.get('KEF')['poly'].exterior.coords][:-1]
+GK, UK, RK = .75, 4.35, 8.0                        # entrance floor, upper floor, roof
+PALE, YEL = 'eceff0', 'f0b323'
+
+
+def ybox(p, x, z, w, h, d=.5):
+    """Projecting white window box with yellow inside faces, centred at x with its sill at z."""
+    x0, x1, z1, t = x-w/2, x+w/2, z+h, .09
+    if p.lod == 2:
+        return
+    if p.lod:
+        p.face([(x0, -.04, z), (x1, -.04, z), (x1, -.04, z1), (x0, -.04, z1)], 'paint', YEL)
+        p.face([(x0, -.05, z), (x0+w*.6, -.05, z), (x0+w*.6, -.05, z1), (x0, -.05, z1)], 'glass', '46525a')
+        return
+    for a, b, c, e in ((x0-t, x1+t, z-t, z), (x0-t, x1+t, z1, z1+t), (x0-t, x0, z, z1), (x1, x1+t, z, z1)):
+        p.box(a, b, -d, .01, c, e, 'plaster', 'f3f4f4', skip='n')
+    e = .004
+    p.face([(x0+e, 0, z), (x0+e, -d, z), (x0+e, -d, z1), (x0+e, 0, z1)][::-1], 'paint', YEL)
+    p.face([(x1-e, -d, z), (x1-e, 0, z), (x1-e, 0, z1), (x1-e, -d, z1)][::-1], 'paint', YEL)
+    p.face([(x0, -d, z1-e), (x1, -d, z1-e), (x1, 0, z1-e), (x0, 0, z1-e)][::-1], 'paint', YEL)
+    p.face([(x0, -d, z+e), (x1, -d, z+e), (x1, 0, z+e), (x0, 0, z+e)], 'paint', 'e2a51d')
+    p.face([(x0, -.03, z), (x1, -.03, z), (x1, -.03, z1), (x0, -.03, z1)], 'glass', '4a575e')
+    n = 2 if w > .8 else 1
+    for k in range(n+1):
+        u = x0+w*k/n
+        p.box(max(x0, u-.035), min(x1, u+.035), -.07, -.02, z, z1, 'metal', 'dcdedd', skip='ntb')
+    for u in (z, z1-.07)+((z1-.55,) if h > 1.6 else ()):
+        p.box(x0, x1, -.07, -.02, u, u+.07, 'metal', 'dcdedd', skip='new')
+
+
+def slabs(p, L, z0, top, xs, holes=(), zs=(4.0, 7.6)):
+    """Smooth precast wall with dark joints, in a wall frame. xs: positions of the vertical joints."""
+    p.wall((0, 0), (L, 0), z0, top, 'plaster', PALE, holes, depth=.3)
+    if p.lod:
+        return
+    j = 'a4abae'
+    for z in zs:
+        x = 0.
+        for h in sorted((h for h in holes if h['z0'] < z < h['z1']), key=lambda h: h['x0'])+[dict(x0=L, x1=L)]:
+            if h['x0'] > x:
+                p.quad((x, -.012, z-.022), (h['x0'], -.012, z-.022), (h['x0'], -.012, z+.022), (x, -.012, z+.022), 'paint', j)
+            x = h['x1']
+    for x in xs:
+        z = z0
+        for h in sorted((h for h in holes if h['x0'] < x < h['x1']), key=lambda h: h['z0'])+[dict(z0=top, z1=top)]:
+            if h['z0'] > z:
+                p.quad((x-.02, -.012, z), (x+.02, -.012, z), (x+.02, -.012, h['z0']), (x-.02, -.012, h['z0']), 'paint', j)
+            z = h['z1']
+
+
+@piece('kef', 'KEF')
+def kef(p, lod):
+    """KEF research centre: two pale precast boxes with yellow window boxes, corner loggia, recessed entrance."""
+    with campus(p):
+        P = place.get('KEF')['poly']
+        top = RK+.75
+        tall = lambda x, z: (x, z, 1.05, 2.25)
+        sq = lambda x, z: (x, z, 1.05, 1.2)
+        two = lambda x, z: ((x-.5, z, .72, .85), (x+.5, z, .72, .85))
+        g, u = GK+.75, UK+.75
+        W = {0: [tall(8.1, u), tall(12.5, g), tall(12.5, u), sq(14.8, u+.95), *two(14.7, g+.75), sq(18.6, g+.3), sq(18.6, u+.4)],
+             1: [tall(2.3, g), tall(4.8, g), tall(7.6, u), tall(7.6, g), tall(9.9, g), sq(11.7, u), sq(13.1, u), tall(11.7, g), tall(13.1, g), tall(16.2, u), tall(17.7, u), sq(16.9, g+.5)],
+             2: [sq(3., u+.4), tall(5.4, g), sq(7.2, u+.4)], 3: [tall(3., u), tall(5.8, u), tall(8.6, u), tall(4.4, g), tall(7.2, g)], 4: [sq(2.6, u+.4), sq(5., u+.4), tall(4., g)],
+             5: [(2.4, u, 1.6, 1.9), (2.4, g, 1.6, 1.9), *(tall(6.4+k*1.75, u) for k in range(6)), *(tall(6.4+k*1.75, g) for k in range(4)), sq(14.6, g), sq(15.9, g)],
+             6: [tall(3.2, u), sq(5.6, u+.6), *two(5.6, g+.6), tall(8.8, g), tall(8.8, u), sq(12., u), sq(14.2, g+.4), tall(16.8, u), tall(16.8, g), sq(19.4, u+.5)],
+             7: [sq(3., u+.5), tall(5.6, u), sq(9., u+.3), tall(12.2, u), tall(14.4, u), sq(19.6, u), sq(22., u), sq(26., u), sq(28.4, u), tall(33., u), tall(35.4, u), sq(38.4, u+.5), tall(41.6, u), tall(44.4, u), tall(46.6, u)]}
+        piers = {0: (0., 10.2, 22.3), 1: (0., 5.9, 14.6, 19.0), 2: (0., 8.5), 3: (), 4: (0., 7.1), 5: (0., 4.6, 11.8, 16.4), 6: (0., 10.4, 20.8), 7: (0., 11., 21.4, 27.8, 36.8, 47.8)}
+        for i, (a, b) in enumerate(zip(KE, KE[1:]+KE[:1])):
+            with p.along(a, b) as L:
+                z0 = min(gz(p, *shift(a, b, L*k/4, 1.)) for k in range(5))-1.
+                if lod == 2:
+                    n = max(2, round(L/3.))
+                    p.face([(0, 0, z0), (L, 0, z0), (L, 0, top), (0, 0, top)], 'windows', PALE, uv=[(0, 0), (n, 0), (n, 2.4), (0, 2.4)])
+                    continue
+                hole = []
+                if i == 0:
+                    hole = [dict(x0=2.5, x1=9.1, z0=GK, z1=3.7, fill='void'), dict(x0=L-3.9, x1=L-1.25, z0=UK+.02, z1=7.35, fill='void')]
+                elif i == 1:
+                    hole = [dict(x0=1.25, x1=5.4, z0=UK+.02, z1=7.35, fill='void')]
+                elif i == 7:                                                 # large glazed bays at ground level on the uphill side
+                    hole = [dict(x0=x, x1=x+3.4, z0=GK-.2, z1=3.6, frame='3f474c', glass='4a5a62', nx=4, nz=3) for x in (12.8, 28.8+.4, 33., 37.8+.4, 42.6)]
+                slabs(p, L, z0, top, [x for x in (3.1*k for k in range(1, int(L/3.1)+1)) if L-x > .5], hole)
+                p.box(-.04, L+.04, -.06, .3, top-.02, top+.1, 'plaster', 'dfe3e4')
+                for x in piers[i]:
+                    x = min(x, L-1.2)
+                    p.box(x, x+1.2, -.16, .5, z0, top+.8, 'plaster', PALE, skip='b')
+                for q in W[i]:
+                    ybox(p, *q)
+                for x, z, w, h in W[i]:
+                    if lod == 0 and z < UK and gz(p, *shift(a, b, x, 1.)) < -.95 and i in (1, 5):
+                        ybox(p, x, -.85, 1.05, 1.1)                          # lower floor shows on the downhill side
+                if lod == 0:
+                    stains(p, L, top-.02, int(L/2.4), i+3, 'cdd2d3', most=1.8)
+        if lod < 2:
+            kefwest(p, top)
+        p.flat(P, RK+.1, 'concrete', 'f1f1ee')
+        if lod < 2:
+            p.prism(P.difference(P.buffer(-.3, join_style='mitre')), RK+.1, top, 'plaster', PALE)
+            for a, b, xs in ((KE[1], KE[2], (2.2, 10.2)), (KE[5], KE[6], (1.6, 9.))):
+                with p.along(a, b, RK+.1):
+                    for x in xs:
+                        for y in (3., 8., 13.):
+                            solar(p, x, y, 0, 6.6, 3.4)
+            with p.along(KE[7], KE[0], RK+.1):
+                p.box(21.5, 27., 2., 8., 0, 2.8, 'plaster', PALE); p.box(21.3, 27.2, 1.8, 8.2, 2.8, 3., 'concrete', 'dfe0dd')
+                for x in (22.8, 25.):
+                    tank(p, x, 10.5, 0, tint='e9e9e4')
+        rec = Polygon([shift(KE[0], KE[1], x, -y) for x, y in ((2.5, -.1), (9.1, -.1), (9.1, 2.6), (2.5, 2.6))])
+        solid(p, P.difference(rec), -2.5, top)
+        solid(p, rec.intersection(P), 3.7, top)
+        solid(p, rec.intersection(P), -2.5, GK-.05)
+
+
+def kefwest(p, top):
+    """KEF west face: entrance recess and steps, louvre strip, loggia, plinth vents, painted kerb."""
+    a, b = KE[0], KE[1]
+    with p.along(a, b) as L:
+        x0, x1, d = 2.5, 9.1, 2.6
+        p.quad((x0, 0, GK), (x1, 0, GK), (x1, d, GK), (x0, d, GK), 'granite_dark', 'd9d9d6')
+        p.face([(x0, d, 3.7), (x1, d, 3.7), (x1, 0, 3.7), (x0, 0, 3.7)], 'plaster', 'f4f5f4')
+        p.wall((x0, 0), (x0, d), GK, 3.7, 'plaster', 'f0f2f2')
+        p.wall((x1, d), (x1, 0), GK, 3.7, 'plaster', 'f0f2f2')
+        p.wall((x0, d), (x1, d), GK, 3.7, 'plaster', 'f0f2f2', [dict(x0=.15, x1=x1-x0-.15, z0=GK+.02, z1=3.5, frame='c4c8ca', glass='5b6b72', nx=5, nz=2)], depth=.05)
+        glassdoor(p, 5.4, d, GK, 2., 2.3)
+        for x in (3.8, 5.8, 7.8):
+            tubelight(p, x, 1.4, 3.7)
+        gr = gz(p, *shift(a, b, 5.5, 1.8))
+        m = max(1, ceil((GK-gr)/.155))
+        with p.at(0, -m*.32, gr):
+            p.stairs(x0, x1-.7, 0, 0, m, (GK-gr)/m, .32, 'granite_dark', 'd9d9d6')
+        p.walk([(x0, -.2), (x1-.7, -.2), (x1-.7, 0), (x0, 0)], GK)
+        p.walk([(x0, -.05), (x1, -.05), (x1, d), (x0, d)], GK)
+        p.box(x1-.7, x1, -m*.32, 0, gr-.4, GK, 'granite_dark', 'cfcfcc', skip='nb')
+        p.rail([(x0-.15, -m*.32, gr), (x0-.15, -.1, GK)], .95, 'c6cacb', 1.4)
+        p.sign('KEF R&D CENTRE', 5.0, -.03, 6.55, 3.6, .5, 'letters', '4a4f55')
+        # tall louvre strip that stands above the parapet
+        x = 16.2
+        p.box(x-.25, x+1.45, -.36, .4, -1., top+.55, 'plaster', PALE, skip='b')
+        p.quad((x, -.37, -.4), (x+1.2, -.37, -.4), (x+1.2, -.37, top+.25), (x, -.37, top+.25), 'paint', '3f474c')
+        for k in range(int((top+.65)/.16) if p.lod == 0 else 0):
+            z = -.4+k*.16
+            p.face([(x, -.43, z), (x+1.2, -.43, z), (x+1.2, -.375, z+.12), (x, -.375, z+.12)], 'metal', '8d969a')
+        # loggia on the south-west corner of the upper floor
+        c = 4.
+        fl, ce = UK+.03, 7.35
+        p.quad((L-c, .1, fl), (L-.1, .1, fl), (L-.1, c+1.4, fl), (L-c, c+1.4, fl), 'floor_tile', 'd2d3d0')
+        p.quad((L-c, c+1.4, ce), (L-.1, c+1.4, ce), (L-.1, .1, ce), (L-c, .1, ce), 'plaster', 'eceeee')
+        p.wall((L-c, c+1.4), (L-.02, c+1.4), fl, ce, 'plaster', 'eceeee', [dict(x0=1.2, x1=2.2, z0=fl, z1=fl+2.2, fill='door', frame='5b6064', glass='39434a', nx=1, nz=1)] if p.lod == 0 else ())
+        p.wall((L-c, 0), (L-c, c+1.4), fl, ce, 'plaster', 'eceeee')
+        p.face([(L-3.85, .1, fl), (L-1.25, .1, fl), (L-1.25, .1, fl+1.), (L-3.85, .1, fl+1.)], 'glass', 'a9c0c4', 12)
+        p.tube([(L-3.9, .1, fl+1.03), (L-1.2, .1, fl+1.03)], .03, 'metal', 'd3d7d8', 6)
+        # fire riser, plinth vents, painted kerb with an earth bed
+        if p.lod == 0:
+            z = gz(p, *shift(a, b, L-2.2, .5))
+            p.tube([(L-2.2, -.3, z), (L-2.2, -.3, z+.95), (L-1.7, -.3, z+.95)], .07, 'paint', 'c23a2c', 8)
+            for s in (-.12, .12):
+                p.tube([(L-2.2+s, -.3, z+.6), (L-2.2+s, -.55, z+.6)], .05, 'paint', 'c23a2c', 8)
+            for x in (11.9, 14.7, 18.4, 20.4):
+                z = gz(p, *shift(a, b, x, .6))
+                p.box(x-.6, x+.6, -.7, 0, z-.3, z+.62, 'plaster', PALE, skip='nb')
+                p.box(x-.7, x+.7, -.8, 0, z+.62, z+.7, 'plaster', 'dfe3e4', skip='n')
+                for r in range(4):
+                    p.box(x-.42, x+.42, -.73, -.7, z+.12+r*.11, z+.18+r*.11, 'metal', '6c7478', skip='n')
+                p.block([(x-.6, -.7), (x+.6, -.7), (x+.6, 0), (x-.6, 0)], z-.3, z+.7)
+            for k in range(13):
+                x = 10.2+k
+                z = gz(p, *shift(a, b, x+.5, 1.7))
+                p.box(x, x+1, -1.75, -1.6, z-.3, z+.16, 'paint', '2f8a55' if k % 2 else 'f1f1ec', skip='b')
+    with p.along(KE[1], KE[2]) as L:                                         # glass balustrade on the south side of the loggia
+        fl = UK+.03
+        p.face([(1.25, .1, fl), (5.4, .1, fl), (5.4, .1, fl+1.), (1.25, .1, fl+1.)], 'glass', 'a9c0c4', 12)
+        p.tube([(1.2, .1, fl+1.03), (5.45, .1, fl+1.03)], .03, 'metal', 'd3d7d8', 6)
+
+
+# ==== CHEMICAL ====================================================================================
+CH = [c[:2] for c in place.get('Chemical Block')['poly'].exterior.coords][:-1]
+CREAMC, PEACH, WALKC = 'f0ddb4', 'c57a4b', '6f8ca0'
+
+
+def ironfence(p, x0, x1, y, z, h=1.05):
+    """Ornamental iron fence with scroll tops, along x."""
+    if p.lod:
+        return
+    for u in (.12, h-.28):
+        p.tube([(x0, y, z+u), (x1, y, z+u)], .016, 'metal', '35332f', 4)
+    n = max(1, round((x1-x0)/.17))
+    for k in range(n+1):
+        x = x0+(x1-x0)*k/n
+        p.tube([(x, y, z), (x, y, z+(h if k % 3 else h-.28))], .009, 'metal', '35332f', 3)
+        if k % 3 == 0 and k < n:
+            p.tube([(x+.07*cos(t), y, z+h-.16+.07*sin(t)) for t in (0, 1.2, 2.5, 3.8, 5., 6.28)], .008, 'metal', '35332f', 3)
+    p.block([(x0, y-.04), (x1, y-.04), (x1, y+.04), (x0, y+.04)], z, z+h)
+
+
+def hiplean(p, x0, x1, y0, y1, z0, z1, hip, tint, over=.5):
+    """Tiled roof leaning against a wall at y1, hipped at both ends."""
+    a, b = x0-over, x1+over
+    k = (z1-z0)/(y1-y0)
+    zo, yo = z0-over*k, y0-over
+    p.face([(a, yo, zo), (b, yo, zo), (x1-hip, y1, z1), (x0+hip, y1, z1)], 'clay_tile', tint)
+    p.face([(b, yo, zo), (b, y1, zo), (x1-hip, y1, z1)], 'clay_tile', tint)
+    p.face([(a, y1, zo), (a, yo, zo), (x0+hip, y1, z1)], 'clay_tile', tint)
+    if p.lod < 2:
+        p.face([(a, y1, zo-.03), (b, y1, zo-.03), (b, yo, zo-.03), (a, yo, zo-.03)], 'wood', '6b4c3a')
+        p.box(a, b, yo-.03, yo+.02, zo-.12, zo+.02, 'wood', '6b4c3a', skip='n')
+
+
+@piece('chemical', 'Chemical Block')
+def chemical(p, lod):
+    """Chemical Engineering and Humanities: cream and peach, tiled hood and covered ramp at the north end, long white roof."""
+    with campus(p):
+        P = place.get('Chemical Block')['poly']
+        z0, fh = .3, 3.6
+        top = z0+2*fh
+        for i, (a, b) in enumerate(((CH[0], CH[1]), (CH[1], CH[2]), (CH[2], CH[3]))):
+            L = dist(a, b)
+            holes = [dict(x0=x-.9, x1=x+.9, z0=z0, z1=z0+2.35, fill='door', frame='6d4a30', glass='4a3626', nx=2, nz=1) for x in ((22., 53.) if i != 1 else (L/2,))]
+            plain(p, a, b, 2, fh, z0=z0, top=top+.4, tint=CREAMC, trim=PEACH if i < 2 else 'd9a77c', bay=3.55, w=1.6, h=1.35, frame='4a443f', glass='39454b', holes=holes, seed=i+80,
+                  units=6 if i != 1 else 0, jamb=True, lite=i == 2, pipes=2)
+            if lod == 2:
+                continue
+            with p.along(a, b):
+                for x in ((22., 53.) if i != 1 else (L/2,)):
+                    porch(p, x, z0, 2.8, 1.4, 2.7, hood=PEACH, g=gz(p, *shift(a, b, x, 2.2)), posts=False)
+                for k in range(int(L/7.1)+1) if i != 1 else ():
+                    x = min(.35+k*7.1, L-.2)
+                    p.box(x-.18, x+.18, -.22, 0, -1, top+.3, 'plaster', CREAMC, skip='nb')
+        roof4(p, CH[3], CH[0], CH[1], CH[2], top+.4, 1.9, 'f4f1e8', over=.7)
+        p.flat(P, top+.35, 'concrete', 'd9cfb8')
+        solid(p, P, -2., top)
+        a, b = CH[3], CH[0]
+        with p.along(a, b) as L:
+            g = gz(p, *shift(a, b, 5.2, 9.6))
+            if lod == 2:
+                p.box(-1.5, 3.9, -3.5, 0, -1, 7.9, 'plaster', CREAMC, skip='nb')
+                p.box(6.4, L, -4.2, 0, -1, 7.2, 'plaster', CREAMC, skip='nb')
+                hiplean(p, 6.4, L, -4.2, 0, 7.2, 9., 3.4, 'c9a398')
+                p.box(3.9, 6.5, -9., 0, 2.7, 3.9, 'plaster', PEACH, skip='nb')
+                return
+            chemnorth(p, a, b, L, g, z0)
+
+
+def chemnorth(p, a, b, L, g, z0):
+    """North face, in the wall frame: x from east to west, -y towards the plaza."""
+    # left block: cream, peach window frames at uneven heights
+    x0, x1, d, top = -1.5, 3.9, 3.5, 8.2
+    win = lambda x, z, w=1.3, h=1.1: dict(x0=x-w/2, x1=x+w/2, z0=z, z1=z+h, frame='4a443f', glass='39454b', nx=2, nz=1)
+    with p.at(x0, -d):
+        ops = [win(1.5, 5.2), win(3.8, 4.7), win(2.5, 1.55, 1.5, 1.25)]
+        p.wall((0, 0), (x1-x0, 0), -1.2, top, 'plaster', CREAMC, ops, depth=.3)
+        for o in ops if p.lod == 0 else ():
+            for u, v, w, z in ((o['x0']-.16, o['x1']+.16, o['z0']-.16, o['z0']), (o['x0']-.16, o['x1']+.16, o['z1'], o['z1']+.16), (o['x0']-.16, o['x0'], o['z0'], o['z1']), (o['x1'], o['x1']+.16, o['z0'], o['z1'])):
+                p.box(u, v, -.14, .02, w, z, 'plaster', PEACH, skip='n')
+        p.box(-.1, x1-x0+.1, -.12, .2, top-.12, top+.1, 'plaster', PEACH)
+        stains(p, x1-x0, top-.12, 6, 3, 'b59d78', most=1.8)
+    p.wall((x0, 0), (x0, -d), -1.2, top, 'plaster', CREAMC); p.wall((x1, -d), (x1, 0), -1.2, top, 'plaster', CREAMC)
+    p.flat(rect2(x0, -d, x1, 0), top-.3, 'concrete', 'c9bda4')
+    if p.lod == 0:
+        for x in (-1.2, -.95, -.7):
+            p.tube([(x, -d-.08, -.4), (x, -d-.08, top-.4)], .055, 'paint', 'dfd6c0', 6)
+    p.block(rect2(x0, -d, x1, 0), -1.2, top)
+    # right block: upper storey over a recessed ground floor, high windows under a tiled hood
+    x0, x1, d, up = 6.4, L, 4.2, 3.9
+    W = x1-x0
+    cs = [1.3+k*(W-2.2)/4 for k in range(5)]
+    with p.at(x0, -d):
+        ops = [win(c, 5.35, .85, 1.) for c in cs]+[win(c, 6.72, .85, .3) for c in cs]
+        p.wall((0, 0), (W, 0), up-.1, 7.2, 'plaster', CREAMC, [dict(o, nx=2 if o['z0'] < 6 else 1) for o in ops], depth=.22)
+        p.box(.6, W-.4, -.42, .02, 6.42, 6.56, 'plaster', PEACH, skip='n')
+        for c in cs if p.lod == 0 else ():
+            for s in (-.62, .62):
+                p.box(c+s-.07, c+s+.07, -.36, .02, 6.2, 6.42, 'plaster', PEACH, skip='nt')
+        p.box(-.1, W+.05, -.65, .2, up-.62, up-.02, 'plaster', PEACH, skip='')
+        p.box(W*.45, W, -.1, .02, up+.35, up+.5, 'plaster', PEACH, skip='n')
+        # recessed ground floor
+        ops = [win(1.5, z0+.9, 1.5, 1.3), dict(x0=3.1, x1=4.3, z0=z0, z1=z0+2.3, fill='door', frame='4a443f', glass='39454b', nx=2, nz=1), win(5.6, z0+.9, 1.1, 1.3), win(7., z0+.9, 1.1, 1.3)]
+        p.wall((0, 1.8), (W, 1.8), -1, up-.1, 'plaster', CREAMC, [o for o in ops if o['x1'] < W-.1], depth=.2)
+        p.face([(0, 1.8, up-.62), (W, 1.8, up-.62), (W, 0, up-.62), (0, 0, up-.62)], 'plaster', 'e6d6b4')
+        p.box(0, W, -.7, 1.8, -.8, z0, 'floor_tile', 'b9a98f', skip='nb')
+        for x in (.2, W/2, W-.2):
+            p.box(x-.17, x+.17, -.1, .24, z0, up-.6, 'plaster', CREAMC, skip='tb')
+    p.wall((x0, 0), (x0, -d), -1, 7.2, 'plaster', CREAMC); p.wall((x1, -d), (x1, 0), -1, 7.2, 'plaster', CREAMC)
+    hiplean(p, x0, x1, -d, 0, 7.2, 9., 3.4, 'e8c8bc')
+    p.wall((x0-.4, 0), (x1, 0), 7., 9.3, 'plaster', CREAMC)
+    p.box(x0+2.2, x0+5.2, -.6, 1.6, 8.4, 10.4, 'plaster', 'efe0c0', skip='b'); p.box(x0+2.05, x0+5.35, -.75, 1.75, 10.3, 10.45, 'plaster', CREAMC)
+    p.block(rect2(x0, -d-.7, x1, 0), -1, 7.2)
+    # granite seating steps with the iron fence along the top
+    s0 = 7.15
+    gr = min(gz(p, *shift(a, b, x, 9.)) for x in (s0, L))
+    for k, (ya, yb) in enumerate(((-8.6, -7.6), (-7.6, -6.6), (-6.6, -4.9))):
+        z = gr+.36*(k+1)
+        p.box(s0, L+.4, ya, yb, gr-.6, z, 'granite_dark', 'dedad6', skip='nb' if k < 2 else 'b')
+        p.box(s0, L+.4, ya-.03, ya+.3, z-.05, z+.01, 'granite_dark', 'f0ece8', skip='nb')
+        p.walk([(s0, ya), (L+.4, ya), (L+.4, yb), (s0, yb)], z+.01)
+        p.block([(s0, ya+.02), (L+.4, ya+.02), (L+.4, yb), (s0, yb)], gr-.6, z-.05)
+        if k < 2:
+            for j in range(3):
+                p.spot(f'chemical-steps-{k*3+j+1}', 'seat', s0+1.4+j*2.3, ya+.35, z+.01)
+    ironfence(p, s0, L+.4, -5.3, gr+1.09)
+    p.box(s0-.22, s0, -8.7, -4.2, gr-.6, gr+1.12, 'plaster', 'efe6d2', skip='b')
+    p.block([(s0-.22, -8.7), (s0, -8.7), (s0, -4.2), (s0-.22, -4.2)], gr-.6, gr+1.12)
+    p.rail([(s0-.11, -8.6, gr+1.12), (s0-.11, -5.3, gr+1.12)], .75, WALKC, 1.1, 3, collide=False)
+    # covered ramp corridor with cream piers, green mat, small hipped hood and the two department signs
+    u0, u1, ye = 3.9, 6.75, -9.2
+    ym = -6.6
+    zc = 2.75
+    p.face([(u0, ye, g+.02), (u1, ye, g+.02), (u1, ym, z0), (u0, ym, z0)], 'floor_tile', 'b3a690')
+    p.quad((u0, ym, z0), (u1, ym, z0), (u1, 0, z0), (u0, 0, z0), 'floor_tile', 'b3a690')
+    p.walk([(u0, ye-.3), (u1, ye-.3), (u1, ym), (u0, ym)], [g, g, z0, z0])
+    p.walk([(u0, ym), (u1, ym), (u1, 0), (u0, 0)], z0)
+    m0, m1 = u0+.55, u1-.55
+    p.face([(m0, ye+.2, g+.045), (m1, ye+.2, g+.045), (m1, ym, z0+.02), (m0, ym, z0+.02)], 'fabric', '2f8f5a')
+    p.quad((m0, ym, z0+.02), (m1, ym, z0+.02), (m1, -.3, z0+.02), (m0, -.3, z0+.02), 'fabric', '2f8f5a')
+    p.box(u0-.1, u1+.1, ye-.75, ye-.15, g-.05, g+.012, 'metal', '4d4a45', skip='b')
+    for x, s in ((u0, 1), (u1-.28, -1)):
+        for k in range(6):
+            y = ye+.02+k*1.72
+            p.box(x, x+.28, y, y+.34, -.6, zc+.3, 'plaster', CREAMC, skip='tb')
+        p.box(x+.06, x+.22, ye+.3, 0, -.6, z0+.5, 'plaster', CREAMC, skip='b')
+        p.box(x+.02, x+.26, ye+.3, 0, z0+.72, z0+.82, 'plaster', CREAMC, skip='')
+        for k in range(26 if p.lod == 0 else 0):
+            y = ye+.45+k*.34
+            p.box(x+.09, x+.19, y, y+.14, z0+.5, z0+.72, 'plaster', CREAMC, skip='tb')
+        p.block([(x, ye), (x+.28, ye), (x+.28, 0), (x, 0)], -.6, zc)
+    p.face([(u0, 0, zc), (u1, 0, zc), (u1, ye, zc), (u0, ye, zc)], 'plaster', 'ece2c8')
+    p.box(u0-.12, u1+.12, ye-.3, 0, zc, zc+.38, 'plaster', CREAMC, skip='b')
+    p.box(u0-.3, u1+.3, ye-.5, -d, zc+.38, zc+.56, 'plaster', PEACH)
+    e0, e1, y1 = u0-.3, u1+.3, -d
+    ze, zr, c = zc+.56, zc+1.5, (u0+u1)/2
+    p.face([(e0, ye-.5, ze), (e1, ye-.5, ze), (c, ye+1.3, zr)], 'clay_tile', 'c4b0a0')
+    p.face([(e1, ye-.5, ze), (e1, y1, ze), (c, y1, zr), (c, ye+1.3, zr)], 'clay_tile', 'c4b0a0')
+    p.face([(e0, y1, ze), (e0, ye-.5, ze), (c, ye+1.3, zr), (c, y1, zr)], 'clay_tile', 'c4b0a0')
+    p.sign('Department of Chemical Engineering', c+.35, ye-.62, zc+1.48, 2.7, .88, 'board', '1d1f21', 'aeb2b3')
+    p.sign('Department of Humanities and Management', c+.35, ye-.62, zc+.58, 2.7, .88, 'board', '1d1f21', 'b7babb')
+    for z in (zc+1.03, zc+.14, zc+1.92):
+        p.box(c-1., c+1.7, ye-.6, ye-.55, z-.03, z+.03, 'metal', '7c8083')
+    glassdoor(p, c, 0, z0, 2., 2.25)
+    for y in (-7.4, -4.4, -1.6):
+        tubelight(p, c, y, zc, False)
+    # dimpled retaining wall with a blue rail and earth behind it, in front of the left block
+    gl = min(gz(p, *shift(a, b, x, 7.7)) for x in (-1.5, 3.9))
+    p.box(-1.6, u0, -7.8, -7.55, gl-.6, gl+.95, 'plaster', 'f1eee4', skip='b')
+    for r in range(4 if p.lod == 0 else 0):
+        for k in range(15):
+            x = -1.5+k*.36+(.18 if r % 2 else 0)
+            p.box(x, min(x+.28, u0), -7.84, -7.8, gl+.08+r*.22, gl+.24+r*.22, 'plaster', 'dedacf', skip='nb')
+    p.flat(rect2(-1.6, -7.55, u0, -d), gl+.7, 'laterite', 'efe0d2')
+    p.block(rect2(-1.6, -7.8, u0, -d), gl-.6, gl+.95)
+    p.rail([(-1.5, -7.68, gl+.95), (u0, -7.68, gl+.95)], .55, WALKC, 1.3, 2, collide=False)
+    # bollards with a red ring
+    for k in range(7):
+        x = 1.2+k*2.15
+        z = gz(p, *shift(a, b, x, 14.2))
+        p.cyl(x, -14.2, z-.2, z+.95, .065, 'metal', 'c9cdce', 12)
+        if p.lod == 0:
+            p.cyl(x, -14.2, z+.72, z+.77, .068, 'paint', 'c0302b', 12, caps=False)
+            p.cyl(x, -14.2, z+.55, z+.565, .068, 'metal', '8e8568', 12, caps=False)
+        p.block(Point(x, -14.2).buffer(.075, 2), z-.2, z+.95)
+    # curved covered walkway towards the plaza
+    A, B = shift(a, b, -3.6, 9.2), shift(a, b, -3.6, 21.2)
+    za, zb = gz(p, *A)+.12, gz(p, *B)+.12
+    barrel(p, A, B, 3., za, zb, 2.75, .8, '57504a', post=WALKC)
+    with p.along(A, B) as l:
+        for k in range(4):
+            u, v = l*k/4, l*(k+1)/4
+            f = lambda x: gz(p, *shift(A, B, x))+.12
+            p.face([(u, -1.35, f(u)), (v, -1.35, f(v)), (v, 1.35, f(v)), (u, 1.35, f(u))], 'paver_grey', 'e9e4da')
+            for s in (-1.35, 1.35):
+                q = [(u, s, f(u)-.4), (v, s, f(v)-.4), (v, s, f(v)), (u, s, f(u))]
+                p.face(q if s < 0 else q[::-1], 'granite_dark', 'cfcac4')
+            p.walk([(u, -1.35), (v, -1.35), (v, 1.35), (u, 1.35)], [f(u), f(v), f(v), f(u)])
+        p.rail([(0, 1.3, za), (l, 1.3, zb)], .95, WALKC, 1.5, 2)
+        for k in range(int(l/.16) if p.lod == 0 else 0):
+            x = k*.16
+            z = za+(zb-za)*x/l
+            p.tube([(x, 1.3, z+.1), (x, 1.3, z+.93)], .009, 'metal', WALKC, 3)
+
+
+# ==== DESIGN ======================================================================================
+# No photo of any date exists. Footprint and height are from the registry; everything else is a plausible estimate.
+F9, FH9, TOP9 = .1, 3.7, 15.4
+CREAM9, SLAB9, TERRA9 = 'efe6d3', 'c9c3b6', 'b5694c'
+
+
+def studio9(p, a, b, seed=1, doors=(), bay=4.8, screens=True, skip=()):
+    """Road front of the studios: exposed frame, brick at street level, wide windows, terracotta fin screens in some bays."""
+    with p.along(a, b) as L:
+        zb = min(gz(p, *shift(a, b, L*k/4, 1.)) for k in range(5))-1.
+        n = max(1, round(L/bay))
+        w = L/n
+        if p.lod == 2:
+            p.face([(0, 0, zb), (L, 0, zb), (L, 0, TOP9), (0, 0, TOP9)], 'windows', 'd6c4ac', uv=[(0, -.1), (n*1.5, -.1), (n*1.5, 4.1), (0, 4.1)])
+            return
+        rnd = random.Random(seed)
+        ops, fin = [], []
+        for i in range(n):
+            x0, x1 = i*w+.55, (i+1)*w-.55
+            for k in range(4):
+                z = F9+k*FH9
+                if (k, i) in skip:
+                    continue
+                if k == 0 and i in doors:
+                    ops.append(dict(x0=(x0+x1)/2-1., x1=(x0+x1)/2+1., z0=F9, z1=F9+2.4, fill='door', frame='5a4a3f', glass='41535a', nx=2, nz=1))
+                    continue
+                ops.append(dict(x0=x0, x1=x1, z0=z+(.8 if k else .7), z1=z+2.9, frame='4a4c4c', glass=('3b4a50', '33424a', '46565a')[rnd.randrange(3)], nx=4, nz=2))
+                if screens and k and rnd.random() < .42:
+                    fin.append((x0, x1, z))
+        low = [o for o in ops if o['z1'] < F9+FH9]
+        high = [o for o in ops if o['z1'] > F9+FH9]
+        pierced(p, L, zb, F9+FH9-.3, 'brick', 'd9b7a2', low, .28)
+        z = F9+FH9-.3
+        with p.at(0, 0, 0):
+            if p.lod:
+                p.face([(0, 0, z), (L, 0, z), (L, 0, TOP9), (0, 0, TOP9)], 'plaster', CREAM9)
+                for o in high:
+                    p.quad((o['x0'], -.05, o['z0']), (o['x1'], -.05, o['z0']), (o['x1'], -.05, o['z1']), (o['x0'], -.05, o['z1']), 'glass', o['glass'])
+            else:
+                p.wall((0, 0), (L, 0), z, TOP9, 'plaster', CREAM9, high, depth=.28)
+        for i in range(n+1):                                                 # frame
+            x = min(max(i*w, .2), L-.2)
+            p.box(x-.2, x+.2, -.3, 0, zb, TOP9-.05, 'concrete', SLAB9, skip='nb')
+        for k in range(1, 5):
+            z = F9+k*FH9
+            p.box(0, L, -.38, 0, z-.3, z+.02, 'concrete', SLAB9, skip='n')
+        p.box(-.05, L+.05, -.2, .2, TOP9-.1, TOP9+.06, 'concrete', SLAB9)
+        if p.lod:
+            for x0, x1, z in fin:
+                p.quad((x0, -.24, z+.1), (x1, -.24, z+.1), (x1, -.24, z+FH9-.35), (x0, -.24, z+FH9-.35), 'clay_tile', TERRA9)
+            return
+        for x0, x1, z in fin:
+            m = 11
+            for j in range(m):
+                x = x0+(x1-x0)*(j+.5)/m
+                p.box(x-.045, x+.045, -.34, -.16, z+.02, z+FH9-.3, 'plaster', 'c0795a', skip='tb')
+            for h in (.6, 2.6):
+                p.box(x0-.1, x1+.1, -.2, -.17, z+h, z+h+.05, 'metal', '5a5c5b', skip='')
+        for o in high:                                                       # coloured spandrel panel under some windows
+            if rnd.random() < .3:
+                p.box(o['x0'], o['x1'], -.04, 0, o['z0']-.7, o['z0']-.06, 'plaster', rnd.choice(('c98b5e', '8d9a86', 'b86f52')), skip='n')
+        stains(p, L, TOP9-.12, int(L/2.5), seed, 'b3a896', most=1.3)
+        for i in range(1, n, 4):
+            p.tube([(i*w+.32, -.1, TOP9-.2), (i*w+.32, -.1, zb+1.1)], .055, 'paint', 'cfc8b8', 6)
+        for i in range(2, n, 5):
+            ac(p, i*w+w*.5, F9+FH9*(1+i % 3)+.08)
+
+
+def core9(p, a, b, x0, x1, out=.7, up=2.4):
+    """Brick stair tower standing proud of the wall, with one tall glazed slot."""
+    with p.along(a, b):
+        z0, z1 = -1.6, TOP9+up
+        m = (x0+x1)/2
+        if p.lod == 2:
+            p.box(x0, x1, -out, 3., z0, z1, 'brick', 'd0a48e', skip='b')
+            return
+        with p.along((x0, -out), (x1, -out)) as L:
+            pierced(p, L, z0, z1, 'brick', 'd9b099', [dict(x0=L/2-.7, x1=L/2+.7, z0=F9+2.9, z1=TOP9+.8, frame='4a4c4c', glass='3b4a50', nx=2, nz=9), dict(x0=L/2-.95, x1=L/2+.95, z0=F9, z1=F9+2.35, fill='door', frame='5a4a3f', glass='41535a', nx=2, nz=1)], .3)
+            if p.lod == 0:
+                p.box(L/2-1.5, L/2+1.5, -1., 0, F9+2.5, F9+2.64, 'concrete', SLAB9, skip='n')
+                p.light(L/2, -.5, F9+2.4, 'tube', 'eef4ff', .8)
+        p.box(x0, x1, -out, 3., z0, z1, 'brick', 'd9b099', skip='sbt')
+        p.flat(Polygon([(x0, -out), (x1, -out), (x1, 3.), (x0, 3.)]), z1-.4, 'concrete', 'a9a79f')
+        p.box(x0-.08, x1+.08, -out-.08, 3.08, z1-.12, z1+.02, 'concrete', SLAB9)
+        p.block([(x0, -out), (x1, -out), (x1, 0), (x0, 0)], z0, z1)
+
+
+def sculpture9(p, x, y, kind):
+    """Student pieces in the court: a folded steel ribbon and a stack of turned blocks."""
+    p.box(x-.8, x+.8, y-.8, y+.8, -.2, .35, 'concrete', 'c4beb1', skip='b')
+    p.block([(x-.8, y-.8), (x+.8, y-.8), (x+.8, y+.8), (x-.8, y+.8)], -.2, 2.4)
+    if p.lod:
+        p.box(x-.4, x+.4, y-.4, y+.4, .35, 2.4, 'metal', 'b5563c')
+        return
+    if kind:
+        for k in range(7):
+            with p.at(x, y, .35+k*.36, k*17):
+                p.box(-.42+k*.03, .42-k*.03, -.42+k*.03, .42-k*.03, 0, .34, 'laterite' if k % 2 else 'concrete', 'ffffff' if k % 2 else 'd5cfc2')
+    else:
+        q = [(x+.55*cos(t*.55)*(1-t*.03), y+.55*sin(t*.55)*(1-t*.03), .35+t*.17) for t in range(16)]
+        for u, v in zip(q, q[1:]):
+            f = [(*u[:2], u[2]), (*v[:2], v[2]), (*v[:2], v[2]+.5), (*u[:2], u[2]+.5)]
+            p.face(f, 'metal', 'c4543a'); p.face(f[::-1], 'metal', '9c3f2c')
+
+
+@piece('design', 'Department of Design')
+def design(p, lod):
+    """Department of Design: four storeys of studios bent round a court, brick stair towers, terracotta screens. Estimated throughout."""
+    P = place.get('Department of Design')['poly']
+    N0, W0, W1, C0, C1, C2, C3, C4, C5, G0, G1, S0, S1 = ((173.5, -687.6), (129.4, -706.8), (124.9, -740.2), (142.3, -742.), (144.4, -716.8), (170.5, -704.9), (199.8, -775.2),
+                                                        (159.9, -792.), (156.9, -783.9), (163.2, -744.9), (148.6, -743.1), (142.2, -783.6), (156.8, -814.))
+    E0 = (216.8, -786.5)
+    with campus(p):
+        studio9(p, E0, N0, 5, doors=(6, 15), skip={(k, i) for k in range(4) for i in (11,)})
+        studio9(p, N0, W0, 8, doors=(6,), skip={(k, i) for k in range(2) for i in (1, 2)})
+        studio9(p, W0, W1, 11, doors=(3,))
+        studio9(p, S1, E0, 14, doors=(4, 9))
+        studio9(p, S0, S1, 17, doors=(3,))
+        studio9(p, G1, S0, 21, doors=(2,))
+        for i, (a, b) in enumerate(((W1, C0), (C0, C1), (C1, C2), (C2, C3), (C3, C4), (C4, C5), (C5, G0), (G0, G1))):       # court side
+            L = dist(a, b)
+            d = [dict(x0=L/2-1., x1=L/2+1., z0=F9, z1=F9+2.4, fill='door', frame='5a4a3f', glass='41535a', nx=2, nz=1)] if L > 22 else []
+            plain(p, a, b, 4, FH9, z0=F9, top=TOP9, tint=CREAM9, trim=SLAB9, bay=4.2, w=2.4, h=1.8, sill=.9, frame='4a4c4c', glass='3b4a50', holes=d, seed=30+i, units=2 if L > 22 else 0, pipes=2, lite=True)
+        core9(p, E0, N0, 52.6, 57.)
+        core9(p, S1, E0, 1.2, 5.4)
+        core9(p, W0, W1, 27.6, 31.6)
+        with p.along(N0, W0):                                                # entrance: two-storey concrete portal round a glazed screen
+            x0, x1, h = 4.95, 14.2, F9+2*FH9-.4
+            if lod < 2:
+                for u, v in ((x0, x0+.45), (x1-.45, x1)):
+                    p.box(u, v, -1.15, 0, -1.5, h+.45, 'concrete', 'd6d0c3', skip='nb')
+                    p.block([(u, -1.15), (v, -1.15), (v, 0), (u, 0)], -1.5, h)
+                p.box(x0, x1, -1.15, 0, h, h+.45, 'concrete', 'd6d0c3', skip='n')
+                curtain(p, [(x0+.45, -.05), (x1-.45, -.05)], F9, h, [F9+2.5, F9+3.6], 1.35, ('35444b', '3b4a50', '43535a', '4b5b60'), '4a4c4c', .06, seed=4)
+                glassdoor(p, (x0+x1)/2, -.12, F9+.02, 2.4, 2.4)
+            if lod == 0:
+                p.box(x0+.45, x1-.45, -1.1, 0, -.2, F9, 'granite', 'cbbfae', skip='nb')
+                p.box((x0+x1)/2-2., (x0+x1)/2+2., -1.05, 0, F9+2.7, F9+2.84, 'metal', '5a5c5b', skip='n')
+                p.sign('DEPARTMENT OF DESIGN', (x0+x1)/2, -1.2, h+.225, 7.4, .4, 'letters', '3b3f42')
+                p.light((x0+x1)/2, -.8, F9+2.6, 'tube', 'fff1dc', 1.2)
+        p.flat(P, TOP9-.7, 'concrete', 'aba79c')
+        if lod == 0:
+            inner = P.difference(P.buffer(-.2, join_style='mitre'))
+            for q in sh.get_parts(P.buffer(-.2, join_style='mitre')):
+                r = [c[:2] for c in sh.orient_polygons(q).exterior.coords]
+                for u, v in zip(r, r[1:]):
+                    p.face([(*v, TOP9-.7), (*u, TOP9-.7), (*u, TOP9), (*v, TOP9)], 'plaster', 'ddd6c6')
+            p.flat(inner, TOP9, 'concrete', SLAB9)
+            with p.along(E0, N0) as L:
+                for k in range(9):
+                    solar(p, 8+k*5., 4.2, TOP9-.7, 4.2, 3.4)
+                    solar(p, 8+k*5., 9., TOP9-.7, 4.2, 3.4)
+                for x in (62., 64.4, 90., 92.4):
+                    tank(p, x, 6.4, TOP9-.7)
+                p.box(78, 84, 5, 10, TOP9-.7, TOP9+1.9, 'plaster', CREAM9, skip='b')
+                p.box(77.7, 84.3, 4.7, 10.3, TOP9+1.9, TOP9+2.05, 'concrete', SLAB9, skip='')
+        if lod < 2:                                                          # the court: benches, two student pieces
+            sculpture9(p, 181., -752., 0); sculpture9(p, 171., -738., 1)
+        if lod == 0:
+            for k, (x, y, d) in enumerate(((176.5, -745.5, 158), (186., -765., 158), (166.6, -727., 247), (178., -770., 338))):
+                bench(p, f'design-bench{k+1}', x, y, gz(p, x, y), 1.9, d, '9a7a55', 3, mat='wood')
+            for x, y in ((183.5, -746.), (190., -768.), (163., -716.), (172., -722.)):
+                pot(p, x, y, gz(p, x, y), 1.7)
+        solid(p, P, -1.8, TOP9)

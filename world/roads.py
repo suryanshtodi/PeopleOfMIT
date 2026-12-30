@@ -48,7 +48,7 @@ road('KEF road', 'lane', 5.4, [(11.5, 516), (40, 519), (55, 517.6), (59, 500), (
 road('AB5 drive', 'lane', 5, [(91.3, 777), (62, 779), (24.8, 773), (-10, 750), (-34.6, 733.4), (-49.5, 718), (-44, 703), (-30, 686), (-14, 672)], kerb='gw')
 road('Block 13 lane', 'lane', 4.6, [(-27.4, 148.7), (0, 154.7), (34, 162.5)], left=(1.3, GREY), kerb='plain')
 road('West road', 'main', 7, [(-35.3, 3.7), (-59.5, 5.1), (-85.4, 4.6), (-100.6, 0.5), (-117.6, -2.4), (-141.1, -1.2), (-162.6, -0.6), (-196.6, -4.4), (-208.7, -1.8), (-218.4, 0.2), (-244.9, 9.5), (-279.2, 36), (-303.3, 54.8), (-336, 73.5)],
-     left=(1.8, RED), right=(1.8, RED), kerb='gw', paint='ce')
+     right=(1.8, RED), kerb='gw', paint='ce')                  # south side: lawn right up to the kerb
 road('M. Visvesvaraya Road', 'town', 8.4, [(-100.6, 0.5), (-101.9, 25.6), (-104.8, 51), (-107.6, 81.9), (-118, 155.1), (-132.2, 190.3), (-143.8, 220.6), (-153.7, 255.7), (-155.3, 284.1), (-155.1, 331.3), (-154.2, 357.2), (-152.9, 399.1), (-152.6, 423.5), (-159.1, 447.1), (-170.7, 491.5), (-183.3, 530.9), (-200, 580.2), (-208.9, 607.4), (-224.9, 643.1), (-236.4, 667.3), (-248.5, 692)],
      left=(1.6, GREY), kerb='bw', paint='ce')
 road('Highway west', 'town', 8.6, [(-336, 657.2), (-287.2, 676.8), (-247.9, 692.2), (-226.3, 699.9), (-210.8, 702.8), (-195.6, 703.2), (-180.9, 701.5), (-140.6, 689), (-130.5, 687.6), (-121.3, 687.7), (-111.6, 691.4), (-102.8, 697), (-25.3, 764.2), (1.2, 785.8), (21.2, 797), (45.2, 805.8), (94.7, 813.6), (270.3, 841.5), (300, 846)], paint='ce', kerb='bw')
@@ -60,7 +60,7 @@ road('Tech Shop road', 'main', 6, [(58.8, -243), (62.6, -255), (63.9, -263), (61
      left=(1.4, GREY), right=(1.6, 'cobble'), kerb='bw', paint='ce')
 road('Temple road', 'main', 7, [(-57.8, -292.2), (-93.2, -293.7), (-115.6, -288.5), (-146.5, -271.9), (-197.3, -251), (-227.7, -238.5), (-242, -232.2), (-251, -234.5), (-269.6, -271.5), (-273.9, -281), (-284.9, -298.4)],
      left=(1.6, GREY), right=(1.8, RED), kerb='gw', paint='ce', free=True)
-road('Workshop road', 'main', 6, [(62, -271), (70, -273.4), (107.6, -264.8), (150.6, -254.8), (199.7, -243.5)], right=(1.6, GREY), kerb='bw', paint='ce')
+road('Workshop road', 'main', 6, [(62, -271), (70, -273.4), (107.6, -264.8), (150.6, -254.8), (199.7, -243.5)], right=(1.6, GREY), kerb='bw', paint='e')
 road('Workshop street west', 'lane', 5.4, [(94, -186), (111, -264)], left=(1.8, 'cobble'), right=(1.8, 'cobble'), kerb='plain')
 road('Workshop street east', 'lane', 5.4, [(139, -176.5), (147.5, -216), (150.6, -254.8)], left=(1.6, 'cobble'), right=(1.2, 'cobble'), kerb='plain')
 road('Workshop end road', 'lane', 5.6, [(199.7, -243.5), (190, -207), (183, -174)], kerb='gw')
@@ -71,10 +71,12 @@ road('Block 20 road', 'lane', 5.6, [(402.5, -178.8), (405, -212), (402, -248), (
 road('Block 19 link', 'lane', 5.2, [(402.5, -178.8), (437, -164.5)], kerb='gw')
 road('Block 17 link', 'lane', 5.4, [(333.8, -297.2), (359.7, -308.1), (369.6, -308.5), (394.2, -296)], kerb='gw')
 road('Block 18 loop', 'lane', 5.4, [(312.5, -76.6), (319.5, -66), (377, 31.5), (384, 34), (402, 25.5), (404.5, 18), (402, 6), (390.5, -16.7), (367.5, -57), (346.5, -92)], kerb='gw')
-road('Block 14 drive', 'lane', 4.8, [(197.1, -174), (203.7, -192), (223, -248.4), (230.5, -287.5), (238, -294.3), (258, -295.5)], kerb='gw')
+road('Block 14 drive', 'lane', 4.8, [(197.1, -174), (203.7, -192), (223, -248.4), (230.5, -287.5), (238, -294.3), (250, -295)], kerb='gw')
 road('Block 15 drive', 'lane', 4.8, [(232.3, -166.5), (243.5, -184.6), (256, -204.2), (264, -229), (269.5, -250.4), (272.2, -271.2), (278, -288), (285, -294)], kerb='gw')
 road('Sports Park road', 'lane', 5.6, [(107.6, -264.8), (150.8, -377), (198.5, -502.2), (189, -506), (80.3, -553), (71, -567), (54, -622.9)], left=(1.5, GREY), kerb='gw')
 road('Block 10 road', 'lane', 5, [(198.5, -502.2), (211.7, -524), (220.5, -531.5), (234.5, -545), (239.5, -551.3), (243, -560), (246, -581.1), (248, -604), (264.3, -636.1), (279.4, -672.8), (284.7, -694.5), (285.5, -710.9), (283.2, -752.2)])
+road('Block 14 turning', 'lane', 9.6, [(245, -294.7), (247.5, -294.9), (250, -295)], kerb='gw', free=True)       # both drives end in a turning head
+road('Block 15 turning', 'lane', 9.6, [(280.5, -290.8), (282.6, -292.7), (284.5, -294.4)], kerb='gw', free=True)
 road('Block 7 lane', 'lane', 4.8, [(35.5, -144.1), (57.2, -140.6), (84.2, -137), (105.2, -134.6), (130.1, -138), (143.5, -159.5)], kerb='plain')
 road('Mess lane', 'lane', 4.4, [(105.2, -134.6), (105.7, -124.5), (103.1, -101.1), (95.3, -68.2), (90.5, -40.5), (83, -11.8)])
 road('Block 22 road', 'main', 6.2, [(9.5, -292.5), (8.4, -282), (-0.9, -242), (-11, -192.3), (-16.5, -170), (-20.5, -155), (-25.5, -136), (-35, -86.2), (-39, -56.2), (-30.4, -37.9), (-24.5, -26)],
@@ -261,6 +263,13 @@ def levels(write=True):
 
 
 # --- paving polygons ---------------------------------------------------------------------------
+def garden_side(wide, start=0.):
+    """Strip north of the ridge road beside the Block 14 garden: no footpath or kerb there, only soil and a ditch."""
+    r = next(r for r in network() if r['name'] == 'Hostel ridge road')
+    band = lambda d: sh.ops.substring(r['line'], 150, 232).buffer(r['w']/2+d, single_sided=True)
+    return band(wide+.4).difference(band(start)) if start else band(wide+.4)
+
+
 @lru_cache(maxsize=1)
 def paving():
     """Named unions: asphalt, tracks, footpaths by material, paint. Shared by terrain, streets, planting and the map."""
@@ -283,6 +292,8 @@ def paving():
                 strips.setdefault(mat, []).append(s)
         if r['mat'] != 'asphalt':
             strips.setdefault(r['mat'], []).append(r['line'].buffer(r['w']/2, quad_segs=4))
+    strips[RED].append(Polygon())
+    strips[RED] = [sh.union_all(strips[RED]).difference(garden_side(1.5))]
     open_pads = sh.union_all([place.B[k]['poly'] for k in ('Sports Park track', 'Sports Park courts', 'Sports Park hockey', 'Sports Park cricket', 'Sports Park stand', 'Older courts')])
     taken = sh.union_all([asphalt, solid.buffer(.3), Point(0, 0).buffer(RING_R)])
     for mat in ('paver_temple', RED, STRIPE, 'cobble', GREY, 'laterite'):
@@ -352,11 +363,13 @@ def paint():
             white += _dash(r['line'], skip=other.union(cross))
     lined = sh.union_all([r['line'].buffer(r['w']/2+3, cap_style='flat') for r in net if 'e' in r['paint'] or r['name'] == 'Plaza ring'])
     unlined = sh.union_all([r['line'].buffer(r['w']/2+1.2) for r in net if 'e' not in r['paint'] and r['name'] != 'Plaza ring'])
-    edge = asphalt.buffer(-.28).difference(asphalt.buffer(-.4)).intersection(lined).difference(unlined).difference(cross.buffer(-.7))
+    edge = asphalt.buffer(-.5).difference(asphalt.buffer(-.62)).intersection(lined).difference(unlined).difference(cross.buffer(-.7))
     white += [p for p in sh.get_parts(edge) if p.area > .15]
     tri = Polygon([(29.5, -28.4), (34.3, -25.6), (34.3, -31.2)])       # give-way mark seen from the air at the FC1 mouth
     tri = sh.affinity.translate(sh.affinity.rotate(tri, 40), 3.2, 4.)
     white += [tri.difference(tri.buffer(-.28, join_style='mitre'))]
+    for k in range(5):                             # worn hatching at the north-east corner of the plaza
+        white.append(LineString([(3.2+1.5*k, 40.2+.2*k), (1.2+1.5*k, 45.2+.2*k)]).buffer(.13, cap_style='flat'))
     inside = asphalt.buffer(-.02)
     out = {}
     for k, v in (('white', white), ('zebra', zebra), ('hump', hump)):

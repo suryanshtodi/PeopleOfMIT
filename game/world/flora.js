@@ -4,14 +4,14 @@ const id=Object.fromEntries(CARDS.map((c,i)=>[c,i]));
 
 /** card, card size, number of cards, crown base (share of height), lobes, how flat the crown is, leaf tone */
 export const SPEC={
-  rain_tree:{card:'pinnate',size:2.1,n:640,base:.42,fork:.22,lobes:13,flat:.62,tone:[1,1,.92]},
-  broadleaf_a:{card:'broad',size:1.45,n:500,base:.26,fork:.24,lobes:9,flat:.9,tone:[1,1,1]},
-  broadleaf_b:{card:'round',size:1.3,n:470,base:.24,fork:.26,lobes:8,flat:.95,tone:[.98,1,.9]},
-  jackfruit:{card:'glossy',size:1.25,n:540,base:.18,fork:.2,lobes:10,flat:1,tone:[1.25,1.22,1.05]},
-  gulmohar:{card:'gulmohar',size:1.75,n:360,base:.5,fork:.2,lobes:10,flat:.5,tone:[1,1,1]},
-  banyan:{card:'round',size:1.9,n:860,base:.24,fork:.14,lobes:16,flat:.85,tone:[.82,.86,.82],roots:16},
-  ashoka:{shape:'column',card:'ashoka',size:1.15,n:330,tone:[1.15,1.1,1]},
-  casuarina:{shape:'cone',card:'needle',size:2.1,n:300,tone:[1.05,1,1]},
+  rain_tree:{card:'pinnate',size:1.7,n:1000,base:.42,fork:.22,lobes:13,flat:.62,tone:[1,1,.92]},
+  broadleaf_a:{card:'broad',size:1.12,n:850,base:.26,fork:.24,lobes:9,flat:.9,tone:[1,1,1]},
+  broadleaf_b:{card:'round',size:1.02,n:800,base:.24,fork:.26,lobes:8,flat:.95,tone:[.98,1,.9]},
+  jackfruit:{card:'glossy',size:1.0,n:860,base:.18,fork:.2,lobes:10,flat:1,tone:[1.25,1.22,1.05]},
+  gulmohar:{card:'gulmohar',size:1.45,n:560,base:.5,fork:.2,lobes:10,flat:.5,tone:[1,1,1]},
+  banyan:{card:'round',size:1.55,n:1300,base:.24,fork:.14,lobes:16,flat:.85,tone:[.82,.86,.82],roots:16},
+  ashoka:{shape:'column',card:'ashoka',size:.78,n:760,tone:[1.15,1.1,1]},
+  casuarina:{shape:'cone',card:'needle',size:1.7,n:460,tone:[1.05,1,1]},
   coconut:{shape:'palm'},areca:{shape:'areca'},bamboo:{shape:'bamboo',card:'bamboo'},
   shrub:{shape:'bush',card:'shrub',size:.56,n:100},ixora:{shape:'bush',card:'ixora',size:.44,n:84},hibiscus:{shape:'bush',card:'hibiscus',size:.58,n:96},
   bougainvillea:{shape:'bush',card:'bougain',size:.72,n:120,arch:1},fern:{shape:'fern'},hedge:{shape:'hedge'}
@@ -58,20 +58,20 @@ function broad(m,s,h,w,trunk,R,lod){
   for(let i=0;i<s.lobes;i++){const f=(i+.5)/s.lobes,y=1-1.38*f,a=i*2.39996+R()*.5,q=Math.sqrt(Math.max(0,1-y*y*.92)),L=rx*outer*(.88+.34*R());
     lobes.push({c:[C[0]+Math.cos(a)*q*(rx-L*.95),C[1]+(y>0?y*(ry-L*.72):y*(rd-L*.35)),C[2]+Math.sin(a)*q*(rx-L*.95)],r:L,a});}
   // trunk, then one limb per lobe and twigs inside it
-  const top=[lean[0],fork+(C[1]-fork)*.8,lean[2]],tr=[];const rings=low?4:8;
-  for(let i=0;i<=rings;i++){const t=i/rings,y=-.35+t*(top[1]+.35),flare=1+1.1*Math.exp(-Math.max(0,y)*3.2/Math.max(.5,trunk*3));tr.push([lean[0]*t*t+Math.sin(t*5+2)*trunk*.35*t,y,lean[2]*t*t+Math.cos(t*4)*trunk*.3*t,trunk*flare*(1-.55*t)]);}
+  const top=[lean[0],fork+(C[1]-fork)*.8,lean[2]],tr=[];const rings=low?5:10;
+  for(let i=0;i<=rings;i++){const t=Math.pow(i/rings,1.9),y=-.35+t*(top[1]+.35),flare=1+.42*Math.exp(-Math.max(0,y)/(.16+trunk*.45));tr.push([lean[0]*t*t+Math.sin(t*5+2)*trunk*.35*t,y,lean[2]*t*t+Math.cos(t*4)*trunk*.3*t,trunk*flare*(1-.55*t)]);}
   m.tube(tr,low?6:12,id.bark,bark,{rep:Math.max(1,Math.round(trunk*5)),flute:trunk>.3?.12:.05,ao:q=>.45+.45*clamp(1-q[1]/h)});
-  const at=y=>{const t=clamp((y+.35)/(top[1]+.35))*rings,i=Math.min(rings-1,t|0);return tr[i].map((v,k)=>v+(tr[i+1][k]-v)*(t-i));};
+  const at=y=>{const t=Math.pow(clamp((y+.35)/(top[1]+.35)),1/1.9)*rings,i=Math.min(rings-1,t|0);return tr[i].map((v,k)=>v+(tr[i+1][k]-v)*(t-i));};
   for(const L of lobes){const y=fork+(Math.min(top[1],L.c[1])-fork)*(.15+.75*R()),b=at(y),d=len([L.c[0]-b[0],0,L.c[2]-b[2]]),segs=low?2:5,path=[],r0=Math.min(b[3]*.62,trunk*(.34+.25*d/rx)),bow=.12+.14*R();
     for(let i=0;i<=segs;i++){const t=i/segs,q=mix(b,L.c,t);q[1]+=Math.sin(Math.PI*t)*d*-bow+(1-t)*0;q[0]+=low?0:Math.sin(t*7+L.a)*.05*d*t*(1-t)*4;path.push([...q.slice(0,3),r0*(1-.8*t)+.01]);}
     m.tube(path,low?3:6,id.bark,bark,{rep:1,ao:(q,t)=>.62-.25*t,flex:.15,phase:R()});
     if(!low)for(let k=0;k<5;k++){const v=norm([R()-.5,R()*.9-.2,R()-.5]),e=add(L.c,v,L.r*.8),a=path[segs-1-(k%2)],g=mix(a,e,.5);g[1]+=L.r*.12;m.tube([[...a.slice(0,3),r0*.24+.008],[...g,r0*.13+.006],[...e,.008]],3,id.bark,bark,{ao:()=>.45,flex:.3,phase:R()});}}
   if(s.roots)for(let i=0;i<(low?6:s.roots);i++){const L=lobes[i%lobes.length],a=R()*6.28,x=L.c[0]*.75+Math.cos(a)*L.r*.4,z=L.c[2]*.75+Math.sin(a)*L.r*.4,r=.03+R()*.1;m.tube([[x+(R()-.5)*.6,L.c[1],z,r*.6],[x+(R()-.5)*.3,L.c[1]*.5,z,r*.7],[x,-.2,z,r*1.5]],low?3:5,id.bark,bark,{ao:()=>.5});}
-  const n=low?Math.round(s.n*.21):s.n,k=low?2.0:1;
+  const n=low?Math.round(s.n*.15):s.n,k=low?2.15:1;m.cut=m.ix.length;
   for(let i=0;i<n;i++){
     const L=lobes[i%lobes.length],from=norm(add(L.c,C,-1));let d;for(let t=0;t<6;t++){d=norm([R()*2-1,R()*2-1,R()*2-1]);if(dot(d,from)>-.25+R()*.3-.35*(R()<.25))break;}
     const p=add(L.c,[d[0],d[1]*.78,d[2]],L.r*(low?.82:.62+.42*Math.sqrt(R()))),rel=[(p[0]-C[0])/rx,(p[1]-C[1])/(p[1]>C[1]?ry:rd*1.3),(p[2]-C[2])/rx],out=norm([rel[0],rel[1]+.25,rel[2]]);
-    const N=norm(add(add(mul(d,.62),out,.5),[0,.18,0])),ao=clamp(.22+.80*Math.pow(clamp(len(rel)),1.5))*(.62+.38*clamp((p[1]-cb)/(h-cb)*1.4)),face=norm(add(add(d,[R()-.5,R()-.5,R()-.5],1.25),[0,.25,0]));
+    const N=norm(add(add(mul(d,.62),out,.5),[0,.18,0])),ao=clamp(.34+.72*Math.pow(clamp(len(rel)),1.6))*(.74+.26*clamp((p[1]-cb)/(h-cb)*1.4)),face=norm(add(add(d,[R()-.5,R()-.5,R()-.5],1.9),[0,.25,0]));
     const b=.82+.36*R(),y=.94+.14*R(),tone=[s.tone[0]*b*y,s.tone[1]*b,s.tone[2]*b],q=s.size*(.78+.44*R())*k;
     m.card(p,face,norm([R()-.5,R()-.5,R()-.5]),q,q,leaf,N,tone,ao,R(),.35+.5*clamp(len(rel)));}
 }
@@ -80,7 +80,7 @@ function spire(m,s,h,w,trunk,R,lod){ // mast trees and casuarinas
   for(let i=0;i<=(low?3:9);i++){const t=i/(low?3:9);path.push([Math.sin(t*4)*.12*t,-.3+t*(h*.97+.3),Math.cos(t*3)*.10*t,trunk*(1.25*Math.exp(-t*14)*.6+1-.9*t)]);}
   m.tube(path,low?4:9,id.bark,bark,{rep:2,ao:()=>.6});
   const wide=t=>cone?rx*Math.pow(1-t,.72)*(.62+.38*Math.min(1,t*5)):rx*Math.min(1,Math.pow((1-t)*2.6,.62))*(.86+.14*Math.sin(t*23));
-  const n=low?Math.round(s.n*.24):s.n,k=low?1.85:1;
+  const n=low?Math.round(s.n*.15):s.n,k=low?2.3:1;
   for(let i=0;i<n;i++){const t=Math.pow((i+R())/n,cone?.92:1),y=cb+(h-cb)*t,a=i*2.39996+R(),q=wide(t),r=q*(cone?.35+.62*Math.sqrt(R()):.55+.4*R()),o=[Math.cos(a),0,Math.sin(a)],p=[o[0]*r,y,o[2]*r];
     const ao=clamp(.30+.75*Math.pow(r/Math.max(q,.1),1.6))*(.75+.25*t),b=.82+.34*R(),z=s.size*(.75+.45*R())*k*(cone?.55+.45*(1-t):.8+.2*(1-t)),tone=[s.tone[0]*b,s.tone[1]*b,s.tone[2]*b];
     if(!low&&cone&&i%4===0)m.tube([[0,y-.35*r,0,.035*(1-t)+.01],[p[0]*.9,y,p[2]*.9,.008]],3,id.bark,bark,{ao:()=>.4,flex:.3});
@@ -134,5 +134,5 @@ export function plant(name,info,lod){
   const f={column:spire,cone:spire,palm,areca,bamboo}[s.shape];
   if(s.shape==='bush'||!s.shape&&h<3)bush(m,{...SPEC.shrub,...s},h,w,R,lod);else if(s.shape==='fern')fern(m,s,h,w,R,lod);else if(s.shape==='hedge')hedge(m,s,h,w,R,lod,info.len);
   else(f||broad)(m,s,h,w,t,R,lod);
-  return {p:new Float32Array(m.p),n:new Int8Array(m.n),t:new Float32Array(m.t),c:new Uint8Array(m.c),d:new Uint8Array(m.d),ix:new (m.p.length/3>65535?Uint32Array:Uint16Array)(m.ix)};
+  return {p:new Float32Array(m.p),n:new Int8Array(m.n),t:new Float32Array(m.t),c:new Uint8Array(m.c),d:new Uint8Array(m.d),cut:m.cut||0,ix:new (m.p.length/3>65535?Uint32Array:Uint16Array)(m.ix)};
 }

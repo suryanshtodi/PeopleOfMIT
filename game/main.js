@@ -39,9 +39,9 @@ async function start() {
   await progress(.04, 'Waking up the campus');
   const canvas = document.getElementById('view'), settings = createSettings(bus), clock = createClock();
   let renderer;
-  try { renderer = new T.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'}); } catch { throw Error('This browser cannot show 3D graphics. Try another browser or turn on hardware acceleration.'); }
+  try { renderer = new T.WebGLRenderer({canvas, antialias: query.get('gfx') === 'stub', powerPreference: 'high-performance'}); } catch { throw Error('This browser cannot show 3D graphics. Try another browser or turn on hardware acceleration.'); }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(settings.values.fov, 1, .1, 6000);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(settings.values.fov, 1, .12, 6000);
   const world = Object.assign(Object.create(campus()), {spots, shops, places});
   await progress(.12, 'Measuring the ground');
   const input = createInput({bus, settings, canvas}), net = createNet({bus, clock}), player = createPlayer({bus, net, input, settings, clock});

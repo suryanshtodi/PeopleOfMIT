@@ -11,7 +11,7 @@ import json
 import numpy as np
 import shapely as sh
 from shapely.affinity import rotate, translate
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 
 ROOT = Path(__file__).resolve().parent.parent
 _raw = json.loads((ROOT/'campus/site.json').read_text(encoding='utf8'))
@@ -21,6 +21,7 @@ ROADS = _raw['roads']                    # [width, [[e,n],...]] from OSM
 
 # Guessed sheds and stalls that the 2025 satellite image disproves, or that a new module replaces.
 REMOVE = {'CNC workshops', 'Robotics workshops', 'Mechanical workshops', 'Automotive workshop',
+          'Annex 408597543',             # an overgrown clearing in the 2025 aerial, no roof; its pad cut 7 m into the bank
           'Annex 408597537', 'Annex 1525429601', 'Annex 1525429602', 'Annex 1525429603'}
 
 
@@ -76,6 +77,37 @@ for name, (poly, base, floors, metres) in NEW.items():
     B[name] = dict(name=name, id='new-'+name, poly=poly, base=base, floors=floors, metres=metres)
 
 
+# Level ground asked for by the modellers outside the registry: polygon, ground level (None: leave the slope), surface, map category.
+# Surfaces: floor (a building stands there), paver, concrete, earth.
+_q = Polygon
+YARDS = {
+    'Ananya Mess': (_q([(15.9, 244.1), (1.2, 241), (9.7, 200.9), (24.4, 204)]), 6.55, 'floor'),
+    'Ananya yard': (_q([(-21, 219.5), (-18.5, 208.5), (7, 214), (4.5, 225.5)]), 6.55, 'paver'),
+    'Ashraya Mess': (_q([(54, 122.5), (31.9, 116.1), (40.8, 85.3), (62.9, 91.7)]), -.05, 'floor'),
+    'Ashraya yard': (_q([(1, 101.5), (3, 90.5), (38.5, 96.5), (35.5, 107)]), -.05, 'paver'),
+    'Campus Store': (_q([(-21.8, 94.8), (-32.3, 93.3), (-28.2, 72.8), (-17.7, 74.9)]), .5, 'floor'),
+    'Courier Counter': (_q([(-49, 70.6), (-41.5, 71.7), (-37.4, 42.3), (-43.4, 41.6)]), .65, 'floor'),
+    'Kamath Cafe': (_q([(-47.4, -97.5), (-54.6, -112.5), (-40, -115.5), (-33.4, -106)]), 3.15, 'floor'),
+    'Xerox and tea stall': (_q([(160.5, -155), (162, -162.2), (169.4, -161), (168.2, -153.8)]), -4.4, 'floor'),
+    'Hit and Run': (_q([(379.6, -59.6), (386.1, -52.1), (402.3, -70.1), (394.6, -77.4)]), None, 'floor'),
+    'Maggi Point': (_q([(35.4, -100.6), (31.2, -101.4), (32.7, -108.6), (36.9, -107.8)]), None, 'floor'),
+    'Poornima Canteen': (_q([(139, -297.1), (152.6, -293.9), (153.8, -298.7), (140, -301.4)]), None, 'floor'),
+    'Library Canteen': (_q([(-13.9, 428.3), (-8.1, 427.9), (-8.2, 414.6), (-14, 414.7)]), None, 'floor'),
+    'Polytechnic Canteen': (_q([(206, 468.7), (206, 480.8), (200.1, 480.4), (200.1, 468.6)]), None, 'floor'),
+    'Merch store': (_q([(-28.1, 517.1), (-31.5, 516.3), (-30.2, 509.8), (-26.7, 510.7)]), None, 'floor'),
+    'Apoorva terrace': (_q([(127.6, -170.2), (134.6, -168.8), (132.6, -158.8), (125.6, -160.2)]), -1.32, 'paver'),
+    'Ashraya front': (_q([(28.5, 111.4), (33.8, 92), (39.4, 93.6), (33.9, 112.9)]), -.05, 'paver'),
+    'Ananya front': (_q([(.5, 228.5), (4.4, 210.1), (8.6, 211), (4.7, 229.4)]), 6.55, 'paver'),
+    'Annapoorna yard': (_q([(190.5, -408.4), (199.3, -449.5), (208.6, -447.5), (199.8, -406.4)]), -3.74, 'paver'),
+    'Sindhi yard': (_q([(130.6, -14.3), (133.2, -29.6), (139.7, -28.5), (137.1, -13.2)]), -8.82, 'earth'),
+    'Shed 931 yard': (box(67, 406, 101, 440), -6.45, 'concrete'),
+    'Shed 537 yard': (box(70, 364, 103, 402), -6.65, 'concrete'),
+    'Shed 864 yard': (box(50, 360.5, 62, 389.5), -.25, 'earth'),
+    'Shed 860 yard': (rect(54, 424, 15, 31, 8), -.95, 'earth'),
+    'Ridge guard hut': (rect(260.2, -157.8, 4.4, 4.4), -13.8, 'earth'),
+}
+
+
 def get(name):
     return B[name]
 
@@ -85,12 +117,17 @@ def get(name):
 # Every pad finishes PAD_DROP below its base, so floors, aprons and steps modelled at local z = 0 never fight the ground.
 PLAZA_R, RING_OUT, PAD_DROP = 28.5, 39.9, .05
 LEVELS = ROOT/'world/road-levels.json'
-_names = list(B)
+_level = [k for k, y in YARDS.items() if y[1] is not None]
+_names = list(B)+_level
 # A courtyard belongs to its pad: without its hole filled, the ground inside would bulge up to the elevation model.
-_pads = np.array([sh.union_all([Polygon(g.exterior) for g in sh.get_parts(B[k]['poly'])]) for k in _names])
+_pads = np.array([sh.union_all([Polygon(g.exterior) for g in sh.get_parts(B[k]['poly'])]) for k in B]+[YARDS[k][0] for k in _level])
 _rims = sh.boundary(_pads)
-_base = np.array([B[k]['base'] for k in _names])
-_firm = np.array([3e6 if B[k]['floors'] > 0 else 1e4 for k in _names])   # buildings win over open courts and gardens
+_base = np.array([B[k]['base'] for k in B]+[YARDS[k][1]+PAD_DROP for k in _level])
+for _i, _k in enumerate(B):                        # a small building inside a yard stands at the yard's level
+    for _y in _level:
+        if _pads[_i].intersection(YARDS[_y][0]).area > .5*_pads[_i].area:
+            _base[_i] = YARDS[_y][1]+PAD_DROP
+_firm = np.array([3e6 if B[k]['floors'] > 0 else 1e4 for k in B]+[3e6]*len(_level))   # buildings win over open courts and gardens
 _tree = sh.STRtree(_pads)
 _ab1 = _names.index('AB1')
 # AB5's courtyard is one sloping lawn, fitted to its W, N and S corners (heights above the base).
@@ -107,6 +144,22 @@ def pads():
     g = sh.union_all(_pads[_firm > 1e5])
     sh.prepare(g)
     return g
+
+
+# Amphitheatre west of Food Court 2, cut into the slope with a sharp edge. dining.py builds its retaining walls.
+PIT_Z = -22.6
+PIT = Polygon([(330+27.7*cos(a*pi/180), -203+27.7*sin(a*pi/180)) for a in range(140, 221, 2)]
+              + [(324.5, -222.5), (325, -203), (322, -192), (314.5, -181), (311, -182)]).difference(B['Food Court 2']['poly'])
+sh.prepare(PIT)
+# AB1's west forecourt meets the walls 1.55 m below the floor (owner's photo). The drop hides half a metre inside the walls.
+FORE_Z = 4.9
+FORE = Polygon([(-67.4, 642.4), (-63.3, 628), (-60.8, 626.6), (-81.3, 607.3), (-87.5, 613.7), (-90, 628), (-84, 640), (-76, 648)])
+_under = sh.buffer(B['AB1']['poly'], -.5, join_style='mitre')
+# Garden beside Block 14 (owner's photo): a grass shelf on the laterite bank north of the ridge road, with a ditch at its foot.
+MEADOW_AT = (216.5, -157.1)
+MEADOW = rect(*MEADOW_AT, 25, 8, 12)
+DITCH = LineString([(192.7, -167.6), (194.9, -167.9), (199.2, -167.8), (203.7, -167.1), (227.6, -162.1), (238.7, -159.5), (242.7, -159.), (254.3, -158.5)])
+CUTS = [PIT.exterior, _under.exterior.intersection(Polygon([(-72, 644), (-66.2, 642.6), (-56, 626), (-86, 598), (-95, 604)]))]     # lines where the ground drops sharply
 
 
 def dems(x, y):
@@ -141,8 +194,8 @@ def _bumps(x, y):
     return .13*np.sin(x*.21+1.3*np.sin(y*.11))+.11*np.sin(y*.24+1.1*np.sin(x*.13+2))+.09*np.sin((x+y)*.37+.9*np.sin((x-y)*.19))
 
 
-def grounds(p, roads=True):
-    """Vectorised ground(): p is (n, 2) east, north."""
+def grounds(p, roads=True, pit=True):
+    """Vectorised ground(): p is (n, 2) east, north. pit=False leaves out the amphitheatre cut."""
     p = np.asarray(p, float).reshape(-1, 2)
     x, y, pts = p[:, 0], p[:, 1], sh.points(p)
     n, r = len(p), np.hypot(p[:, 0], p[:, 1])
@@ -193,6 +246,19 @@ def grounds(p, roads=True):
             add(i, w, h)
     share = natural/weight
     z = total/weight+_bumps(x, y)*np.clip(share*1.6-.12, 0, 1)
+    if pit:
+        z = np.where(sh.contains_xy(PIT, x, y), PIT_Z, z)
+    k = np.nonzero((x > -112) & (x < -50) & (y > 588) & (y < 662))[0]
+    if len(k):
+        reach = 4+7*np.clip((622-y[k])/8, 0, 1)    # long ramp back up beside the wing
+        f = np.clip(1-sh.distance(FORE, pts[k])/reach, 0, 1)*~sh.contains_xy(_under, x[k], y[k])
+        f = f*f*(3-2*f)
+        z[k] = z[k]*(1-f)+FORE_Z*f
+    k = np.nonzero((x > 188) & (x < 268) & (y > -172) & (y < -145))[0]
+    if len(k):
+        shelf = -7.75-.055*((x[k]-MEADOW_AT[0])*.978+(y[k]-MEADOW_AT[1])*.208)
+        f = np.clip(1-sh.distance(MEADOW, pts[k])/2.4, 0, 1)
+        z[k] = z[k]*(1-f)+shelf*f-.5*np.clip(1-sh.distance(DITCH, pts[k])/.65, 0, 1)
     return np.where(r <= PLAZA_R, -PAD_DROP, np.where(r <= RING_OUT, 0., z))
 
 

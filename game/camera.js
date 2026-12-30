@@ -9,7 +9,7 @@ const ARMS = {walk: [1, .42, 1.5], sit: [.95, .3, .95], cycle: [1.45, .25, 1.55]
 export function createCamera({bus, input, settings, player, camera}) {
   const world = campus(), look = {x: 0, y: 0, zoom: 0};
   const pivot = new T.Vector3(), want = new T.Vector3(), right = new T.Vector3(), dir = new T.Vector3(), corner = new T.Vector3(), fly = new T.Vector3();
-  let yaw = Math.PI, pitch = -.12, arm = 3, fov = settings.values.fov, height = 1.5, side = .42, idle = 0, mode = settings.values.view === 'first' ? 'first' : 'third', back = mode, zoom = 0, started = false;
+  let yaw = Math.PI, pitch = -.12, arm = 3, fov = settings.values.fov, height = 1.5, side = .42, idle = 0, mode = settings.values.view === 'first' ? 'first' : 'third', back = mode, zoom = 0, started = false, rideYaw = null;
 
   const rig = {
     /** third, first, photo (free, near the player) or fly (free, anywhere). */
@@ -120,6 +120,11 @@ export function createCamera({bus, input, settings, player, camera}) {
       const off = Math.atan2(Math.sin(player.yaw - yaw), Math.cos(player.yaw - yaw));
       if (wheels || Math.abs(off) < 2.3) yaw += off * (1 - Math.exp(-dt * (wheels ? 1.7 : .55 * Math.abs(Math.sin(off)))));
     }
+    // On a buggy the view turns with the vehicle, and looking around is relative to it.
+    if (player.mode === 'ride' && !isFree) {
+      if (rideYaw === null) yaw = player.state.yaw; else yaw += Math.atan2(Math.sin(player.state.yaw - rideYaw), Math.cos(player.state.yaw - rideYaw));
+      rideYaw = player.state.yaw;
+    } else rideYaw = null;
     yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     if (!isFree) player.heading = yaw;
     dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));

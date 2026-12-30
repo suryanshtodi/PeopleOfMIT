@@ -707,22 +707,26 @@ def _curve(pts, step=.25):
     return line
 
 
-# The map outline of FC2 includes the deck (the road runs right along it), so the hall stands about 9 m behind it.
-EAST = _curve([(340.2, -164.2), (345.2, -170.), (349., -177.5), (351.9, -186.5), (353.9, -195.5), (354.4, -204.), (353.2, -210.8), (349.6, -216.), (344., -218.7), (338., -219.4)])
+# The map outline of FC2 includes the deck (the road runs right along it), so the hall stands about 8 m behind it.
+# The owner's photo from Block 17 shows a leaf-shaped roof: curved road side, straight ends, sharp corners.
+EAST = _curve([(339.5, -162.5), (345.4, -169.8), (349.9, -178.4), (353.1, -188.), (355.2, -198.), (356.2, -207.), (356.5, -214.5), (356.2, -221.)])
 EDGE = _curve([(343., -153.6), (347., -157.9), (352.7, -164.3), (357.3, -171.6), (361., -182.), (363.5, -194.), (364.2, -205.4), (363.8, -216.)])
 LEN = EAST.length
-F2, DECK, GROUND = -19.9, -20.8, -23.9            # hall floor, deck, road side ground
-WT = F2+7.3                                       # wall top
-OCHRE, SOFFIT, FIN, PALE = 'eeab62', 'd68f4c', 'd08450', 'eadccb'
+BACK = [(315.05, -179.6), (323.2, -191.6), (325.7, -203.2), (326.1, -218.9)]           # west wall, north to south
+LIP = [(312.4, -180.6), (320.7, -192.4), (323.1, -203.5), (323.5, -220.)]              # balcony and roof edge on that side
+F2, DECK, PIT = -19.9, -20.8, -22.46              # hall floor, road-side deck, amphitheatre floor
+WT = F2+6.95                                      # wall top on the road side
+RE, RW, FD = F2+8.6, F2+5.15, 1.1                 # roof edge heights, east and west, and fascia depth
+OCHRE, SOFFIT, FIN, PALE = 'e6b06c', 'cf8d4e', 'c98a55', 'eadccb'
 IN0, IN1 = 26., 37.                               # entrance recess
-FINS = [2+4*k for k in range(7)]+[37+2.05*k for k in range(15)]
-BEND, OUT2 = 42., 68.                             # past BEND the deck runs straight on and sinks to the road at OUT2
+FINS = [2+4*k for k in range(7)]+[37+3.9*k for k in range(8)]
+BEND, OUT2 = 44., 69.                             # past BEND the deck runs straight on and sinks to the road at OUT2
 
 
 def on(s):
     s = min(max(s, 0), LEN)
     a, b = EAST.interpolate(max(0, s-.4)), EAST.interpolate(min(LEN, s+.4))
-    q = EAST.interpolate(min(max(s, 0), LEN))
+    q = EAST.interpolate(s)
     L = hypot(b.x-a.x, b.y-a.y)
     d = (b.x-a.x)/L, (b.y-a.y)/L
     return (q.x, q.y), d, (-d[1], d[0])
@@ -761,28 +765,29 @@ def fc2(p, lod):
     real(p)
     ox, oy, oz = p.origin
     with p.at(-ox, -oy, -oz):
-        fc2_hall(p, lod)
+        hall_front(p, lod)
+        hall_entrance(p, lod)
+        hall_roof(p, lod)
+        hall_ends(p, lod)
+        hall_back(p, lod)
 
 
-def fc2_hall(p, lod):
+def hall_front(p, lod):
+    """Road side: glazed bays between tapered fins."""
     glass = '39454b'
-    west = [(323.5, -218.8), (323.1, -203.5), (320.7, -192.4), (312.9, -181.1)]
-    n = (76, 30, 18)[lod]
-    S = [LEN*k/n for k in range(n+1)]
-    # --- bays between the fins
-    pairs = [(a, b) for a, b in zip([0]+FINS, FINS+[LEN]) if not (a == IN0 and b == IN1) and b-a > .3]
+    pairs = [(a, b) for a, b in zip([0]+FINS, FINS+[LEN]) if a != IN0 and b-a > .3]
     if lod == 2:
-        pairs = [(0, 9), (9, 18), (18, IN0), (IN1, 44), (44, 51), (51, 58), (58, LEN)]
+        pairs = [(0, 13), (13, IN0), (IN1, 49), (49, LEN)]
     for i, (a, b) in enumerate(pairs):
         with chord(p, a, b) as L:
-            lo, g0, g1 = -27., F2+.85, F2+5.95
-            p.face([(0, 0, lo), (L, 0, lo), (L, 0, g0), (0, 0, g0)], 'plaster_old', PALE)
+            lo, g0, g1 = -27., F2+.85, F2+5.7
+            p.face([(0, 0, lo), (L, 0, lo), (L, 0, g0), (0, 0, g0)], 'plaster', PALE)
             p.face([(0, 0, g1), (L, 0, g1), (L, 0, WT), (0, 0, WT)], 'plaster', PALE)
             if lod == 2:
                 p.face([(0, 0, g0), (L, 0, g0), (L, 0, g1), (0, 0, g1)], 'windows', glass, uv=[(0, 0), (round(L/2), 0), (round(L/2), 4), (0, 4)])
                 continue
             m = 2 if b-a > 3 else 1
-            rows = [g0, g0+1.45, g0+2.65, g0+3.8, g1]
+            rows = [g0, g0+1.4, g0+2.55, g0+3.65, g1]
             rnd = Random(500+i)
             for j in range(4 if lod == 0 else 2):
                 z0, z1 = (rows[j], rows[j+1]) if lod == 0 else ((rows[0], rows[1]), (rows[1], rows[4]))[j]
@@ -795,137 +800,442 @@ def fc2_hall(p, lod):
                     x = min(max(L*k/m, .05), L-.05)
                     p.box(x-.035, x+.035, .03, .1, g0, g1, 'metal', '252a2c', skip='tbn')
                 p.box(0, L, -.1, .1, g0-.14, g0, 'plaster', 'f0e6d8', skip='nbew'); p.box(0, L, -.12, .1, g1, g1+.2, 'plaster', 'f0e6d8', skip='new')
-                weather(p, 0, L, g0-.14, 1., 2, PALE, 70+i, w=.35); weather(p, 0, L, WT, 1., 2, PALE, 170+i, 'plaster', w=.3)
-    # --- fins, wider at the top
-    for s in FINS:
-        if lod == 2 and FINS.index(s) % 2:
+                weather(p, 0, L, g0-.14, 1., 2, PALE, 70+i, 'plaster', w=.35)
+    prof = [(-.1, -26), (.78, -26), (.78, F2+3.2), (1.95, WT+.3), (-.1, WT)]
+    for i, s in enumerate(FINS):
+        if lod == 2 and i % 2:
             continue
-        q, d, nn = on(s)
+        q, d, _ = on(s)
         with p.at(*q, 0, degrees(atan2(-d[1], -d[0]))):
-            prof = [(-.1, -26), (.78, -26), (.78, F2+3.3), (1.95, WT+.36), (-.1, WT+.0)]
             for x, sg in ((-.21, -1), (.21, 1)):
-                tint = FIN if sg > 0 else mix(FIN, '000000', .1)
-                toward(p, [(x, -r, z) for r, z in (prof[0], prof[1], prof[2], (-.1, F2+3.3))], (sg, 0, 0), 'paint', tint)
-                toward(p, [(x, -r, z) for r, z in ((-.1, F2+3.3), prof[2], prof[3], prof[4])], (sg, 0, 0), 'paint', tint)
+                tint = FIN if sg > 0 else mix(FIN, '000000', .06)
+                toward(p, [(x, -r, z) for r, z in (prof[0], prof[1], prof[2], (-.1, F2+3.2))], (sg, 0, 0), 'paint', tint)
+                toward(p, [(x, -r, z) for r, z in ((-.1, F2+3.2), prof[2], prof[3], prof[4])], (sg, 0, 0), 'paint', tint)
             for (r0, z0), (r1, z1) in ((prof[1], prof[2]), (prof[2], prof[3])):
-                p.face([(-.21, -r0, z0), (.21, -r0, z0), (.21, -r1, z1), (-.21, -r1, z1)], 'paint', mix(FIN, 'ffffff', .08))
+                p.face([(-.21, -r0, z0), (.21, -r0, z0), (.21, -r1, z1), (-.21, -r1, z1)], 'paint', mix(FIN, 'ffffff', .1))
             if lod == 0:                                               # cladding joints
                 for k in range(1, 7):
-                    z = F2-.4+1.15*k
-                    r = .78+max(0, (z-F2-3.3)/(WT+.36-F2-3.3))*1.17
-                    p.box(-.217, .217, -r-.007, 0, z-.012, z+.012, 'paint', '5f3218', skip='ntb')
-        if lod == 0:
-            p.block([off(s-.22, 0), off(s-.22, .8), off(s+.22, .8), off(s+.22, 0)], DECK-.2, WT)
-    # --- roof: soffit rising outward, deep fascia
-    R0, R1, zb, zt = 0., 3.5, WT+.62, WT+1.7
-    for a, b in zip(S, S[1:]):
-        A, B, C, D = off(a, R0), off(b, R0), off(a, R1), off(b, R1)
-        toward(p, [(*A, WT), (*B, WT), (*D, zb), (*C, zb)], (0, 0, -1), 'paint', SOFFIT)
-        box_ = lod < 2 and 2 < (a+b)/2 < 10
-        n0, n1 = (*on(a)[2], 0), (*on(b)[2], 0)
-        q = [(*D, zb), (*C, zb), (*C, zt), (*D, zt)]
-        p.face(q, 'paint', '7d7468' if box_ else OCHRE, normals=[n1, n0, n0, n1])
-        if box_ and lod == 0:                                          # louvred plant box let into the fascia
-            for k in range(2):
-                u = k/2
-                x, y = lerp(C, D, u)
-                p.box(x-.05, x+.05, y-.05, y+.05, zb, zt+.05, 'metal', 'a89f92', skip='b')
-            p.tube([(*C, zt+.03), (*D, zt+.03)], .04, 'metal', 'a89f92', 4); p.tube([(*C, (zb+zt)/2), (*D, (zb+zt)/2)], .03, 'metal', 'a89f92', 4)
-    hall = Polygon([off(s, 0) for s in S]+west)
-    roof = Polygon([off(s, R1-.02) for s in S]+[(322.4, -220.4), (322., -203.6), (319.6, -192.8), (311.4, -180.9), (339.8, -161.6)])
-    p.flat(roof, zt-.35, 'concrete', '96938a')
-    p.flat(roof.difference(hall.buffer(-.4)), WT+.6, 'paint', SOFFIT, up=False)
-    ring = list(roof.exterior.coords)
-    for a, b in zip(ring[n:], ring[n+1:]):                              # plain edge along the back
-        toward(p, [(*a, zb), (*b, zb), (*b, zt), (*a, zt)], ((b[1]-a[1]), -(b[0]-a[0]), 0) if roof.exterior.is_ccw else (-(b[1]-a[1]), b[0]-a[0], 0), 'paint', OCHRE)
-    if lod < 2:
-        p.prism(roof.difference(roof.buffer(-.22, join_style='mitre')), zt-.35, zt, 'paint', OCHRE, top=('concrete', 'cbb9a0'))
-        rnd = Random(4)
-        for x, y in ((330, -186), (333, -188.5), (330, -200), (334, -211)):
-            tank(p, x, y, zt-.35, .9, 1.7, '1f2224' if x != 330 else 'e4e2da')
-        for k in range(8):
-            with p.at(340+k*1.6, -178-k*2.2, zt-.35, 30):
-                p.box(-.6, .6, -.45, .45, .15, 1.1, 'metal', 'c9cac5')
-        with p.at(327, -196, zt-.35, 10):
-            p.box(-2, 2, -2.6, 2.6, 0, 2.5, 'plaster_old', PALE); p.box(-2.3, 2.3, -2.9, 2.9, 2.5, 2.65, 'concrete', 'a9a79f')
-    # --- sides and back: rendered walls, service level below the hall
-    back = [off(LEN, 0)]+west+[off(0, 0)]
-    for i, (a, b) in enumerate(zip(back, back[1:])):
-        L = hypot(b[0]-a[0], b[1]-a[1])
-        m = max(1, int(L//3.6))
-        ops = []
-        for k in range(m):
-            c = L*(k+.5)/m
-            ops += [dict(x0=c-1.1, x1=c+1.1, z0=F2+1, z1=F2+2.7, frame='4a4f52', glass='5b6c72'), dict(x0=c-1.1, x1=c+1.1, z0=F2+4.2, z1=F2+5.2, frame='4a4f52', glass='5b6c72')]
-            if i in (1, 2, 3) and k % 2:
-                ops.append(dict(x0=c-.75, x1=c+.75, z0=-22.5, z1=-20.3, fill='louvre', frame='7d8587'))
-        ops = [o for o in ops if o['x1'] < L]
-        # back edges run clockwise round the hall, so flip them for the wall frame
-        if not Polygon(back).exterior.is_ccw:
-            a, b = b, a
-        p.wall(a, b, -26, zb+.02, 'plaster_old', PALE, ops)
-        with p.along(a, b):
-            p.box(0, L, -.12, .02, F2-.2, F2+.05, 'plaster', 'f0e6d8', skip='n')
-            weather(p, 0, L, zb, 3., int(L/2.5), PALE, 90+i); weather(p, 0, L, F2-.2, 2., int(L/3), PALE, 95+i)
-            if i == 2:
-                gas_cage(p, 1, 4.6, -22.5, 0, 6)
-            if i == 1:
-                for x in (4, 6, 11):
-                    duct(p, x, -20.5, WT-.6)
-                sinks(p, 7.4, 10.2, -22.5)
-            if i == 3:
-                for x in (3, 5, 9):
-                    ac(p, x, F2+3.2)
-            for k in range(1, int(L//9)+1):
-                bulkhead(p, min(L-1, k*9-4), -20)
-    # --- entrance recess
+                    z = F2-.4+1.1*k
+                    r = .78+max(0, (z-F2-3.2)/(WT+.3-F2-3.2))*1.17
+                    p.box(-.217, .217, -r-.007, 0, z-.012, z+.012, 'paint', '6d4124', skip='ntb')
+        p.block([off(s-.22, 0), off(s-.22, .8), off(s+.22, .8), off(s+.22, 0)], DECK-.2, WT)
+
+
+def hall_entrance(p, lod):
     dep = 3.4
     with chord(p, IN0, IN1) as L:
-        top = WT
-        p.face([(0, dep, F2+3.9), (L, dep, F2+3.9), (L, dep, top), (0, dep, top)], 'plaster', PALE)
+        top, cx = WT, L*.42
+        p.face([(0, dep, F2+3.7), (L, dep, F2+3.7), (L, dep, top), (0, dep, top)], 'plaster', PALE)
         toward(p, [(0, 0, top), (L, 0, top), (L, dep, top), (0, dep, top)], (0, 0, -1), 'paint', SOFFIT)
         for x, s in ((0, 1), (L, -1)):
             toward(p, [(x, 0, -26), (x, dep, -26), (x, dep, top), (x, 0, top)], (s, 0, 0), 'plaster', 'efe3d3')
         p.flat(rect2(0, 0, L, dep), F2, 'granite_dark', '6f6660')
         p.walk([(0, 0), (L, 0), (L, dep), (0, dep)], F2)
-        cx = L*.42
-        if lod < 2:
+        if lod == 2:
+            p.face([(0, dep, F2), (L, dep, F2), (L, dep, F2+3.7), (0, dep, F2+3.7)], 'glass', '8fb0b2')
+        else:
             with p.at(0, dep):
-                curtain(p, 0, cx-.35, F2, F2+3.9, 4, 3, '8fb0b2', joint='d9dedd', seed=31, bar=.07)
-                curtain(p, cx+.35, L, F2, F2+3.9, 5, 3, '8fb0b2', joint='d9dedd', seed=32, bar=.07)
-                for lo, hi in ((F2+4.4, F2+5.), (F2+6., F2+6.7)):
-                    curtain(p, .5, cx-.5, lo, hi, 5, 1, '7f9a9b', y=-.02, joint='3a4144', seed=int(lo*10) % 50)
-                    curtain(p, cx+.5, L-.5, lo, hi, 6, 1, '7f9a9b', y=-.02, joint='3a4144', seed=int(hi*10) % 50)
-                for a, b in ((L*.6, L*.6+1.9), (cx-2.4, cx-.6)):          # closed double doors
-                    p.box(a-.06, b+.06, -.08, 0, F2, F2+2.5, 'metal', 'e3e6e4', skip='nb'); p.face([(a, -.085, F2+.05), (b, -.085, F2+.05), (b, -.085, F2+2.4), (a, -.085, F2+2.4)], 'glass', '9cbcbd', a=30)
-                    p.box((a+b)/2-.03, (a+b)/2+.03, -.1, -.08, F2+.05, F2+2.4, 'metal', 'e3e6e4', skip='nb')
-                    for s in (-.12, .12):
-                        p.box((a+b)/2+s-.02, (a+b)/2+s+.02, -.15, -.09, F2+.9, F2+1.35, 'metal', STEEL, skip='n')
+                curtain(p, 0, cx-.35, F2, F2+3.7, 4, 3, '8fb0b2', joint='d9dedd', seed=31, bar=.07)
+                curtain(p, cx+.35, L, F2, F2+3.7, 5, 3, '8fb0b2', joint='d9dedd', seed=32, bar=.07)
+                for lo, hi in ((F2+4.2, F2+4.8), (F2+5.7, F2+6.4)):
+                    curtain(p, .5, cx-.5, lo, hi, 5, 1, '7f9a9b', y=-.02, joint='3a4144', seed=int(-lo*10) % 50)
+                    curtain(p, cx+.5, L-.5, lo, hi, 6, 1, '7f9a9b', y=-.02, joint='3a4144', seed=int(-hi*10) % 50)
+                for a, b in ((L*.6, L*.6+1.9), (cx-2.4, cx-.6)):
+                    double_door(p, a, b, F2, 'e3e6e4', '9cbcbd')
                 for k, x in enumerate((1.2, 2.4, L-1.4)):
                     poster(p, x, -.09, F2+1.1, .8, 1.1, 80+k)
         for x, y in ((cx, dep-.3), (cx, .4)):
-            p.box(x-.3, x+.3, y-.3, y+.3, F2, top if y > 1 else F2+4.1, 'plaster', 'f1ebe0', skip='tb')
+            p.box(x-.3, x+.3, y-.3, y+.3, F2, top if y > 1 else F2+4., 'plaster', 'f1ebe0', skip='tb')
             p.block(rect2(x-.3, y-.3, x+.3, y+.3), F2, F2+4)
-        # flat canopy on slanting struts
-        p.box(-.6, L+.6, -2.7, 1.1, F2+4.05, F2+4.32, 'plaster', 'e9d9c4')
-        p.box(-.65, L+.65, -2.76, -2.7, F2+3.98, F2+4.38, 'metal', 'efe7da')
+        # broad flat porch slab with slanting struts; its top is dark with rain
+        x0, x1, y0 = -1.4, L+.7, -5.
+        p.box(x0, x1, y0, 1.1, F2+3.95, F2+4.25, 'plaster', 'e9d9c4', top=('concrete', '98938a'))
+        p.box(x0-.05, x1+.05, y0-.06, y0, F2+3.88, F2+4.31, 'metal', 'efe7da')
         for k in range(6):
             x = .2+k*(L-.4)/5
-            p.tube([(x, dep, F2+5.7), (x, -2.2, F2+4.36)], .07, 'metal', 'c08c62', 8)
+            p.tube([(x, dep, F2+5.5), (x, -3.4, F2+4.28)], .07, 'metal', 'c08c62', 8)
         for k in range(4):
             x = L*(k+.5)/4
-            p.light(x, .6, F2+3.8, 'tube', 'eaf3ff', 1.)
-            tube(p, x, .4, F2+4.05)
+            p.light(x, .6, F2+3.7, 'tube', 'eaf3ff', 1.)
+            tube(p, x, .4, F2+3.95)
         p.block(rect2(0, dep-.1, L, dep+.4), F2-.5, WT)
         p.spot('fc2-door', 'info', L*.6+.95, dep-1.1, F2, 90, name='Food Court 2')
-    with chord(p, 31.6, 36.4, 3.52) as L:
-        p.box(0, L, -.08, 0, zb+.02, zt+.12, 'paint', 'f0e7dc', skip='n')
-        p.sign('FOOD COURT-2', L/2, -.1, (zb+zt)/2+.07, L-.3, .85, fg='2b2a2c', bg='f0e7dc')
-    # collision: hall without the recess
-    a0, a1 = on(IN0), on(IN1)
+
+
+def double_door(p, a, b, z, frame, glass, h=2.4):
+    """Closed glazed double door on a wall frame."""
+    p.box(a-.06, b+.06, -.08, 0, z, z+h+.1, 'metal', frame, skip='nb')
+    p.face([(a, -.085, z+.05), (b, -.085, z+.05), (b, -.085, z+h), (a, -.085, z+h)], 'glass', glass, a=30)
+    if p.lod == 0:
+        m = (a+b)/2
+        for x, w in ((a+.05, .06), (b-.05, .06), (m, .09)):
+            p.box(x-w/2, x+w/2, -.1, -.08, z+.05, z+h, 'metal', frame, skip='nb')
+        for u in (z+.1, z+h-.05):
+            p.box(a, b, -.1, -.08, u-.05, u+.05, 'metal', frame, skip='new')
+        for s in (-.12, .12):
+            p.box(m+s-.02, m+s+.02, -.15, -.09, z+.9, z+1.35, 'metal', STEEL, skip='n')
+
+
+def _roof_rows(n):
+    """Matching stations along the west and east roof edges."""
+    west, cut = LineString(LIP), [0]
+    for a, b in zip(LIP, LIP[1:]):
+        cut.append(cut[-1]+hypot(b[0]-a[0], b[1]-a[1])/west.length)
+    f = sorted({round(k/n, 4) for k in range(n+1)} | {round(c, 4) for c in cut})
+    out = []
+    for t in f:
+        q = west.interpolate(t, normalized=True)
+        e = off(t*LEN, 3.5)
+        out.append(((q.x, q.y), e if t < 1 else (359.8, -222.)))
+    return out
+
+
+def hall_roof(p, lod):
+    rows = _roof_rows((44, 14, 6)[lod])
+    zb = RE-FD
+    at = lambda r, t, up=0.: (*lerp(r[0], r[1], t), RW+(RE-RW)*t-.3+up)
+    for a, b in zip(rows, rows[1:]):
+        for t0, t1 in ((0, .5), (.5, 1)):
+            toward(p, [at(a, t0), at(a, t1), at(b, t1), at(b, t0)], (0, 0, 1), 'concrete', '55534f')
+        for q0, q1, hi, lo, east in ((a[1], b[1], RE, zb, True), (b[0], a[0], RW, RW-1.55, False)):
+            m = ((q0[0]+q1[0])/2, (q0[1]+q1[1])/2)
+            out = (m[0]-340, m[1]+193, 0)
+            f = rows.index(a)/len(rows)
+            box_ = lod < 2 and (.05 < f < .17 if east else .06 < f < .22)
+            toward(p, [(*q0, lo), (*q1, lo), (*q1, hi), (*q0, hi)], out, 'paint', '8a8074' if box_ else mix(OCHRE, 'f0c98f', .5*noise(m[1], m[0], 3.)))
+            toward(p, [(*q0, hi), (*q1, hi), (*lerp(q1, (340, -193), .01), hi), (*lerp(q0, (340, -193), .01), hi)], (0, 0, 1), 'concrete', 'b9a68a')
+            if lod == 0:
+                s = hypot(*out[:2])
+                e = (out[0]/s*.03, out[1]/s*.03)
+                x, y = q0[0]+e[0], q0[1]+e[1]
+                p.tube([(x, y, lo), (x, y, hi)], .05 if box_ else .012, 'metal', 'a89f92' if box_ else '9a7443', 4)
+                if box_:
+                    for z in (lo+.05, (lo+hi)/2, hi-.02):
+                        p.tube([(x, y, z), (q1[0]+e[0], q1[1]+e[1], z)], .035, 'metal', 'a89f92', 4)
+    # soffits: rising outward over the road side, flat over the balcony
+    n = (60, 20, 6)[lod]
+    for k in range(n):
+        s0, s1 = LEN*k/n, LEN*(k+1)/n
+        toward(p, [(*off(s0, 0), WT), (*off(s1, 0), WT), (*off(s1, 3.5), zb), (*off(s0, 3.5), zb)], (0, 0, -1), 'paint', SOFFIT)
+    for a, b, c, d in zip(BACK, BACK[1:], LIP, LIP[1:]):
+        toward(p, [(*a, RW-1.75), (*b, RW-1.75), (*d, RW-1.55), (*c, RW-1.55)], (0, 0, -1), 'paint', SOFFIT)
+    # fascia of the two straight ends, sloping with the roof
+    for q0, q1, out in ((rows[0][1], rows[0][0], (-1, 1, 0)), (rows[-1][0], rows[-1][1], (0, -1, 0))):
+        u, v = (RE, RW) if q0 == rows[0][1] else (RW, RE)
+        toward(p, [(*q0, u-FD), (*q1, v-FD), (*q1, v), (*q0, u)], out, 'paint', OCHRE)
+        c0, c1 = lerp(q0, (340, -193), .03), lerp(q1, (340, -193), .03)
+        toward(p, [(*q0, u-FD), (*q1, v-FD), (*c1, v-FD), (*c0, u-FD)], (0, 0, -1), 'paint', SOFFIT)
+    if lod == 2:
+        q = [at(rows[k], t, .15) for k, t in ((1, .1), (1, .85), (-2, .8), (-2, .1))]
+        toward(p, q, (0, 0, 1), 'solar', 'c9ccd6')
+        return
+    # four blocks of solar panels with service gaps
+    span = lambda f: next(r for k, r in enumerate(rows) if k/(len(rows)-1) >= f)
+    for f0, f1 in ((.06, .47), (.52, .95)):
+        for t0, t1 in ((.10, .45), (.49, .87)):
+            m = 9 if lod == 0 else 1
+            A, B = span(f0), span(f1)
+            c = [at(A, t0, .28), at(A, t1, .28), at(B, t1, .28), at(B, t0, .28)]
+            for k in range(m):
+                g = .04 if m > 1 else 0
+                u, v = (k+g)/m, (k+1-g)/m
+                toward(p, [lerp(c[0], c[3], u), lerp(c[1], c[2], u), lerp(c[1], c[2], v), lerp(c[0], c[3], v)], (0, 0, 1), 'solar', 'd4d7e2')
+            if lod == 0:
+                for q0, q1 in zip(c, c[1:]+c[:1]):
+                    p.tube([q0, q1], .03, 'metal', 'b9bcbe', 4)
+    # name board standing on the road-side edge, near the south end
+    with chord(p, 46., 53.4, 3.3) as L:
+        p.box(0, L, -.05, .05, RE-.05, RE+1.05, 'paint', 'f2efe8')
+        for x in (.6, L/2, L-.6):
+            p.tube([(x, .05, RE+.9), (x, .9, RE-.25)], .03, 'metal', '7d8183', 4)
+        p.sign('FOOD COURT-2', L/2, -.07, RE+.5, L-.4, .85, fg='1f2022', bg='f2efe8')
+    # tank shed with a blue curved sheet on the south-west corner, duct and white condensers
+    with p.at(328.2, -215.6, RW+.05, 92):
+        for k in range(3):
+            tank(p, -1.7+k*1.7, 0, -.2, .62, 1.5, '2f62a8')
+        for k in range(6):
+            a, b = k/6, (k+1)/6
+            h = lambda t: 1.75+.7*sin(pi*(.12+.5*t))
+            q = [(-2.9, -1.7+3.6*a, h(a)), (2.9, -1.7+3.6*a, h(a)), (2.9, -1.7+3.6*b, h(b)), (-2.9, -1.7+3.6*b, h(b))]
+            toward(p, q, (0, 0, 1), 'sheet_metal', '4f95c4'); toward(p, [(x, y, z-.02) for x, y, z in q], (0, 0, -1), 'sheet_metal', '8fb3c8')
+        for x in (-2.7, 2.7):
+            for y in (-1.5, 1.7):
+                p.tube([(x, y, -.4), (x, y, 1.95 if y < 0 else 2.35)], .04, 'metal', '6d7173', 5)
+    for k in range(5):
+        with p.at(317.6+k*1.5, -181.4+k*1.9, RW+.1, 55):
+            p.box(-.45, .45, -.2, .2, 0, .75, 'metal', 'dfe1dc')
+
+
+def hall_ends(p, lod):
+    """The two straight end walls, whose tops follow the roof."""
+    for i, (a, b, za, zb) in enumerate(((off(0, 0), BACK[0], RE-FD, RW-FD), (BACK[3], off(LEN, 0), RW-FD, RE-FD))):
+        L = hypot(b[0]-a[0], b[1]-a[1])
+        m = int(L//3.7)
+        ops = []
+        for k in range(m):
+            c = L*(k+.5)/m
+            ops.append(dict(x0=c-1.1, x1=c+1.1, z0=F2+1, z1=F2+2.7, frame='4a4f52', glass='5b6c72'))
+            if k % 2:
+                ops.append(dict(x0=c-.75, x1=c+.75, z0=-22.4, z1=-20.4, fill='louvre', frame='7d8587'))
+        hi = F2+3.3
+        p.wall(a, b, -26, hi, 'plaster', PALE, ops)
+        with p.along(a, b):
+            p.face([(0, 0, hi), (L, 0, hi), (L, 0, zb+.05), (0, 0, za+.05)], 'plaster', PALE)
+            p.box(0, L, -.12, .02, F2-.2, F2+.05, 'plaster', 'f0e6d8', skip='n')
+            weather(p, 0, L, F2-.2, 2., int(L/4), PALE, 95+i, 'plaster')
+            weather(p, 0, L, hi+.6, 2., int(L/4), PALE, 92+i, 'plaster')
+            if i == 0:
+                for x in (5, 7, 24):
+                    duct(p, x, -20.5, F2+4.6)
+                gas_cage(p, 27.6, L-.4, -22.5, 0, 5)
+                sinks(p, 14, 17, -22.5)
+            else:
+                for x in (18, 21, 24):
+                    ac(p, x, F2+3.6)
+            for k in range(1, int(L//9)+1):
+                bulkhead(p, min(L-1, k*9-4), -20)
+
+
+def hall_back(p, lod):
+    """Amphitheatre side: balcony with a yellow edge, dark glass bays, red sheet lean-to below."""
+    CEIL, DARK, YEL = RW-1.7, '273036', 'e8b429'
+    segs = list(zip(BACK, BACK[1:], LIP, LIP[1:]))
+    glazed = {0: (9.6, None), 1: (0, None), 2: (0, 5.)}                 # metres of each wall that are glass
+    for i, (a, b, c, d) in enumerate(segs):
+        with p.along(a, b) as L:
+            g0, g1 = glazed[i][0], glazed[i][1] or L
+            p.face([(0, 0, -26), (L, 0, -26), (L, 0, F2), (0, 0, F2)], 'plaster', 'a59680')
+            for u, v in ((0, g0), (g1, L)):
+                if v-u < .1:
+                    continue
+                ops = [dict(x0=u+(v-u)*f-.7, x1=u+(v-u)*f+.7, z0=F2+1.95, z1=F2+2.55, frame='3a3e40', glass='4a5558', nx=2, nz=1) for f in ((.3, .72) if lod == 0 else ())]
+                with p.at(0, 0):
+                    p.wall((u, 0), (v, 0), F2, CEIL, 'plaster', 'e6d0ae', [dict(o, x0=o['x0']-u, x1=o['x1']-u) for o in ops])
+                if v-u > 2:
+                    weather(p, u, v, CEIL, .8, int((v-u)/2), 'e6d0ae', 130+i, 'plaster', w=.35)
+            n = 1 if i != 1 else 2
+            if lod < 2:
+                for k in range(n):
+                    u, v = g0+(g1-g0)*k/n, g0+(g1-g0)*(k+1)/n
+                    curtain(p, u+.15, v-.15, F2+.02, CEIL-.05, 4 if i == 1 else 3, 2, DARK, joint='14181a', seed=50+i*3+k)
+                    if i != 1:
+                        m = (u+v)/2
+                        double_door(p, m-.95, m+.95, F2+.02, 'ece0c4', '40494d')
+                    for x in (u, v):
+                        p.box(x-.17, x+.17, -.22, .02, F2, CEIL, 'plaster', 'dcc6a2', skip='tbn')
+            else:
+                p.face([(g0, 0, F2), (g1, 0, F2), (g1, 0, CEIL), (g0, 0, CEIL)], 'glass', DARK)
+        with p.along(c, d) as L:                                        # slab edge, rail and downlights
+            nn, mm = (max(1, round(L/.7)), 3) if lod == 0 else (1, 1)
+            soot = lambda w, h: mix(YEL, '2e2c22', min(.88, max(0, noise(w*1.3+i*30, 3+h*.6, 1.)*.7+noise(w*3.7+i*30, 9+h, 1.)*.5-.62)*2.7))
+            for k in range(nn):
+                u, v = L*k/nn, L*(k+1)/nn
+                for j in range(mm):
+                    s, t = j/mm, (j+1)/mm
+                    z = lambda f: F2-.75+.75*f
+                    blend(p, [(u, 0, z(s)), (v, 0, z(s)), (v, 0, z(t)), (u, 0, z(t))], 'plaster', [soot(u, s), soot(v, s), soot(v, t), soot(u, t)] if lod == 0 else [YEL]*4)
+        toward(p, [(*a, F2), (*b, F2), (*d, F2), (*c, F2)], (0, 0, 1), 'floor_tile', 'b3a48c')
+        toward(p, [(*a, F2-.75), (*b, F2-.75), (*d, F2-.75), (*c, F2-.75)], (0, 0, -1), 'plaster', '8f8577')
+        p.walk([a, b, d, c], F2)
+        if lod < 2:
+            for f in (.25, .75):
+                x, y = lerp(lerp(a, b, f), lerp(c, d, f), .5)
+                p.face([(x-.12, y+.12, RW-1.67), (x+.12, y+.12, RW-1.67), (x+.12, y-.12, RW-1.67), (x-.12, y-.12, RW-1.67)], 'glow', 'fff3dc', a=40)
+                p.light(x, y, RW-1.9, 'wall', 'fff0d6', .7)
+    if lod < 2:
+        with p.along(BACK[1], BACK[2]) as L:
+            p.spot('fc2-back', 'info', L/2, -1., F2, 90, name='Food Court 2, amphitheatre side')
+        pts = [lerp(LIP[k], BACK[k], .05) for k in range(4)]
+        gate = LineString(pts)
+        bars = 5 if lod == 0 else 0
+        run = [gate.interpolate(s) for s in (3.4, 9, 14.3, 20, 25.7, 32, 38.4)]
+        p.rail([(q.x, q.y, F2) for q in run], 1.05, STEEL, 1.5, bars)
+        p.rail([(*pts[0], F2), (*lerp(pts[0], pts[1], .1), F2)], 1.05, STEEL, 1.5, bars)
+        p.rail([(*lerp(BACK[0], LIP[0], .02), F2), (*pts[0], F2)], 1.05, STEEL, 1.5, bars)
+        p.rail([(*pts[3], F2), (*lerp(BACK[3], LIP[3], .02), F2)], 1.05, STEEL, 1.5, bars)
+        p.rail([(gate.interpolate(40.6).x, gate.interpolate(40.6).y, F2), (*pts[3], F2)], 1.05, STEEL, 1.5, bars)
+        # red corrugated store under the north part, with its low lean-to
+        with p.along(lerp(LIP[0], LIP[1], .42), lerp(LIP[1], LIP[2], .08)) as L:
+            n = round(L/.25) if lod == 0 else 1
+            for k in range(n):
+                u, v = L*k/n, L*(k+1)/n
+                t = mix('a83a2c', '7d2a22', .5*(k % 2))
+                p.face([(u, .1, PIT), (v, .1, PIT), (v, .1, F2-.75), (u, .1, F2-.75)], 'sheet_metal', t)
+                toward(p, [(u, .1, PIT+1.05), (v, .1, PIT+1.05), (v, -2.5, PIT+.45), (u, -2.5, PIT+.45)], (0, 0, 1), 'sheet_metal', mix(t, 'c8614a', .4))
+            p.box(-.1, L+.1, -2.62, -2.45, PIT-.6, PIT+.42, 'plaster_old', 'b5ab9b', skip='b')
+            for x in (-.1, L):
+                p.box(x, x+.1, -2.6, .1, PIT-.6, PIT+.42, 'plaster_old', 'b5ab9b', skip='b')
+            p.block(rect2(-.1, -2.6, L+.1, .2), PIT-1, F2-.8)
+    # stairs from both ends of the balcony, down to the paving
+    for t, w in ((2.4, 1.8), (39.5, 1.8)):
+        q = LineString(LIP).interpolate(t)
+        i = 0 if t < 10 else 2
+        a, b = LIP[i], LIP[i+1]
+        with p.at(q.x, q.y, 0, degrees(atan2(b[1]-a[1], b[0]-a[0]))):
+            n = 16
+            rise = (F2-PIT)/n
+            p.stairs(-w/2, w/2, -n*.3, PIT, n, rise, .3, 'granite', '7f4a3c', collide=True)
+            for x in (-w/2+.05, w/2-.05):
+                p.rail([(x, -n*.3, PIT), (x, 0, F2)], .95, STEEL, 1.4, 4 if lod == 0 else 0)
+            p.block(rect2(-w/2, -1.9, w/2, 0), PIT-1, PIT+1.4)
+    # collision: hall with the entrance cut out
+    dep = 3.4
+    S = [LEN*k/40 for k in range(41)]
     notch = [off(IN0, 0), off(IN0, -dep), off(IN1, -dep), off(IN1, 0)]
-    pts = [off(s, 0) for s in S if s <= IN0]+notch+[off(s, 0) for s in S if s >= IN1]+west
-    p.block(Polygon(pts).buffer(0), -28, zt)
+    pts = [off(s, 0) for s in S if s < IN0]+notch+[off(s, 0) for s in S if s > IN1]+BACK[::-1]
+    p.block(Polygon(pts).buffer(0), -28, RW-.3)
+    for a, b, c, d in segs:
+        p.block([a, b, d, c], F2-.75, F2-.06)
+
+
+# ---- amphitheatre behind Food Court 2 ----
+OX, OY, RIM = 330., -203., 27.3                                       # retaining wall arc, agreed with the terrain pit
+CX, R0, ROWS, DEEP = 337., 25.6, 6, 1.55                              # flatter arcs of the seats, centred further east
+
+
+@piece('fc2-amph', (312., -203., PIT), ranges=(110, 340, 1300))
+def fc2_amph(p, lod):
+    real(p)
+    ox, oy, oz = p.origin
+    with p.at(-ox, -oy, -oz):
+        amph(p, lod)
+
+
+def amph(p, lod):
+    pol = lambda r, a, *z: (OX+r*cos(radians(a)), OY+r*sin(radians(a)), *z)
+    seat, moss, out = 'e2d4ae', '6f6a58', RIM+.4
+    top_z = PIT+.35*ROWS
+    south = lambda x: -220.5-(x-308.8)*.108                              # face of the south wall, along the pit edge
+    bowl = Polygon([pol(RIM, a) for a in range(140, 221, 2)]+[(309.4, south(309.4)), (324.5, south(324.5)), (326, -203), (323, -191.5), (315.4, -179.8), (311, -182)])
+    cut = Polygon([pol(9, 148), pol(40, 148), (290, -240), (326, -240), (326, -222.4), (322, -215)])   # the seats stop at the north aisle
+    ring = lambda k: Point(CX, OY).buffer(R0+k*DEEP, quad_segs=48 if lod == 0 else 16)
+    area = [bowl.intersection(cut).difference(ring(k)) for k in range(ROWS)]
+    # --- paving
+    n = 8 if lod == 0 else 3 if lod == 1 else 1
+    for k in range(n):
+        s = bowl.difference(area[0]).intersection(rect2(290, -223+44*k/n, 340, -223+44*(k+1)/n))
+        p.flat(s, PIT, 'paver_red', mix('a4564a', '8b7058', noise(k*1.7, 5, 1.)))
+        for g in sh.get_parts(s):
+            if g.geom_type == 'Polygon' and g.area > .05:
+                p.walk(sh.orient_polygons(g), PIT)
+
+    def worn(x, y):
+        v = noise(x*1.1, y*1.1, 1.)*.55+noise(x*3.1, y*3.1, 1.)*.45
+        return mix(mix(seat, 'c4b48a', v), moss, max(0, noise(x*.6+40, y*.6, 1.)-.66)*1.7)
+    # --- curved terraces, each a slab with a worn top and a mossy riser
+    fine = [rect2(290, -223+1.5*j, 340, -221.5+1.5*j) for j in range(27)] if lod == 0 else [rect2(290, -230, 340, -180)]
+    for k in range(ROWS):
+        z = PIT+.35*(k+1)
+        tread = area[k].difference(area[k+1]) if k < ROWS-1 else area[k]
+        for j, cell in enumerate(fine):
+            for g in sh.get_parts(tread.intersection(cell)):
+                if g.geom_type != 'Polygon' or g.area < 1e-3:
+                    continue
+                for t in sh.constrained_delaunay_triangles(g).geoms:
+                    q = [c[:2] for c in list(sh.orient_polygons(t).exterior.coords)[:3]]
+                    blend(p, [(*c, z) for c in q], 'concrete', [worn(*c) for c in q] if lod == 0 else [seat]*3)
+        for cell in (rect2(290, -223+7*j, 340, -216+7*j) for j in range(6)):
+            for g in sh.get_parts(tread.intersection(cell)):
+                if g.geom_type == 'Polygon' and g.area > .05:
+                    g = sh.orient_polygons(g.simplify(.02))
+                    p.walk(g, z); p.block(g, PIT-1, z-.03)
+        line = [c[:2] for c in area[k].exterior.coords]
+        for a, b in zip(line, line[1:]):
+            m = ((a[0]+b[0])/2, (a[1]+b[1])/2)
+            if hypot(m[0]-OX, m[1]-OY) > RIM-.1 or m[1] < south(m[0])+.05:
+                continue
+            c = [mix(seat, moss, .25+.6*max(0, noise(u*1.5, v*1.5, 1.)-.4)) for u, v in (b, a)]
+            blend(p, [(*b, z-.35), (*a, z-.35), (*a, z), (*b, z)], 'concrete', [mix(c[0], moss, .35), mix(c[1], moss, .35), c[1], c[0]])
+        for j in range(9) if k else ():
+            a = 152+7*j
+            x, y = CX+(R0+k*DEEP+.22)*cos(radians(a)), OY+(R0+k*DEEP+.22)*sin(radians(a))
+            if abs(a-180) > 3 and area[k].buffer(-.2).contains(Point(x, y)):
+                with p.at(x, y, 0, a-90):
+                    p.spot(f'fc2-amph-{k}{j+1:02d}', 'seat', 0, 0, z)
+        if lod == 0:                                                    # half steps along the middle aisle
+            p.box(CX-R0-k*DEEP, CX-R0-k*DEEP+.42, OY-.8, OY+.8, z-.35, z-.175, 'concrete', mix(seat, moss, .2), skip='wb')
+    if lod < 2:
+        p.rail([(CX-R0-k*DEEP-.1, OY+.9, PIT+.35*(k+1)) for k in range(ROWS)], .95, STEEL, 1.6, 1)
+    # --- stained retaining walls that follow the slope outside
+    m = 26 if lod == 0 else 10 if lod == 1 else 4
+    deg = [140+80*k/m for k in range(m+1)]
+    rim_z = lambda a: max(-19.4, place.ground(*pol(out+2.2, a))+.75)
+    for a, b in zip(deg, deg[1:]):
+        inside = 148 < a and lod < 2
+        wall_seg(p, pol(RIM, a), pol(RIM, b), top_z-.2 if inside else PIT, rim_z(a), rim_z(b), (-cos(radians(a)), -sin(radians(a)), 0), .45)
+    wall_seg(p, pol(RIM, 140), (311.1, -182.), PIT, rim_z(140), PIT+.7, (1, -.6, 0), .45)
+    g = lambda x: max(PIT+.6, place.ground(x, south(x)-2.2)+.75)
+    xs = [pol(RIM, 220)[0], 312.5, 316.5, 320.5, 324.4]
+    for a, b in zip(xs, xs[1:]):
+        wall_seg(p, (a, south(a)), (b, south(b)), PIT, rim_z(220) if a == xs[0] else g(a), g(b), (.108, 1, 0), .45)
+    stage(p, lod)
+    for a in (150, 170, 190, 210):
+        x, y = pol(RIM+.2, a)
+        g = place.ground(*pol(out+2.2, a))
+        with p.at(x, y):
+            p.cyl(0, 0, g, g+4.6, .05, 'metal', '55595c', 6, caps=False)
+            with p.at(0, 0, 0, a+90):
+                p.box(-.25, .25, -.5, -.05, g+4.4, g+4.6, 'metal', 'c9cdce')
+                p.face([(-.22, -.48, g+4.395), (-.22, -.08, g+4.395), (.22, -.08, g+4.395), (.22, -.48, g+4.395)], 'glow', 'eef3ff', a=0)
+            p.light(0, 0, g+4.3, 'flood', 'e8efff', .8)
+
+
+def wall_seg(p, a, b, z0, za, zb, face, thick):
+    """Straight piece of whitewashed retaining wall, black with mould towards the top."""
+    white, black = 'e4dfd0', '3a3a33'
+    n = max(1, round(hypot(b[0]-a[0], b[1]-a[1])/1.)) if p.lod == 0 else 1
+    m = 3 if p.lod == 0 else 1
+    L = hypot(*face[:2])
+    o = (-face[0]/L*thick, -face[1]/L*thick)
+    for k in range(n):
+        u, v = k/n, (k+1)/n
+        A, B, h0, h1 = lerp(a, b, u), lerp(a, b, v), za+(zb-za)*u, za+(zb-za)*v
+        for j in range(m):
+            s, t = j/m, (j+1)/m
+            q = [(*A, z0+(h0-z0)*s), (*B, z0+(h1-z0)*s), (*B, z0+(h1-z0)*t), (*A, z0+(h0-z0)*t)]
+            w = lambda P, h: mix(white, black, min(.85, max(0, noise(P[0]*.9+P[1], h*1.5+P[1]*.7, 1.)*1.1+h**3*.6-.72)+.15*(h < .05)))
+            c = [w(A, s), w(B, s), w(B, t), w(A, t)]
+            nx = unit3(*q[:3])
+            if nx[0]*face[0]+nx[1]*face[1] < 0:
+                q, c = q[::-1], c[::-1]
+            blend(p, q, 'concrete', c)
+        C, D = (A[0]+o[0], A[1]+o[1]), (B[0]+o[0], B[1]+o[1])
+        toward(p, [(*A, h0), (*B, h1), (*D, h1), (*C, h0)], (0, 0, 1), 'concrete', '8f8b7e')
+        toward(p, [(*C, z0), (*D, z0), (*D, h1), (*C, h0)], tuple(-x for x in face), 'concrete', 'a09c8f')
+    c, d = (a[0]+o[0], a[1]+o[1]), (b[0]+o[0], b[1]+o[1])
+    p.block([a, b, d, c], z0-1, max(za, zb)+.3)
+
+
+def stage(p, lod):
+    """Raised stage with a faded blue floor, just clear of the balcony."""
+    with p.along((321.35, -194.6), (323.35, -211.8)) as L:
+        y0, y1, h = -7.2, -.75, PIT+1.2
+        side, red, blue = 'ddd5c0', 'a2594c', '86a9c6'
+        n, m = (30, 3) if lod == 0 else (1, 1)
+        grime = lambda w, f: mix(side, '34352c', min(.85, max(0, noise(w*1.5, 11+f*1.6, 1.)*.7+noise(w*4.1, 5+f*2, 1.)*.6-.68)*2.4+.12*(f < .1)+.1*(f > .9)))
+        for k in range(n):                                               # pale sides with black moss patches
+            u, v = L*k/n, L*(k+1)/n
+            for j in range(m):
+                a, b = j/m, (j+1)/m
+                z = lambda f: PIT-.1+(h-PIT+.1)*f
+                blend(p, [(u, y0, z(a)), (v, y0, z(a)), (v, y0, z(b)), (u, y0, z(b))], 'concrete', [grime(u, a), grime(v, a), grime(v, b), grime(u, b)])
+        p.box(0, L, y0, y1, PIT-.4, h, 'concrete', mix(side, '34352c', .2), skip='stb')
+        p.flat(rect2(0, y0, L, y1).difference(rect2(.75, y0+.75, L-.75, y1-.75)), h, 'concrete', red)
+        c, r = (12, 5) if lod == 0 else (1, 1)
+        w, d = (L-1.5)/c, (y1-y0-1.5)/r
+        tint = lambda x, y: mix(blue, 'c3cbc4', min(.8, max(0, noise(x*1.6, y*1.6, 1.)*.8+noise(x*4, y*4, 1.)*.4-.4)*1.2))
+        for i in range(c):
+            for j in range(r):
+                q = [(.75+w*(i+a), y0+.75+d*(j+b), h) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+                blend(p, q, 'concrete', [tint(x, y) for x, y, _ in q])
+        p.walk([(0, y0), (L, y0), (L, y1), (0, y1)], h)
+        p.block(rect2(0, y0, L, y1), PIT-1, h-.05)
+        bars = 4 if lod == 0 else 0
+        p.rail([(.1, y0+1.9, h), (.1, y1-.1, h), (L-.1, y1-.1, h), (L-.1, y0+2.6, h)], 1., STEEL, 1.5, bars)
+        with p.at(0, y0+.1, 0, -90):                                      # four steps up at the north end
+            p.stairs(-1.7, 0, -1.28, PIT, 4, .3, .32, 'concrete', 'a39c8b')
+            p.rail([(-1.75, -1.28, PIT), (-1.75, 0, h)], .95, STEEL, 1.3, 2 if lod == 0 else 0)
+        p.spot('fc2-stage', 'view', L/2, y0+2.2, h, -90, label='Amphitheatre stage')
 
 
 @piece('fc2-deck', (366., -192., -22.5), ranges=(120, 360, 1500))
@@ -1121,3 +1431,768 @@ def deck2(p, lod):
         p.rail([(b, -.12, DECK+.16), (0, -.12, DECK+.16)], 1., STEEL, 1., 3)
         p.box(a-.2, b+.2, -n*.32-1.8, -n*.32, -26.5, DECK-n*rise+.01, 'concrete', 'a9a196', skip='b')
         p.walk([(a-.2, -n*.32-1.8), (b+.2, -n*.32-1.8), (b+.2, -n*.32), (a-.2, -n*.32)], DECK-n*rise+.01)
+
+
+# ---- messes: shared parts ----
+def site(p, a, b, base):
+    """Local frame of a building: x along the front a->b, -y outside, z=0 at floor level `base`."""
+    from contextlib import ExitStack
+    s = ExitStack()
+    s.enter_context(p.at(-p.origin[0], -p.origin[1], base-p.origin[2]))
+    s.enter_context(p.along(a, b))
+    s.ground = lambda x, y: ground_at(p, x, y)-base
+    return s
+
+
+def ground_at(p, x, y):
+    e, n, _ = p.world((x, y, 0))
+    return place.ground(e, n)
+
+
+def gable(p, x0, x1, y0, y1, z, rise, over=.55, ends=.3, tint='7d4c38', wall='e9e4d8', mat='clay_tile', patches=0, seed=1, thick=.09, fascia='b3ab9d', wall_mat='plaster_old'):
+    """Roof with its ridge along x over walls y0..y1 whose tops are at z, with gable walls and worn tiles."""
+    m = (y0+y1)/2
+    k = rise/(m-y0)
+    n = 6 if p.lod == 0 and mat == 'clay_tile' else 1
+    rnd = Random(seed)
+    for s, ya in ((1, y0-over), (-1, y1+over)):
+        za = z-over*k
+        f = lambda t: (ya+(m-ya)*t, za+(z+rise-za)*t)
+        for i in range(n):
+            (u, h0), (v, h1) = f(i/n), f((i+1)/n)
+            t = mix(tint, ('6a4232', '9b5a40', '6e4e40')[rnd.randrange(3)], rnd.random()*.35)
+            toward(p, [(x0-ends, u, h0), (x1+ends, u, h0), (x1+ends, v, h1), (x0-ends, v, h1)], (0, 0, 1), mat, t)
+        if p.lod < 2:
+            (u, h0), (v, h1) = f(0), f(1)
+            toward(p, [(x0-ends, u, h0-thick), (x1+ends, u, h0-thick), (x1+ends, v, h1-thick), (x0-ends, v, h1-thick)], (0, 0, -1), 'wood', '6b5140')
+            toward(p, [(x0-ends, u, h0-thick-.05), (x1+ends, u, h0-thick-.05), (x1+ends, u, h0+.01), (x0-ends, u, h0+.01)], (0, -s, 0), 'paint', fascia)
+            for x, sx in ((x0-ends, -1), (x1+ends, 1)):
+                toward(p, [(x, u, h0-thick-.05), (x, v, h1-thick-.05), (x, v, h1+.01), (x, u, h0+.01)], (sx, 0, 0), 'paint', fascia)
+        for _ in range(patches if p.lod == 0 else 0):
+            t = .08+.8*rnd.random()
+            (u, h0), (v, h1) = f(t), f(t+.28/hypot(m-ya, rise))
+            a = x0+rnd.random()*(x1-x0-.5)
+            w = .24*(1+rnd.randrange(3))
+            toward(p, [(a, u, h0+.02), (a+w, u, h0+.02), (a+w, v, h1+.02), (a, v, h1+.02)], (0, 0, 1), mat, rnd.choice(('9b6e50', '9b5a3c', '5a3a2e', '8a6048')))
+    if p.lod < 2 and mat == 'clay_tile':
+        p.tube([(x0-ends, m, z+rise), (x1+ends, m, z+rise)], .1, mat, mix(tint, '5a4034', .3), 6 if p.lod == 0 else 4)
+    if wall:
+        for x, sx in ((x0, -1), (x1, 1)):
+            toward(p, [(x, y0, z), (x, y1, z), (x, m, z+rise)], (sx, 0, 0), wall_mat, wall)
+
+
+def lean(p, x0, x1, y0, y1, z0, z1, tint, posts, pt='7d8688', floor=0., bow=.14, fans=0, lamps=0):
+    """Corrugated canopy along a wall: slightly bowed sheet from the low edge (y0, z0) up to (y1, z1), on thin posts."""
+    n, m = (max(1, round((x1-x0)/.2)), 3) if p.lod == 0 else (1, 1)
+    f = lambda t: (y0+(y1-y0)*t, z0+(z1-z0)*t+bow*sin(pi*t))
+    for k in range(n):
+        a, b = x0+(x1-x0)*k/n, x0+(x1-x0)*(k+1)/n
+        c, e = (.03, 0) if k % 2 else (0, .03)
+        for j in range(m):
+            (u, h), (v, g) = f(j/m), f((j+1)/m)
+            q = [(a, u, h+c), (b, u, h+e), (b, v, g+e), (a, v, g+c)]
+            toward(p, q, (0, 0, 1), 'sheet_metal', mix(tint, '3f5a4c', .25*noise(a*.7, u*.9+7)))
+            if p.lod < 2:
+                toward(p, [(x, y, z-.012) for x, y, z in q], (0, 0, -1), 'sheet_metal', mix(tint, '3a3d3c', .45))
+    if p.lod == 2:
+        return
+    p.box(x0, x1, y0+.06, y0+.12, z0-.12, z0-.02, 'metal', pt, skip='t')
+    for k in range(posts):
+        a = x0+.12+(x1-x0-.24)*k/max(1, posts-1)
+        p.cyl(a, y0+.1, floor-.3, z0-.04, .04, 'metal', pt, 8 if p.lod == 0 else 4, caps=False)
+        p.block(rect2(a-.07, y0+.03, a+.07, y0+.17), floor-.3, z0)
+        if p.lod == 0:
+            p.tube([(a, y0+.09, z0-.07), (a, (y0+y1)/2, (z0+z1)/2+bow-.05), (a, y1, z1-.05)], .025, 'metal', pt, 4)
+    for k in range(fans if p.lod == 0 else 0):
+        fan(p, x0+(x1-x0)*(k+.5)/fans, (y0+y1)/2, (z0+z1)/2+bow-.05)
+    for k in range(lamps):
+        tube(p, x0+(x1-x0)*(k+.5)/lamps, y0+.35, z0+.02, 1.2)
+
+
+def fan(p, x, y, z, drop=.3, tint='e6e3da'):
+    if p.lod == 0:
+        p.box(x-.012, x+.012, y-.012, y+.012, z-drop, z, 'metal', '8b8f90', skip='tb')
+        p.lathe([(0, z-drop-.12), (.1, z-drop-.1), (.11, z-drop-.02), (.04, z-drop)], 'paint', tint, 10, x, y)
+        for k in range(3):
+            with p.at(x, y, z-drop-.06, 25+120*k):
+                for s in (1, -1):
+                    toward(p, [(.1, -.05, 0), (.6, -.075, .012), (.6, .075, -.012), (.1, .05, 0)], (0, 0, s), 'paint', tint)
+
+
+def slab(p, x0, x1, y0, y1, z, mat='concrete', tint='b3ab9c', low=-.6):
+    """Raised floor with a step edge all round."""
+    p.box(x0, x1, y0, y1, low, z, mat, mix(tint, '6b655a', .25), skip='b', top=(mat, tint))
+    p.walk([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z)
+    p.block(rect2(x0, y0, x1, y1), low, z-.04)
+
+
+def bars(p, x0, x1, z0, z1, y=0., tint='3b3f41', n=0):
+    """Window grille on a wall frame."""
+    if p.lod == 0:
+        for k in range(n or round((x1-x0)/.14)+1):
+            x = x0+(x1-x0)*k/((n or round((x1-x0)/.14)+1)-1)
+            p.box(x-.008, x+.008, y-.03, y-.014, z0, z1, 'metal', tint, skip='tb')
+        for z in (z0+.02, (z0+z1)/2, z1-.02):
+            p.box(x0, x1, y-.034, y-.012, z-.01, z+.01, 'metal', tint, skip='ew')
+
+
+def windows(L, n, w, z0, z1, frame='5a4034', glass='4c5659', m0=0., m1=0., **kw):
+    """n equal windows spread over a wall of length L, clear of m0 and m1 at the ends."""
+    s = (L-m0-m1)/n
+    return [dict(x0=m0+s*(k+.5)-w/2, x1=m0+s*(k+.5)+w/2, z0=z0, z1=z1, frame=frame, glass=glass, **kw) for k in range(n)]
+
+
+def bush(p, x0, x1, y, z, seed, r=.4, tint='4f7038'):
+    for k in range(max(1, round((x1-x0)/(r*1.5)))):
+        shrub(p, x0+r+k*r*1.5, y, z, r*(.85+.3*(k*7 % 3)/2), seed+k, tint)
+
+
+def fridge(p, x, y, z, tint='b3202a', text='ICE CREAM', w=.62):
+    """Upright drinks or ice-cream cabinet with a lit glass door."""
+    p.box(x-w/2, x+w/2, y-.6, y, z, z+1.85, 'paint', tint, skip='bn')
+    if p.lod == 0:
+        p.face([(x-w/2+.05, y-.605, z+.25), (x+w/2-.05, y-.605, z+.25), (x+w/2-.05, y-.605, z+1.5), (x-w/2+.05, y-.605, z+1.5)], 'glass', '9fb3ba')
+        rnd = Random(int(x*100))
+        for r in range(4):
+            for k in range(4):
+                a = x-w/2+.09+k*(w-.16)/4
+                p.box(a, a+.08, y-.612, y-.606, z+.3+r*.3, z+.46+r*.3+.06*rnd.random(), 'paint', rnd.choice(GOODS), skip='n')
+        p.sign(text, x, y-.612, z+1.67, w-.04, .22, 'letters', 'ffffff', tint)
+    p.block(rect2(x-w/2, y-.6, x+w/2, y), z, z+1.85)
+
+
+# ---- Adithya Mess ----
+ADITHYA_BOARD = 'ADITHYA'                                               # as on the board in the owner's photo 6338
+
+
+@piece('adithya', (58.1, -80.9, -.56), ranges=(110, 320, 1300))
+def adithya(p, lod):
+    """Seen from the hostel road gate, looking east between Block 5 (left) and Block 6 (right)."""
+    real(p)
+    with site(p, (46.1, -76.3), (49.1, -89.6), -.56) as s:
+        W1, D, E, CX1 = 13.63, 21.4, 4.1, 6.8
+        white, black = 'ebe8df', '2b2c2d'
+        # --- hall under two old tile roofs
+        ops = [dict(x0=CX1-1.05, x1=CX1+1.05, z0=.02, z1=2.2, fill='void'), dict(x0=10.4, x1=12.9, z0=.95, z1=2.3, fill='void')]
+        ops += [dict(x0=a, x1=b, z0=1., z1=2.1, frame='4a3a32', glass='3d474a', nx=3, nz=2) for a, b in ((.5, 2.), (2.6, 4.1))]
+        p.wall((0, 0), (W1, 0), -.6, 2.8, 'plaster_old', 'b9b0a2', ops)
+        p.face([(0, 0, 2.8), (W1, 0, 2.8), (W1, 0, E), (0, 0, E)], 'plaster_old', white)
+        for a, b, n in (((W1, 0), (W1, D), 7), ((0, D), (0, 0), 7)):
+            p.wall(a, b, -.6, E, 'plaster_old', white, windows(D, n, 1.5, 1.7, 2.9, fill='louvre', m0=.8, m1=.8) if lod == 0 else [])
+        p.wall((W1, D), (0, D), -.6, E, 'plaster_old', white, [dict(x0=1.2, x1=2.3, z0=.0, z1=2.15, fill='door', frame='5a4034', glass='6b4a38'), *(dict(x0=x, x1=x+1.6, z0=1.3, z1=2.5, fill='louvre', frame='6d5a4c') for x in (4., 7., 10.2))])
+        gable(p, 0, W1, 0, D*.52, E, 2.25, .5, .15, '66402f', white, patches=34, seed=5)
+        gable(p, 0, W1, D*.52, D, E, 2.1, .4, .15, '5f3c2d', white, patches=20, seed=6)
+        p.face([(0, D*.52, E), (W1, D*.52, E), (W1, D*.52+.01, E), (0, D*.52+.01, E)], 'concrete', '6a6258')
+        p.box(-.02, W1+.02, -.05, 0, E-.12, E, 'plaster_old', 'f2efe6', skip='n')
+        p.block(Polygon([(0, 0), (10.4, 0), (10.4, .9), (12.9, .9), (12.9, 0), (W1, 0), (W1, D), (0, D)]), -1, E)
+        p.block(rect2(0, D*.1, W1, D*.9), E, E+1.4)
+        weather(p, 0, W1, E-.1, .9, 9, white, 11)
+        with p.at(0, 0):
+            double_door(p, CX1-1.05, CX1+1.05, .02, '5f3a33', '3b2f2c', 2.18)
+        p.box(2.9, 4.5, -.1, -.02, 3.52, 4.06, 'wood', '8a6a50', skip='n')
+        p.sign(ADITHYA_BOARD, 3.7, -.115, 3.88, 1.45, .28, 'letters', 'f3ead4', '8a6a50')
+        p.sign('MESS', 3.7, -.115, 3.64, .8, .21, 'letters', 'f3ead4', '8a6a50')
+        # --- black gable canopy over the entrance, on maroon posts
+        c0, c1, e0, ap, out = CX1-3.1, CX1+3.1, 2.4, 3.2, -4.4
+        for sg, xe in ((-1, c0), (1, c1)):
+            q = [(xe, out, e0), (xe, 0, e0), (CX1, 0, ap), (CX1, out, ap)]
+            toward(p, q, (0, 0, 1), 'fabric', black); toward(p, [(x, y, z-.03) for x, y, z in q], (0, 0, -1), 'fabric', '3a3b3c')
+            if lod < 2:
+                toward(p, [(xe, out, e0-.05), (CX1, out, ap-.05), (CX1, out, ap+.03), (xe, out, e0+.03)], (0, -1, 0), 'paint', 'c9cac6')
+                toward(p, [(xe, out+.02, e0-.02), (CX1, out+.02, e0-.02), (CX1, out+.02, ap-.03)], (0, -1, 0), 'fabric', black)
+        p.box(c0+.3, c1-.3, out+.03, out+.09, e0-.12, e0, 'paint', '202122', skip='')
+        for x in (CX1-2.2, CX1+2.2):
+            for y in (out+.25, -2.1):
+                p.box(x-.17, x+.17, y-.17, y+.17, -.4, e0+.1, 'plaster', '74382f', skip='tb')
+                p.block(rect2(x-.17, y-.17, x+.17, y+.17), -.4, e0+.1)
+        p.sign('The Indian Kitchen', CX1, out-.03, e0+.24, 2.7, .34, 'neon', 'ffc82e', '1c1c1c')
+        tube(p, CX1, out+.5, e0+.35, 1.2); tube(p, CX1, -2., ap-.5, 1.2)
+        fan(p, CX1, -3.4, ap-.15, .35)
+        slab(p, 3.05, CX1+2.6, -4.6, 0, .02, 'concrete', '8f8a80')
+        for x, y in ((CX1-1.2, -.7), (CX1+1.2, -.7)):
+            pot(p, x, y, .02, int(x*9), .22)
+        p.box(CX1-1.1, CX1+1.1, -1.4, -.25, .02, .04, 'fabric', '2a2c2c', skip='b')
+        # --- low black lean-tos beside it
+        for a, b, pts in ((-.1, c0+.35, 2), (c1-.35, W1+.6, 2)):
+            tin_roof(p, a, b, -2.7, 0, 2.3, 2.95, '34383a', pts, '5a5f61', 0)
+        # --- serving counter on the right, hand-wash and water on the left
+        slab(p, CX1+2.6, W1+.6, -2.9, 0, .02, 'concrete', '9c968a')
+        counter(p, 10.4, 12.9, 0, 'adithya-counter', 'Adithya Mess', 'INDIAN KITCHEN', 'Dosa 50  Poori 45\nRice plate 80  Lassi 40', 21, 'a3541f', 2.3, 0., white)
+        # --- raised strip on the left with a snack kiosk, tables and the green canopy along Block 5
+        slab(p, -1.5, 3.05, -11.2, 0, .2, 'concrete', 'b8b0a0')
+        if lod == 0:
+            for k in range(9):                                           # broken edge blocks
+                p.box(3.05, 3.2, -9.6+k*1.05, -8.75+k*1.05, -.3, .1+.05*(k % 3), 'concrete', ('a9a294', '9b9486', 'b7b0a2')[k % 3], skip='b')
+        with p.at(2.95, -11.3, 0, 90):
+            lean(p, 0, 11., 0, 4.45, 2.42, 3.05, '73a08a', 7, floor=.2, fans=3, lamps=3)
+        sinks(p, .2, 2.4, .2, 0.)
+        purifier(p, 2.9, -.02, .2)
+        kiosk_box(p, 1.35, -2.2, .2)
+        for k, y in enumerate((-9.9, -7.9)):
+            table(p, .2, y, .2, 0, 'd9772b', f'adithya-l{k+1}-', 'cfc4b2', 1.9, 4, .7)
+        # --- canopy along Block 6 on the right, benches beneath
+        slab(p, 10.65, 14.5, -9.6, -2.9, .16, 'concrete', 'a9a294')
+        with p.at(10.75, .2, 0, -90):
+            lean(p, 0.3, 9.4, 0, 3.75, 2.42, 3.05, '73a08a', 6, floor=.1, fans=2, lamps=2)
+        for k in range(3):
+            table(p, 12.7, -8.2+k*2.05, .16, 0, '8a4a2c', f'adithya-r{k+1}-', '3f3d3b', 1.9, 4, .7)
+        bush(p, 9.4, 10.6, -4.6, -.05, 300, .42)
+        bush(p, 9.6, 10.4, -6.2, -.05, 310, .36)
+        # --- kitchen yard at the back
+        with p.at(W1, D, 0, 180):
+            duct(p, 6., 2.7, 6.4); duct(p, 9.3, 2.7, 6.4)
+            gas_cage(p, 11., 13.2, -.05, 0, 5)
+            ac(p, 3.2, 2.6)
+            bulkhead(p, 2.9, 2.4); bulkhead(p, 10.2, 2.9)
+            if lod == 0:
+                for k in range(4):
+                    p.box(4.2+k*.62, 4.75+k*.62, -.55, -.12, -.05, .24+.3*(k % 2), 'paint', ('2f62a8', 'b5362b', '2f62a8', 'd9b21c')[k], skip='b')
+            tank(p, 7.6, -1.3, -.05, .6, 1.3)
+            p.block(rect2(7., -1.9, 8.2, -.7), -.5, 1.25)
+        bulkhead(p, 9.9, 2.6)
+
+
+def kiosk_box(p, x, y, z, w=2.1, d=1.5, tint='e6dcc6', base='2f7a4c'):
+    """Small prefabricated snack stand with glazed upper panels, a fridge beside it."""
+    a, b = x-w/2, x+w/2
+    p.box(a, b, y-d, y, z, z+.22, 'paint', base, skip='bt')
+    p.box(a, b, y-d, y, z+.22, z+1.15, 'paint', tint, skip='b')
+    p.box(a, b, y-d, y, z+1.95, z+2.2, 'paint', 'cfd0cb')
+    for u in (a, x-.02, b-.05):
+        for v in (y-d, y-.05):
+            p.box(u, u+.05, v, v+.05, z+1.15, z+1.95, 'metal', 'd9dbd8', skip='tb')
+    if p.lod == 0:
+        rnd = Random(int(w*70))
+        for k in range(9):
+            u = a+.12+k*(w-.3)/9
+            p.box(u, u+.14, y-d+.25, y-d+.4, z+1.15, z+1.3+.3*rnd.random(), 'paint', rnd.choice(GOODS), skip='b')
+        for u in (a+.5, b-.5):
+            poster(p, u, y-d-.006, z+.45, .42, .58, int(u*77))
+        p.sign('SNACKS', x, y-d-.01, z+2.08, w-.2, .2, 'letters', '8c2a22', 'cfd0cb')
+    p.block(rect2(a, y-d, b, y), z, z+2.2)
+    fridge(p, a-.42, y-.45, z)
+
+
+def festoon(p, a, b, sag=.5, n=12, tint='ffdf9e', lit=2):
+    """String of warm bulbs between two points."""
+    pts = [(*lerp(a[:2], b[:2], k/n), a[2]+(b[2]-a[2])*k/n-4*sag*(k/n)*(1-k/n)) for k in range(n+1)]
+    if p.lod == 0:
+        p.tube(pts, .008, 'metal', '232526', 3)
+        for x, y, z in pts[1:-1]:
+            p.lathe([(0, z-.13), (.035, z-.09), (.03, z-.03), (0, z-.01)], 'glow', tint, 6, x, y)
+    for k in range(lit):
+        x, y, z = pts[(k+1)*n//(lit+1)]
+        p.light(x, y, z-.1, 'string', tint, .5)
+
+
+def umbrella(p, x, y, z, tint='b5362b', r=1.25):
+    """Garden umbrella over a table, eight ribs with a scalloped edge."""
+    p.cyl(x, y, z, z+2.45, .022, 'metal', 'd5d8d8', 6, caps=False)
+    n = 8 if p.lod == 0 else 4
+    for k in range(n):
+        a, b = 2*pi*k/n, 2*pi*(k+1)/n
+        P0, P1 = (x+r*cos(a), y+r*sin(a), z+2.12), (x+r*cos(b), y+r*sin(b), z+2.12)
+        t = tint if k % 2 else mix(tint, 'ffffff', .75)
+        toward(p, [P0, P1, (x, y, z+2.55)], (0, 0, 1), 'fabric', t); toward(p, [P0, P1, (x, y, z+2.53)], (0, 0, -1), 'fabric', mix(t, '555555', .3))
+        if p.lod == 0:
+            m = (x+r*1.01*cos((a+b)/2), y+r*1.01*sin((a+b)/2))
+            for s in (1, -1):
+                toward(p, [P0, (*m, z+1.94), P1], (s*cos((a+b)/2), s*sin((a+b)/2), 0), 'fabric', t)
+
+
+def flat_roof(p, x0, x1, y0, y1, z, para=.6, wall='ece8dc', tint='8f8c84', cap='', tanks=()):
+    """Flat concrete roof with a parapet of its own, coping, and black water tanks."""
+    p.flat(rect2(x0, y0, x1, y1), z, 'concrete', tint)
+    if para:
+        ring = rect2(x0, y0, x1, y1).difference(rect2(x0+.18, y0+.18, x1-.18, y1-.18))
+        if p.lod < 2:
+            p.prism(ring, z, z+para, 'plaster_old', wall, top=('concrete', cap or '7a776e'))
+        else:
+            p.prism(rect2(x0, y0, x1, y1), z, z+para, 'plaster_old', wall, top=('concrete', tint))
+    for x, y in tanks:
+        if p.lod < 2:
+            p.box(x-.7, x+.7, y-.7, y+.7, z, z+.35, 'plaster_old', 'cfc9ba', skip='b'); tank(p, x, y, z+.35, .62, 1.35)
+
+
+# ---- Apoorva Mess ----
+APO = [(106.4, -174.6), (127.3, -170.4)]
+
+
+@piece('apoorva', (117., -168., -1.27), ranges=(110, 320, 1300))
+def apoorva(p, lod):
+    """On the map edit of September 2026: the annex beside Hostel ridge road. Red-framed glass front as in the January 2026 video."""
+    real(p)
+    with site(p, *APO, -.72) as s:
+        L1, D, H, white, red = 21.32, 10.45, 3.45, 'ece7da', '9c2329'
+        lo, hi = 5.3, 12.5
+        ops = [dict(x0=lo, x1=hi, z0=0, z1=3.05, fill='void'), dict(x0=14.3, x1=18.1, z0=.95, z1=2.3, fill='void'),
+               dict(x0=1.2, x1=3.9, z0=.95, z1=2.45, frame=red, glass='4d5a5d', nx=4, nz=1), dict(x0=18.95, x1=20.4, z0=0, z1=2.1, fill='door', frame='6d2a28', glass='7c4a35')]
+        p.wall((0, 0), (L1, 0), -1.4, H, 'plaster_old', white, ops)
+        p.wall((L1, 0), (L1, D), -1.4, H, 'plaster_old', white, windows(D, 3, 1.5, 1.3, 2.5, frame='6d2a28', m0=3.4) if lod == 0 else [])
+        p.wall((L1, D), (0, D), -1.4, H, 'plaster_old', white, [*windows(L1, 5, 1.6, 1.4, 2.5, fill='louvre', m0=2.6), dict(x0=.9, x1=1.9, z0=0, z1=2.1, fill='door', frame='6d2a28', glass='7c4a35')])
+        p.wall((0, D), (0, 0), -1.4, H, 'plaster_old', white, windows(D, 3, 1.4, 1.1, 2.4, frame='6d2a28') if lod == 0 else [])
+        flat_roof(p, 0, L1, 0, D, H, .75, white, tanks=((3., 7.6), (4.9, 7.6)))
+        p.block(Polygon([(0, 0), (14.3, 0), (14.3, .9), (18.1, .9), (18.1, 0), (L1, 0), (L1, D), (0, D)]), -1, H+.75)
+        for z, h, o, t in ((H+.68, .1, .06, '7d2a28'), (.0, .55, .012, '8c3b30')):    # maroon coping and dado
+            for a, b in (((0, 0), (L1, 0)), ((L1, 0), (L1, D)), ((L1, D), (0, D)), ((0, D), (0, 0))):
+                with p.along(a, b) as L:
+                    if z > 1 or lod < 2:
+                        cuts = [(0, lo), (hi, 14.3), (14.3, 18.95), (20.4, L)] if z < 1 and a == (0, 0) else [(0, L)]
+                        for u, v in cuts:
+                            p.box(u-(o if z > 1 else 0), v+(o if z > 1 else 0), -o, 0, z-.05*(z < 1), z+h, 'plaster_old', t, skip='nb')
+        # --- red framed shop front
+        y, seats = .12, 2.55
+        if lod < 2:
+            p.face([(lo, y+.05, 0), (hi, y+.05, 0), (hi, y+.05, 3.05), (lo, y+.05, 3.05)], 'glass', '6f8084')
+            posts = [lo+.05, lo+1.35, 8., 10.05, hi-1.3, hi-.05]
+            for x in posts:
+                p.box(x-.05, x+.05, y-.05, y+.05, 0, 3.05, 'paint', red, skip='nb')
+            for z in (.06, .78, 2.45, 3.0):
+                p.box(lo, 8, y-.045, y+.05, z-.05, z+.05, 'paint', red, skip='new'); p.box(10.05, hi, y-.045, y+.05, z-.05, z+.05, 'paint', red, skip='new')
+            p.box(8, 10.05, y-.045, y+.05, 2.4, 2.5, 'paint', red, skip='new'); p.box(8, 10.05, y-.045, y+.05, 2.95, 3.05, 'paint', red, skip='new')
+            for a, b in ((lo+.1, 7.95), (10.1, hi-.1)):
+                p.box(a, b, y-.02, y+.03, .1, .74, 'paint', 'c0442e', skip='new')
+            p.box(lo, hi, y-.03, y+.05, 2.5, 2.95, 'metal', '4b5052', skip='new')           # grey ventilator with a zigzag
+            if lod == 0:
+                n = 22
+                p.tube([(lo+.1+(hi-lo-.2)*k/n, y-.05, 2.58+.28*(k % 2)) for k in range(n+1)], .016, 'metal', '7d8486', 4)
+                p.box(8.2, 9.85, y-.06, y-.03, 2.3, 2.38, 'fabric', 'b81f5b')              # rail of small brass bells
+                for k in range(9):
+                    p.lathe([(0, 2.3), (.03, 2.27), (.045, 2.2), (.05, 2.18)], 'metal', 'c99a3a', 6, 8.3+k*.18, y-.08)
+            with p.at(0, y-.1, 0):
+                double_door(p, 8.06, 10.0, .02, red, '6f8084', 2.36)
+            for a, b, t in ((lo+.2, 7.9, 'The Indian'), (10.15, hi-.15, 'Kitchen')):
+                p.sign(t, (a+b)/2, y-.07, 1.75, b-a-.2, .36, 'letters', 'ffd21f', '6f8084')
+        p.box(lo-.3, hi+.3, -.14, -.02, 3.5, 4.12, 'paint', '7c1f24', skip='n')
+        p.sign('The Indian Kitchen', (lo+hi)/2, -.155, 3.9, 4.6, .32, 'letters', 'ffd21f', '7c1f24')
+        p.sign('APOORVA MESS', (lo+hi)/2, -.155, 3.62, 3.4, .2, 'letters', 'ffffff', '7c1f24')
+        # --- ledge, counter, raised veranda, ramp with a steel rail
+        p.box(-.3, L1+.3, -1., 0, 3.1, 3.2, 'concrete', 'c9c4b6', skip='n')
+        weather(p, 0, lo, 3.1, .7, 4, white, 31); weather(p, hi, 14.2, 3.1, .6, 2, white, 34); weather(p, 0, L1, H+.62, .5, 12, white, 32)
+        counter(p, 14.3, 18.1, 0.12, 'apoorva-counter', 'Apoorva Mess', 'ORDER HERE', 'Masala dosa 60  Maggi 45  Egg roll 80\nChicken fried rice 130  Lassi 50\nOpen till 1.30 am', 33, '9c2329', 2.18, 0., white)
+        slab(p, 0, L1, -2.75, 0, .12, 'floor_tile', '8c4b36', -1.6)
+        for k in range(2):                                              # steps down to the road, which falls to the east
+            a, b = (8., 17.4) if k == 0 else (11.5, 17.2)
+            slab(p, a, b, -3.1-.34*k, -2.75, -.06-.17*k, 'concrete', 'b5ab9a', -1.6)
+        p.rail([(17.6, -2.7, .12), (L1-.05, -2.7, .12)], .95, STEEL, 1.3, 2)
+        p.box(8., 10.05, -1.2, -.1, .12, .14, 'fabric', '232525', skip='b')
+        for x, sg in ((4.6, 1), (13.4, -1)):
+            pot(p, x, -.45, .12, int(x*7), .24)
+        for k, x in enumerate((1.5, 4., 12.2)):
+            table(p, x, -1.75, .12, 0, 'a3262b', f'apoorva-f{k+1}-', '2f2f30', 1.25, 4, .7)
+        for x in (3., 9., 16.):
+            tube(p, x, -.5, 3.08, 1.2)
+        for x in (.4, 13.2, 18.6):
+            bulkhead(p, x, 2.75)
+        bin_(p, 19.4, -2.3, .12)
+        # --- terrace on the east side: tables, umbrellas, chaat stand, screen for match nights, bulbs
+        X0, X1, G = L1+.95, L1+7.3, -.55
+        slab(p, L1, X1, -.6, D, G, 'paver_grey', 'a89a8a', -1.6)
+        for k in range(3):                                              # three steps from the veranda down to the terrace
+            slab(p, L1, L1+.32*(3-k), -2.75, -.62, G+.165*(k+1), 'concrete', 'b5ab9a', -1.6)
+        slab(p, L1+.96, L1+2.2, -2.75, -.6, G, 'concrete', 'a89a8a', -1.6)
+        for k, (x, y, t) in enumerate(((X0+1.6, 2.4, 'b5362b'), (X0+4.7, 2.4, 'd9a21c'), (X0+1.6, 5.6, '2f6b8a'), (X0+4.7, 5.6, 'b5362b'))):
+            umbrella(p, x, y, G, t)
+            table(p, x, y, G, 0, ('a3262b', 'e3ddcf')[k % 2], f'apoorva-t{k+1}-', 'cfc4b2', 1.25, 4, .7)
+        p.box(X0+1.4, X0+5., D-.42, D-.36, .7, 2.7, 'fabric', 'e9ebec')
+        for x in (X0+1.35, X0+5.05):
+            p.tube([(x, D-.36, G), (x, D-.36, 2.8)], .03, 'metal', '3a3d3f', 6); p.block(rect2(x-.05, D-.42, x+.05, D-.3), G, 2.8)
+        if lod < 2:
+            poles = [(X0+.3, -.35), (X1-.25, -.35), (X1-.25, D-.3), (X0+.3, D-.3)]
+            for x, y in poles[1:3]:
+                p.cyl(x, y, G-.5, 3.2, .035, 'metal', '3a3d3f', 6); p.block(rect2(x-.05, y-.05, x+.05, y+.05), G, 3.2)
+            T = [(L1, .3, 3.2), (X1-.25, -.35, 3.15), (X1-.25, D-.3, 3.15), (L1, D-.4, 3.2)]
+            for a, b in ((0, 1), (1, 2), (2, 3), (0, 2), (1, 3)):
+                festoon(p, T[a], T[b], .45, 12, lit=1)
+        chaat(p, X0+3.4, -.1, G)
+        with p.at(L1, 0, 0, 90):
+            sinks(p, 7.2, 9.6, G); purifier(p, 6.4, 0, G)
+        p.rail([(X1-.05, -.5, G), (X1-.05, D-.05, G), (L1+.3, D-.05, G)], 1., '4a4d50', 1.6, 2)
+        # --- kitchen side
+        with p.at(L1, D, 0, 180):
+            duct(p, 8., 2.6, 5.4); duct(p, 12.4, 2.6, 5.6, 0, .3)
+            gas_cage(p, 15.4, 18.2, -.6, 0, 6)
+            for x in (5.4, 20.):
+                ac(p, x, 2.7)
+            bulkhead(p, 1.4, 2.45); bulkhead(p, 14.6, 2.6)
+        # --- finger board beside the road, opposite the project bays
+        with p.at(-8.2, -3.1, 0, -4):
+            z = s.ground(-8.2, -3.1)
+            for x in (-1.05, 1.05):
+                p.cyl(x, 0, z-.4, z+2.45, .035, 'metal', 'b4552a', 6); p.block(rect2(x-.05, -.05, x+.05, .05), z-.4, z+2.4)
+            p.box(-1.12, 1.12, -.05, -.03, z+1.1, z+2.4, 'paint', 'd9722a')
+            for f in (-.051, -.029):
+                toward(p, [(-1.12, f, z+1.1), (1.12, f, z+1.1), (1.12, f, z+2.4), (-1.12, f, z+2.4)], (0, f+.04, 0), 'paint', 'd9722a')
+            p.sign('The Indian Kitchen, Manipal', 0, -.06, z+2.22, 1.9, .16, 'letters', '3a1a10', 'd9722a')
+            p.sign('APOORVA MESS', 0, -.06, z+1.82, 2.02, .4, 'letters', 'fff3df', 'd9722a')
+            p.tube([(-.8, -.065, z+1.38), (.72, -.065, z+1.38)], .022, 'paint', 'fff3df', 4)
+            p.tube([(.5, -.065, z+1.5), (.75, -.065, z+1.38), (.5, -.065, z+1.26)], .022, 'paint', 'fff3df', 4)
+            p.light(0, -.5, z+2.5, 'wall', 'ffd9a0', .5)
+        for a, b in ((-15., -9.6), (-6.8, -1.2)):
+            p.fence((a, -2.9), (b, -2.9), s.ground, 1.7)
+
+
+def chaat(p, x, y, z, w=2.2):
+    """Chaat stand: low white body, glass case on top, striped cloth roof."""
+    a, b, d = x-w/2, x+w/2, .8
+    p.box(a, b, y-d/2, y+d/2, z, z+.92, 'paint', 'e9e6dc', skip='b', top=('metal', 'c9cdce'))
+    p.box(a+.02, b-.02, y-d/2-.012, y-d/2, z+.1, z+.5, 'paint', 'c0442e', skip='nb')
+    if p.lod == 0:
+        for u in (a+.03, x, b-.03):
+            p.box(u-.012, u+.012, y-d/2+.03, y-d/2+.05, z+.92, z+1.42, 'metal', 'd5d8d8', skip='tb')
+        p.box(a, b, y-d/2+.02, y-.05, z+1.42, z+1.44, 'metal', 'd5d8d8')
+        p.box(a+.04, b-.04, y-.1, y-.06, z+.92, z+1.42, 'glass', '9fb3ba', skip='sb')
+        rnd = Random(5)
+        for k in range(6):                                              # puri heap, bowls and jars
+            u = a+.25+k*(w-.5)/5
+            p.lathe([(.1, z+.93), (.16, z+1.05), (.05, z+1.13), (0, z+1.14)], 'paint', ('d9a24a', 'c98a3a', '7d8f3a', 'e9dfc4', 'a9472c', 'd9a24a')[k], 8, u, y-.25)
+        p.sign('CHAAT  PANI PURI', x, y-d/2-.02, z+.3, w-.2, .28, 'letters', 'ffffff', 'c0442e')
+    for u in (a+.03, b-.03):
+        for v in (y-d/2+.04, y+d/2+.25):
+            p.cyl(u, v, z, z+2.2, .02, 'metal', 'b9bcbd', 5, caps=False)
+    n = 8 if p.lod == 0 else 1
+    for k in range(n):
+        u, v = a-.15+(w+.3)*k/n, a-.15+(w+.3)*(k+1)/n
+        t = ('c0442e', 'f0e6cf')[k % 2]
+        q = [(u, y-d/2-.55, z+2.1), (v, y-d/2-.55, z+2.1), (v, y+d/2+.3, z+2.5), (u, y+d/2+.3, z+2.5)]
+        toward(p, q, (0, 0, 1), 'fabric', t); toward(p, [(i, j, h-.01) for i, j, h in q], (0, 0, -1), 'fabric', mix(t, '555555', .25))
+        toward(p, [(u, y-d/2-.55, z+1.92), (v, y-d/2-.55, z+1.92), (v, y-d/2-.55, z+2.1), (u, y-d/2-.55, z+2.1)], (0, -1, 0), 'fabric', t)
+    p.light(x, y-.3, z+2., 'string', 'ffe6bd', .7)
+    p.block(rect2(a, y-d/2, b, y+d/2), z, z+1.4)
+    p.spot('apoorva-chaat', 'shop', x, y-d/2-.65, z, 90, label='Chaat counter')
+
+
+def veranda(p, x0, x1, d, z0, z1, n, post='round', tint='ecdfae', dado='7a4a34', floor=.15, tiles='6f4634', ground=-.05, tile='8c4b36', skip=()):
+    """Tiled lean-to over a raised floor along a wall: wall height z1 falling to z0 at depth d, on n columns."""
+    k = (z1-z0)/d
+    ye, ze = -d-.55, z0-.55*k
+    m = 3 if p.lod == 0 else 1
+    f = lambda t: (ye*(1-t), ze+(z1-ze)*t)
+    for i in range(m):
+        (u, h), (v, g) = f(i/m), f((i+1)/m)
+        toward(p, [(x0-.3, u, h), (x1+.3, u, h), (x1+.3, v, g), (x0-.3, v, g)], (0, 0, 1), 'clay_tile', mix(tiles, '8f5a42', .25*(i % 2)))
+    if p.lod < 2:
+        toward(p, [(x0-.3, ye, ze-.08), (x1+.3, ye, ze-.08), (x1+.3, 0, z1-.08), (x0-.3, 0, z1-.08)], (0, 0, -1), 'wood', '6b5140')
+        p.box(x0-.3, x1+.3, ye-.03, ye, ze-.16, ze+.02, 'wood', '6d4a38')
+        for x, sx in ((x0-.3, -1), (x1+.3, 1)):
+            toward(p, [(x, ye, ze-.12), (x, 0, z1-.12), (x, 0, z1+.01), (x, ye, ze+.01)], (sx, 0, 0), 'wood', '6d4a38')
+        p.box(x0, x1, -d-.09, -d+.09, z0-.28, z0-.1, 'plaster_old', tint)
+        for i in range(n):
+            x = x0+.16+(x1-x0-.32)*i/(n-1)
+            if i in skip:
+                continue
+            if post == 'round':
+                p.cyl(x, -d, floor, floor+.95, .15, 'plaster_old', dado, 12 if p.lod == 0 else 6, caps=False)
+                p.cyl(x, -d, floor+.95, z0-.28, .145, 'plaster_old', tint, 12 if p.lod == 0 else 6, caps=False)
+            else:
+                p.box(x-.16, x+.16, -d-.16, -d+.16, floor, floor+.95, 'plaster_old', dado, skip='tb')
+                p.box(x-.15, x+.15, -d-.15, -d+.15, floor+.95, z0-.28, 'plaster_old', tint, skip='tb')
+            p.block(rect2(x-.15, -d-.15, x+.15, -d+.15), floor, z0-.2)
+            if p.lod == 0:
+                p.box(x-.05, x+.05, -d, 0, z0-.12+.0, z0-.04, 'wood', '5d4333', skip='ns')
+    else:
+        p.box(x0, x1, -d-.1, -d+.1, floor, z0-.1, 'plaster_old', mix(tint, '555555', .35), skip='tb')
+    slab(p, x0-.1, x1+.1, -d-.35, 0, floor, 'floor_tile', tile, ground-.4)
+
+
+def mess_board(p, x, y, z, name, w=2.3, h=.62, tint='7b2a24'):
+    """Maroon name board with a white edge, as on Ashraya Mess in the 2018 photo."""
+    p.box(x-w/2-.04, x+w/2+.04, y-.05, y, z-h/2-.04, z+h/2+.04, 'paint', 'efe9dc', skip='n')
+    p.box(x-w/2, x+w/2, y-.07, y-.05, z-h/2, z+h/2, 'paint', tint, skip='n')
+    p.sign(name, x, y-.085, z+h*.16, w-.3, h*.42, 'letters', 'ffffff', tint)
+    p.sign('MESS', x, y-.085, z-h*.28, w*.45, h*.3, 'letters', 'ffffff', tint)
+
+
+# ---- Ashraya Mess ----
+@piece('ashraya', (47.4, 103.9, 0.), ranges=(110, 320, 1300))
+def ashraya(p, lod):
+    """Between Blocks 3 and 4, seen from their gate as in the 2018 photo: cream wall, red tiles, maroon board, open veranda."""
+    real(p)
+    with site(p, (31.9, 116.1), (40.8, 85.3), 0.) as s:
+        L1, D, F, E, cream, dado = 32.06, 23., 12.2, 4.3, 'efe3c4', '7b2f28'
+        hatch = (15.2, 18.6)
+        ops = [dict(x0=hatch[0], x1=hatch[1], z0=1.1, z1=2.45, fill='void'), dict(x0=11.4, x1=13.2, z0=.15, z1=2.35, fill='void'),
+               *(dict(x0=x, x1=x+1.7, z0=1.05, z1=2.4, frame='6b3a2c', glass='454f50', nx=4, nz=2) for x in (1.2, 4.6, 7.6, 20.4, 23.4, 27., 29.6)),
+               dict(x0=14., x1=15.6, z0=3.42, z1=3.95, frame='6b3a2c', glass='8d9a92', nx=3, nz=1)]
+        p.wall((0, 0), (L1, 0), -.8, E, 'plaster_old', cream, ops)
+        side = lambda L: [*windows(L, 5, 1.6, 1.2, 2.5, frame='6b3a2c', nx=3, nz=2)] if lod == 0 else []
+        p.wall((L1, 0), (L1, D), -2., E, 'plaster_old', cream, side(D))
+        p.wall((0, D), (0, 0), -2., E, 'plaster_old', cream, side(D))
+        p.wall((L1, D), (0, D), -.8, E-.7, 'plaster_old', cream, [dict(x0=3.4, x1=4.5, z0=0, z1=2.15, fill='door', frame='5a4034', glass='6b4a38'), *(dict(x0=x, x1=x+1.8, z0=1.4, z1=2.6, fill='louvre', frame='7d6a58') for x in (7., 11., 15., 19., 24.))])
+        gable(p, 0, L1, 0, F, E, 2.7, .6, .3, '7a4632', cream, patches=22, seed=71)
+        flat_roof(p, 0, L1, F, D, E-.7, .7, cream, tanks=((5., 19.6), (6.8, 19.6), (8.6, 19.6)))
+        p.block(Polygon([(0, 0), (hatch[0], 0), (hatch[0], .9), (hatch[1], .9), (hatch[1], 0), (L1, 0), (L1, D), (0, D)]), -2, E)
+        p.block(rect2(0, F*.2, L1, F*.8), E, E+1.6)
+        for a, b in (((0, 0), (L1, 0)), ((L1, 0), (L1, D)), ((0, D), (0, 0))):
+            if lod < 2:
+                with p.along(a, b) as L:
+                    for u, v in ((0, 11.4), (13.2, L)) if a == (0, 0) else ((0, L),):
+                        p.box(u, v, -.015, 0, -.3, .85, 'plaster_old', dado, skip='nb')
+        weather(p, 0, L1, E-.12, 1., 14, cream, 51)
+        veranda(p, 3.9, 23.4, 2.7, 2.62, 3.2, 8, 'square', cream, dado, .15, '7a4632')
+        p.sign('ASHRAYA', 12.3, -3.29, 2.42, 1.9, .2, 'letters', '1e1a18', '6d4a38')
+        mess_board(p, 14.8, -.03, 3.02+.92, 'ASHRAYA', 1.9, .56)
+        double_door(p, 11.4, 13.2, .16, '6b3a2c', '3b3f3e', 2.17)
+        counter(p, *hatch, .15, 'ashraya-counter', 'Ashraya Mess', 'TAKE AWAY', 'Chapati 12  Egg curry 60\nVeg thali 80  Chicken curry 90', 52, '7b2f28', 2.3, 0., cream)
+        if lod == 0:                                                    # griddle with fresh chapatis on the sill
+            p.box(hatch[0]+1.6, hatch[0]+2.5, .05, .6, 1.1, 1.18, 'metal', '2c2d2f', skip='b')
+            for k in range(3):
+                p.cyl(hatch[0]+1.78+k*.27, .32, 1.18, 1.19, .12, 'paint', ('e8cf9c', 'dfc08a', 'ead5a8')[k], 10)
+        sinks(p, 20.2, 23., .15, 0., 'e8e2d2'); purifier(p, 19.4, 0, .15)
+        for k, x in enumerate((5.6, 8.6)):
+            table(p, x, -1.35, .15, 0, 'e3dcca', f'ashraya-v{k+1}-', '4a4745', 1.9, 4, .7)
+        for x in (5.6, 12.3, 17., 21.5):
+            tube(p, x, -1.3, 2.75, 1.2)
+            fan(p, x+1.6, -1.4, 2.85, .2)
+        for a, b, z in ((3.95, 11.1, 0), (13.5, 23.3, 0)):              # step along the edge
+            p.box(a, b, -3.4, -3.04, -.4, .02, 'concrete', 'a49c8c', skip='nb')
+        # --- small white gable shelter in the yard, neem trees' planters, benches
+        shelter(p, 12.4, -10.6, 3.2, 3.4, 'e9ebea')
+        for k in range(2):
+            slab_bench(p, 13.2+k*4.2, 16.6+k*4.2, -6.3, -.05, f'ashraya-b{k+1}')
+        for x, y in ((11.2, -5.4), (19.8, -9.2)):
+            planter(p, x, y, -.05, int(x*3))
+        for x in (6., 13.4, 22.6):
+            bulkhead(p, x, 3.62)
+        with p.at(L1, D, 0, 180):
+            duct(p, 9., 2.7, 5.9, 0, .3); duct(p, 13.2, 2.7, 5.9); duct(p, 17.2, 2.7, 5.9)
+            gas_cage(p, 25.4, 28.8, s.ground(L1-27, D+.6)+.02, 0, 7)
+            for x in (21.6, 30.4):
+                ac(p, x, 2.7)
+            bulkhead(p, 4., 2.5); bulkhead(p, 22., 2.8)
+
+
+def shelter(p, x, y, w, d, tint):
+    """Free-standing sheet-metal gable shelter on four posts, open on all sides."""
+    for u in (x-w/2, x+w/2):
+        for v in (y-d/2, y+d/2):
+            p.cyl(u, v, -.5, 2.3, .045, 'metal', '8d9396', 6, caps=False); p.block(rect2(u-.06, v-.06, u+.06, v+.06), -.5, 2.3)
+    for s in (-1, 1):
+        q = [(x+s*(w/2+.35), y-d/2-.3, 2.2), (x+s*(w/2+.35), y+d/2+.3, 2.2), (x, y+d/2+.3, 3.), (x, y-d/2-.3, 3.)]
+        toward(p, q, (0, 0, 1), 'sheet_metal', tint); toward(p, [(a, b, c-.02) for a, b, c in q], (0, 0, -1), 'sheet_metal', mix(tint, '4a4d4e', .35))
+    for v, n in ((y-d/2-.3, -1), (y+d/2+.3, 1)):
+        for f in (1, -1):
+            toward(p, [(x-w/2-.35, v, 2.2), (x+w/2+.35, v, 2.2), (x, v, 3.)], (0, n*f, 0), 'sheet_metal', mix(tint, 'c9cccb', .4))
+
+
+def planter(p, x, y, z, seed, r=.75):
+    """Low round planter wall to sit on, with a bush."""
+    p.lathe([(r, z-.3), (r, z+.42), (r-.14, z+.42), (r-.14, z+.3), (0, z+.3)], 'plaster_old', 'd9cdb0', 16 if p.lod == 0 else 8, x, y)
+    shrub(p, x, y, z+.3, r*.7, seed, '4a6a35')
+    p.block(Point(x, y).buffer(r, quad_segs=3), z-.3, z+.42)
+
+
+# ---- Ananya Mess ----
+@piece('ananya', (12.8, 222.5, 6.6), ranges=(110, 320, 1300))
+def ananya(p, lod):
+    """Between Blocks 1 and 2, only the middle of its long front shows from their gate. No photo exists: estimated from Ashraya and Adithya."""
+    real(p)
+    with site(p, (1.2, 241.0), (9.7, 200.9), 6.6) as s:
+        L1, D, E, white, dado = 41., 15., 4.0, 'eee8d8', '6f7f5a'
+        hatch = (24.4, 27.8)
+        ops = [dict(x0=hatch[0], x1=hatch[1], z0=1.1, z1=2.45, fill='void'), dict(x0=20.6, x1=22.4, z0=.15, z1=2.35, fill='void'),
+               *(dict(x0=x, x1=x+1.5, z0=1., z1=2.4, frame='4d5d44', glass='4a5654', nx=3, nz=2) for x in (1.5, 5.5, 9., 13.2, 16., 18.4, 29., 32.6, 36.6))]
+        p.wall((0, 0), (L1, 0), -1.2, E, 'plaster_old', white, ops)
+        side = lambda L, n: [*windows(L, n, 1.5, 1., 2.4, frame='4d5d44', nx=3, nz=2)] if lod == 0 else []
+        p.wall((L1, 0), (L1, D), -1.2, E, 'plaster_old', white, side(D, 4))
+        p.wall((0, D), (0, 0), -1.2, E, 'plaster_old', white, side(D, 4))
+        p.wall((L1, D), (0, D), -1.8, E, 'plaster_old', white, [dict(x0=5., x1=6.1, z0=0, z1=2.15, fill='door', frame='5a4034', glass='6b4a38'), *(dict(x0=x, x1=x+1.8, z0=1.2, z1=2.5, fill='louvre', frame='7d8570') for x in (9., 13., 17., 22., 27., 32., 36.5))])
+        with p.at(0, 0):                                                # three hipped halls in a row
+            for a, b, r in ((0, 13.4, 2.5), (13.4, 29.4, 3.1), (29.4, L1, 2.5)):
+                gable(p, a, b, 0, D, E+(.45 if r > 3 else 0), r, .6, .25 if r > 3 else -.02, '6b3f2f', white, patches=12, seed=int(a)+80)
+        p.box(13.4, 29.4, -.012, 0, E-.02, E+.46, 'plaster_old', white, skip='nb'); p.box(13.4, 29.4, D, D+.012, E-.02, E+.46, 'plaster_old', white, skip='sb')
+        for x, sx in ((13.4, -1), (29.4, 1)):
+            toward(p, [(x, 0, E-.02), (x, D, E-.02), (x, D, E+.46), (x, 0, E+.46)], (sx, 0, 0), 'plaster_old', white)
+        p.block(Polygon([(0, 0), (hatch[0], 0), (hatch[0], .9), (hatch[1], .9), (hatch[1], 0), (L1, 0), (L1, D), (0, D)]), -2, E)
+        p.block(rect2(0, D*.2, L1, D*.8), E, E+1.7)
+        if lod < 2:
+            for a, b in (((0, 0), (L1, 0)), ((L1, 0), (L1, D)), ((0, D), (0, 0))):
+                with p.along(a, b) as L:
+                    for u, v in ((0, 20.6), (22.4, L)) if a == (0, 0) else ((0, L),):
+                        p.box(u, v, -.015, 0, -.3, .85, 'plaster_old', dado, skip='nb')
+        veranda(p, 12.5, 30.5, 2.5, 2.6, 3.25, 7, 'round', 'efe3b4', '7a4a34', .15, '6b3f2f', tile='a45a42')
+        weather(p, 12, 31, E+.3, .7, 9, white, 81)
+        mess_board(p, 21.5, -.03, 3.92, 'ANANYA', 2.1, .56, '4d6a3c')
+        double_door(p, 20.6, 22.4, .16, '4d5d44', '3b3f3e', 2.17)
+        counter(p, *hatch, .15, 'ananya-counter', 'Ananya Mess', 'PURE VEG', 'Idli 30  Curd rice 45\nVeg thali 75  Filter coffee 20', 82, '4d6a3c', 2.3, 0., white, 'stone')
+        sinks(p, 28.4, 30.3, .15, 0., 'cfdcc4'); purifier(p, 23.6, 0, .15)
+        # stone benches along the veranda wall, tulsi pedestal and a hedge in the yard
+        slab_bench(p, 12.9, 17.7, -.35, .15, 'ananya-w1', 'a9a090')
+        slab_bench(p, 17.9, 20.3, -.35, .15, 'ananya-w2', 'a9a090')
+        for k, x in enumerate((14.2, 17.)):
+            table(p, x, -1.5, .15, 0, '3f7d5a', f'ananya-v{k+1}-', 'e2ddd0', 1.25, 4, .7)
+        for x in (14., 18., 22., 26., 29.4):
+            tube(p, x, -1.2, 2.72, 1.2)
+        with p.at(17.4, -6.4):
+            p.box(-.55, .55, -.55, .55, -.4, .12, 'granite', 'b9b3a8', skip='b'); p.box(-.3, .3, -.3, .3, .12, .85, 'plaster', 'd9772b', skip='b'); p.box(-.38, .38, -.38, .38, .85, .97, 'plaster', 'e9d9b0')
+            shrub(p, 0, 0, .95, .3, 83, '4f7038'); p.block(rect2(-.55, -.55, .55, .55), -.4, 1.)
+        for a, b in ((12.8, 18.6), (24.6, 30.)):
+            hedge(p, a, b, -4.7, -.05, 84+int(a))
+        for k in range(2):
+            slab_bench(p, 24.8+k*2.6, 27.+k*2.6, -7.2, -.05, f'ananya-b{k+1}', 'a9a090')
+        for x in (20., 23.):
+            pot(p, x, -2.2, .15, int(x), .25)
+        for x in (12.9, 21.5, 30.1):
+            bulkhead(p, x, 3.5)
+        with p.at(L1, D, 0, 180):
+            g = lambda x: s.ground(L1-x, D+.6)+.02
+            duct(p, 11.4, 2.8, 6.4, 0, .28); duct(p, 15.4, 2.8, 6.4, 0, .28)
+            gas_cage(p, 19.4, 21.6, g(20.5), 0, 4)
+            tank(p, 25., -1.2, g(25), .75, 1.7); p.block(rect2(24.3, -1.9, 25.7, -.5), -2, g(25)+1.7)
+            bulkhead(p, 7., 2.5); bulkhead(p, 24., 2.9)
+
+
+def hedge(p, x0, x1, y, z, seed, h=.7, w=.55):
+    """Clipped hedge: a solid core with loose leaves."""
+    p.box(x0, x1, y-w/2, y+w/2, z-.1, z+h, 'grass', '3d5a2c', skip='b')
+    if p.lod == 0:
+        for k in range(int((x1-x0)/.5)):
+            shrub(p, x0+.25+k*.5, y, z+h*.35, .36, seed*50+k, '46682f', 16)
+    p.block(rect2(x0, y-w/2, x1, y+w/2), z-.1, z+h)
+
+
+# ---- Annapoorna Mess ----
+@piece('annapoorna', (209.6, -425.5, -3.69), ranges=(110, 340, 1400))
+def annapoorna(p, lod):
+    """Two storeys beside Block 9, front to the west. No photo exists: banded like Block 9, with a deep serving canopy."""
+    real(p)
+    with site(p, (199.0, -407.6), (207.3, -446.1), -3.69) as s:
+        L1, D, F, H, cream, band = 39.38, 13.05, 3.75, 7.5, 'ece0bd', '8a4632'
+        h1, h2 = (12.4, 16.), (17.4, 21.)
+        door = (23.4, 26.)
+        low = [dict(x0=a, x1=b, z0=1.1, z1=2.5, fill='void') for a, b in (h1, h2)]+[dict(x0=door[0], x1=door[1], z0=.15, z1=2.6, fill='void')]
+        low += [dict(x0=x, x1=x+2., z0=1., z1=2.6, frame='6b4636', glass='49565a', nx=3, nz=2) for x in (1.6, 5.2, 8.8, 28., 31.8, 35.6)]
+        up = [dict(x0=x, x1=x+2.7, z0=F+1., z1=F+2.7, frame='6b4636', glass='4c5a5e', nx=4, nz=2) for x in (1.1, 4.9, 8.7, 12.5, 16.3, 20.1, 23.9, 27.7, 31.5, 35.3)]
+        p.wall((0, 0), (L1, 0), -.7, H, 'plaster_old', cream, low+up)
+        back = [dict(x0=x, x1=x+1.8, z0=1.3, z1=2.6, fill='louvre', frame='6d5a4c') for x in (3., 7., 11., 15., 27., 34.)]+[dict(x0=x, x1=x+2.4, z0=F+1., z1=F+2.6, frame='6b4636', glass='4c5a5e', nx=3, nz=2) for x in (2.6, 7.6, 12.6, 17.6, 26.6, 31.6)]
+        p.wall((L1, D), (0, D), -.7, H, 'plaster_old', cream, [*back, dict(x0=22., x1=23.3, z0=0, z1=2.2, fill='door', frame='5a4034', glass='6b4a38')])
+        for a, b in (((L1, 0), (L1, D)), ((0, D), (0, 0))):
+            p.wall(a, b, -.7, H, 'plaster_old', cream, [dict(o, z0=o['z0']+z, z1=o['z1']+z) for z in (0, F) for o in windows(D, 3, 1.8, 1., 2.5, frame='6b4636', nx=3, nz=2)] if lod == 0 else [])
+        flat_roof(p, 0, L1, 0, D, H, .9, cream, tanks=((4., 9.8), (6., 9.8), (8., 9.8), (31., 9.8)))
+        p.block(Polygon([(0, 0), (h1[0], 0), (h1[0], .9), (h1[1], .9), (h1[1], 0), (h2[0], 0), (h2[0], .9), (h2[1], .9), (h2[1], 0), (L1, 0), (L1, D), (0, D)]), -1, H+.9)
+        # floor bands, ledges over the windows, fins between the upper bays
+        for a, b in (((0, 0), (L1, 0)), ((L1, 0), (L1, D)), ((L1, D), (0, D)), ((0, D), (0, 0))):
+            with p.along(a, b) as L:
+                for z0, z1, o, t in ((F-.1, F+.35, .05, band), (H-.05, H+.3, .05, band), (H+.82, H+.95, .08, 'cfc6b0')):
+                    p.box(-o, L+o, -o, 0, z0, z1, 'plaster_old', t, skip='n')
+                if lod < 2:
+                    p.box(0, L, -.6, 0, F+2.75, F+2.83, 'concrete', 'c9bfa6', skip='n')
+                    if a != (0, 0):
+                        p.box(0, L, -.6, 0, 2.7, 2.78, 'concrete', 'c9bfa6', skip='n')
+                    weather(p, 0, L, F+.98, .55, int(L/3), cream, 90+int(L)); weather(p, 0, L, H+.8, .5, int(L/3), cream, 95+int(L)); weather(p, 0, L, F-.12, .8, int(L/4), cream, 99+int(L))
+        if lod < 2:
+            for k in range(11):
+                x = .55+3.8*k if k < 10 else L1-.5
+                p.box(x-.11, x+.11, -.45, 0, F+.35, F+2.75, 'plaster_old', 'e2d3a8', skip='n')
+        # --- deep canopy on brown columns along the serving front
+        C0, C1, dep = 8.4, 30.4, 3.6
+        p.box(C0, C1, -dep, 0, 3.05, 3.3, 'concrete', 'ddd2b4', skip='n')
+        p.box(C0-.04, C1+.04, -dep-.04, -dep+.02, 2.95, 3.42, 'plaster_old', band)
+        for x in (C0+.4, C0+5.7, C0+11, C0+16.3, C1-.4):
+            p.box(x-.2, x+.2, -dep+.2, -dep+.6, -.3, 3.05, 'plaster_old', '9a5a3c', skip='tb'); p.block(rect2(x-.2, -dep+.2, x+.2, -dep+.6), -.3, 3.05)
+        slab(p, C0-.2, C1+.2, -dep-.3, 0, .15, 'floor_tile', 'b06a4a')
+        mess = 'ANNAPOORNA MESS'
+        p.box(14.2, 24.6, -dep-.1, -dep-.04, 3.44, 4.14, 'paint', '6d2f22', skip=''); p.sign(mess, 19.4, -dep-.115, 3.79, 9.6, .5, 'letters', 'ffe9b8', '6d2f22')
+        toward(p, [(14.2, -dep-.039, 3.44), (24.6, -dep-.039, 3.44), (24.6, -dep-.039, 4.14), (14.2, -dep-.039, 4.14)], (0, 1, 0), 'paint', '55281f')
+        counter(p, *h1, .15, 'annapoorna-counter', 'Annapoorna Mess', 'SOUTH INDIAN', 'Set dosa 45  Goli baje 40\nBisi bele bath 60  Coffee 20', 101, '8a4632', 2.35, 0., cream)
+        counter(p, *h2, .15, 'annapoorna-counter-2', 'Annapoorna Mess, north Indian side', 'NORTH INDIAN', 'Roti sabzi 60  Rajma rice 75\nParatha 40  Paneer 110', 102, '8a4632', 2.35, 0., cream)
+        double_door(p, *door, .16, '6b4636', '49565a', 2.42)
+        for x in (10.8, 16.7, 22.2, 28.):
+            tube(p, x, -1.6, 3.02, 1.2)
+        sinks(p, 26.6, 30., .15, 0., 'd8d3c0'); purifier(p, 22.4, 0, .15)
+        # --- outside stair to the upper hall at the south end
+        n = 22
+        run, rise = .29, F/n
+        with p.at(L1, 0, 0):
+            W2 = 1.7
+            p.stairs(.05, W2, .9, 0., n, rise, run, 'concrete', 'a89f8c', collide=True)
+            yt = .9+n*run
+            p.box(.0, W2+.05, yt, yt+2.2, F-.2, F, 'concrete', 'b5ab95'); p.walk([(0, yt), (W2+.05, yt), (W2+.05, yt+2.2), (0, yt+2.2)], F); p.block(rect2(0, yt, W2+.05, yt+2.2), F-.2, F-.04)
+            for u, v in ((.2, yt+2.), (W2-.1, yt+.2), (W2-.1, yt+2.)):
+                p.box(u-.12, u+.12, v-.12, v+.12, -.5, F-.2, 'plaster_old', cream, skip='tb'); p.block(rect2(u-.12, v-.12, u+.12, v+.12), -.5, F-.2)
+            p.block(Polygon([(.05, .9+n*run*.55), (W2, .9+n*run*.55), (W2, yt), (.05, yt)]), -.5, F*.5)
+            p.rail([(W2-.03, .9, 0), (W2-.03, yt, F), (W2-.03, yt+2.15, F), (.05, yt+2.15, F)], 1., '6b4636', 1.5, 3 if lod == 0 else 0)
+            with p.at(0, 0, 0, 90):
+                double_door(p, yt+.35, yt+1.65, F+.01, '6b4636', '49565a', 2.1)
+        # --- yard: long stone tables under two sheet canopies, benches, cycle rail
+        for j, (x0, x1) in enumerate(((1., 7.4), (31.6, 38.4))):
+            with p.at(0, 0):
+                lean(p, x0, x1, -5.4, -.65, 2.35, 2.62, 'b9b5a4', 4, '7a4a34', 0, .16, 2, 2)
+                slab(p, x0-.2, x1+.2, -5.5, -.1, .02, 'concrete', 'a79d8b')
+                for k in range(3):
+                    table(p, x0+1.3+k*2., -2.7, .02, 90, 'c8b28a', f'annapoorna-{"ab"[j]}{k+1}-', '4a4745', 2.3, 6, .72)
+        p.box(26.6, 30.2, -5.9, -5.86, .7, .74, 'metal', '7d8385')
+        for k in range(7):
+            x = 26.8+k*.55
+            p.tube([(x, -6.3, 0), (x, -6.3, .7), (x, -5.5, .7), (x, -5.5, 0)], .022, 'metal', '7d8385', 5)
+        p.block(rect2(26.6, -6.32, 30.2, -5.48), 0, .72)
+        for x in (9.4, 24.2):
+            planter(p, x, -5.4, -.05, int(x*4))
+        for x in (3., 20., 36.):
+            bulkhead(p, x, F+.6)
+        bin_(p, 30.9, -3.2, .0); bin_(p, 8., -4.4, -.03)
+        with p.at(L1, D, 0, 180):
+            for x in (8., 12., 16.):
+                duct(p, x, 2.8, H+1.5, 0, .27)
+            gas_cage(p, 28.6, 33.2, -.05, 0, 9)
+            for x in (4.4, 25.2):
+                ac(p, x, 2.9); ac(p, x, F+2.9)
+            bulkhead(p, 22.6, 2.55); bulkhead(p, 34.6, 2.8)
+            tin_roof(p, 5.6, 21., -2.6, -.0, 2.45, 2.75, '9aa39c', 5, '6b6f70', -.05)
+
+
+# ---- Sindhi Mess ----
+@piece('sindhi', (140.1, -19.7, -8.77), ranges=(90, 260, 900))
+def sindhi(p, lod):
+    """A small old house by the forest path: mustard walls and red plastic chairs as in the 2022 video, outside estimated."""
+    real(p)
+    with site(p, (136.2, -13.9), (138.3, -26.4), -8.77) as s:
+        L1, D, E, must, wood = 12.68, 5.77, 3., 'dcb466', '5d4030'
+        hatch = (7.7, 9.9)
+        ops = [dict(x0=hatch[0], x1=hatch[1], z0=1.2, z1=2.35, fill='void'), dict(x0=5., x1=6.1, z0=.25, z1=2.3, fill='void'),
+               *(dict(x0=x, x1=x+1.1, z0=1.1, z1=2.2, frame=wood, glass='3f4644', nx=2, nz=2) for x in (1.1, 3.1, 10.8))]
+        p.wall((0, 0), (L1, 0), -.7, E, 'plaster_old', must, ops)
+        p.wall((L1, 0), (L1, D), -.7, E, 'plaster_old', must, [dict(x0=2.3, x1=3.4, z0=1.1, z1=2.2, frame=wood, glass='3f4644', nx=2, nz=2)])
+        p.wall((L1, D), (0, D), -.7, E, 'plaster_old', must, [dict(x0=2.2, x1=3.1, z0=.2, z1=2.2, fill='door', frame=wood, glass='6b4a38'), *(dict(x0=x, x1=x+1., z0=1.2, z1=2.1, fill='louvre', frame=wood) for x in (5., 8.8))])
+        p.wall((0, D), (0, 0), -.7, E, 'plaster_old', must, [dict(x0=2.3, x1=3.4, z0=1.1, z1=2.2, frame=wood, glass='3f4644', nx=2, nz=2)])
+        gable(p, 0, L1, 0, D, E, 1.95, .7, .55, '6a4433', must, patches=26, seed=111, fascia='5d4030')
+        p.block(Polygon([(0, 0), (hatch[0], 0), (hatch[0], .9), (hatch[1], .9), (hatch[1], 0), (L1, 0), (L1, D), (0, D)]), -1, E)
+        p.block(rect2(0, D*.25, L1, D*.75), E, E+1.1)
+        if lod < 2:
+            for a, b in (((0, 0), (L1, 0)), ((L1, 0), (L1, D)), ((L1, D), (0, D)), ((0, D), (0, 0))):
+                with p.along(a, b) as L:
+                    for u, v in ((0, 5.), (6.1, L)) if a == (0, 0) else ((0, 2.2), (3.1, L)) if a == (L1, D) else ((0, L),):
+                        p.box(u, v, -.02, 0, -.3, .75, 'plaster_old', '7a2e24', skip='nb')
+            for x in (1.1, 3.1, 10.8):
+                bars(p, x, x+1.1, 1.1, 2.2)
+        veranda(p, .2, L1-.2, 2.1, 2.15, 2.62, 6, 'square', 'e9d6a2', '7a2e24', .2, '6a4433', tile='7d3b2c')
+        # open plank door with a string of brass bells, framed menu, price board
+        double_door(p, 5., 6.1, .21, wood, '6b4a38', 2.08)
+        if lod == 0:
+            p.tube([(5., -.04, 2.42), (5.3, -.07, 2.34), (5.8, -.07, 2.34), (6.1, -.04, 2.42)], .012, 'metal', 'c99a3a', 4)
+            for k in range(5):
+                p.lathe([(0, 2.34), (.025, 2.31), (.035, 2.25)], 'metal', 'c99a3a', 6, 5.12+k*.215, -.07)
+            p.box(6.45, 7.05, -.05, -.01, 1.25, 2.05, 'paint', '3f7a4a', skip='n'); poster(p, 6.75, -.055, 1.31, .5, .68, 112)
+        counter(p, *hatch, .2, 'sindhi-counter', 'Sindhi Mess', 'SINDHI MESS', 'Dal pakwan 60  Kadhi rice 80\nChapati 10  Lassi 25', 113, '7a2e24', 2.15, 0., must, 'stone')
+        p.box(4.2, 7.1, -2.78, -2.74, 2.02, 2.42, 'wood', '8a5a34'); p.sign('SINDHI MESS', 5.65, -2.8, 2.24, 2.6, .24, 'painted', 'f6e7bd', '8a5a34'); p.sign('Closed on Sundays', 5.65, -2.8, 2.09, 1.6, .09, 'painted', 'f6e7bd', '8a5a34')
+        for k, x in enumerate((1.5, 3.8)):
+            table(p, x, -1.25, .2, 0, 'b3222a', f'sindhi-v{k+1}-', 'f1efe9', 1.2, 4, .65)
+        for k, (x, y, d) in enumerate(((2.2, -4.7, 12), (5.6, -5., -6), (8.8, -4.6, 5))):
+            table(p, x, y, -.05, d, 'b3222a', f'sindhi-y{k+1}-', 'f1efe9', 1.2, 4, .65)
+        tube(p, 3.6, -1.1, 2.28, 1.2); tube(p, 8.8, -1.1, 2.28, .6)
+        sinks(p, 10.9, 12.2, .2, 0., 'e4dcc6')
+        with p.at(L1, 0, 0, 90):                                        # drum of water and firewood at the south gable
+            p.cyl(1.2, -.5, -.1, .85, .29, 'paint', '2f62a8', 14); p.block(rect2(.9, -.8, 1.5, -.2), -.1, .85)
+            if lod == 0:
+                rnd = Random(114)
+                for r in range(4):
+                    for k in range(9-r):
+                        x = 3.7+k*.17+r*.085
+                        p.tube([(x, -.75-.1*rnd.random(), .05+r*.15), (x, -.1, .05+r*.15)], .078, 'wood', ('8a6a4c', '6f5440', '9a7a58')[rnd.randrange(3)], 6)
+            p.block(rect2(3.6, -.85, 5.3, -.05), -.1, .65)
+        with p.at(L1, D, 0, 180):
+            duct(p, 6.9, 2.2, 5.3, 0, .2); gas_cage(p, 9.9, 11.9, -.05, 0, 3)
+            bulkhead(p, 1.6, 2.3)
+        for x, y, k in ((-.9, -1.6, 1), (13.6, -1.4, 2), (-.8, 2.6, 3)):
+            bush(p, x-.5, x+.5, y, -.05, 120+10*k, .5)
+        bulkhead(p, 7.1, 2.5)

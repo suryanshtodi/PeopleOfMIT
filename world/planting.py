@@ -55,11 +55,11 @@ class Field:
                         return False
         return True
 
-    def put(self, kind, x, y, gap=0., layer='tree', scale=None, yaw=None, white=False):
+    def put(self, kind, x, y, gap=0., layer='tree', scale=None, yaw=None, white=False, up=0.):
         s = scale if scale is not None else float(np.clip(self.rng.normal(1, .16), .66, 1.42))
         yaw = float(self.rng.uniform(0, 360)) if yaw is None else yaw
         tint = int(self.rng.integers(200, 256) if white else self.rng.integers(0, 200))
-        self.rows[kind].append((round(x, 2), round(y, 2), round(self.z(x, y)-.04, 2), round(yaw % 360), round(s, 2), tint))
+        self.rows[kind].append((round(x, 2), round(y, 2), round(self.z(x, y)-.04+up, 2), round(yaw % 360), round(s, 2), tint))
         self.cells.setdefault((int(x//10), int(y//10), layer), []).append((x, y, gap))
 
     def pick(self, mix):
@@ -92,9 +92,9 @@ def forbidden():
     """(for trees, for shrubs, for hedges): paving, footprints with a margin, forecourts, courts and modelled steps."""
     P = roads.paving()
     paved = sh.union_all([P['asphalt']]+[g for k, g in P.items() if k != 'asphalt'])
-    solid = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] > 0])
+    solid = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] > 0]+[y[0] for y in place.YARDS.values() if y[2] == 'floor'])
     courts = sh.union_all([b['poly'] for k, b in place.B.items() if b['floors'] == 0 and k != 'Temple garden'])
-    hard = [g for name, _, _, _, kind, g, _ in terrain.covers()[0] if name in ('ab plaza', 'library bay', 'ab1 front', 'ab1 walk', 'ab5 court', 'fc1 forecourt', 'fc1 south', 'gate 2 strip',
+    hard = [g for name, _, _, _, kind, g, _ in terrain.state()['covers'] if name.startswith('yard') or name in ('ab1 parking', 'chemical court', 'ab plaza', 'library bay', 'ab1 front', 'ab1 walk', 'ab5 court', 'fc1 forecourt', 'fc1 south', 'gate 2 strip',
             'techshop court', 'techshop rear', 'fc2 deck', 'temple court', 'pool deck', 'pool water', 'gate 3 plot', 'ab5 parking')]
     steps = []
     for f in (place.ROOT/'world/.meta').glob('*.json'):
@@ -104,7 +104,7 @@ def forbidden():
     steps = sh.union_all(steps) if steps else Polygon()
     ring = Point(0, 0).buffer(place.RING_OUT)
     garden = Polygon([(-219, -236), (-211, -240), (-172, -154), (-182, -146)])       # channel down the middle of the temple garden
-    core = sh.union_all([courts, ring, garden]+hard)
+    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(.8)]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
     out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d)]) for a, b, c, d in ((1., 3.2, 1.3, 2.2), (.55, 2.6, .5, 1.5), (.18, 2.6, .25, 1.2))]
     for g in out:
         sh.prepare(g)
@@ -148,6 +148,8 @@ def build():
             for x, y in pts:
                 if not hit(no_shrub, x, y):
                     f.put(sp, x, y, 5, scale=e.get('scale', 1.))
+    for x, y, up in ((-68.17, 636.49, .34), (-66.43, 635.11, 0), (-68.68, 640.92, 0)):        # mast trees at AB1's tower, one in its planter
+        f.put('ashoka', x, y, 1, scale=1.07, white=True, up=up)
     # 2. avenue trees with whitewashed trunks
     for name, gap, mix in (('Academic avenue', 11.5, dict(rain_tree=6, broadleaf_a=3, gulmohar=1)), ('West avenue', 11, dict(rain_tree=6, broadleaf_a=4)), ('Gate 1 road', 11, dict(rain_tree=6, broadleaf_a=3, gulmohar=1)),
                            ('Library road', 12, dict(rain_tree=4, broadleaf_a=3, gulmohar=2)), ('Hostel road', 11, dict(rain_tree=7, broadleaf_a=3)), ('West road', 12, dict(rain_tree=6, broadleaf_a=4)),
@@ -179,9 +181,9 @@ def build():
     sh.prepare(edge)
     rim = edge.buffer(5).difference(no_tree)
     f.scatter(rim, 4.2, dict(WILD, bamboo=16), no_tree, tries=7)
-    f.scatter(sh.union_all(terrain.WOODS).intersection(fence), 5.7, WILD, no_tree)
+    f.scatter(sh.union_all(terrain.WOODS).intersection(fence), 6.5, WILD, no_tree)
     outside = box(terrain.E0+4, terrain.N0+4, terrain.E1-4, terrain.N1-4).difference(fence.buffer(3))
-    spread = lambda p: np.interp(sh.distance(edge, sh.points(p)), [0, 20, 60, 140, 300], [6.4, 9, 14.5, 21, 27])
+    spread = lambda p: np.interp(sh.distance(edge, sh.points(p)), [0, 20, 60, 140, 300], [6.8, 10.5, 18, 25, 32])
     for part in sh.get_parts(sh.make_valid(outside)):
         x0, y0, x1, y1 = part.bounds
         for x in np.arange(x0, x1, 90):                      # small cells so the spacing follows the distance to the fence

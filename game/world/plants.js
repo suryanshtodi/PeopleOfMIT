@@ -16,26 +16,28 @@ vec3 pSway(float y,float ph){float t=mWind.w;return vec3(mWind.x,0.,mWind.y)*(y*
 void pFade(){float d=distance(uEye,iA.xyz);vFadeP=vec2(smoothstep(uBand.x,uBand.y,d),smoothstep(uBand.z,uBand.w,d));}
 `;
 const VERT=/*glsl*/`
-attribute vec4 tone,data;varying vec4 vTone;varying vec2 vLeafUv;flat varying vec2 vKind;
+attribute vec4 tone,data;varying vec4 vTone;varying vec2 vLeafUv;varying float vPaint;flat varying vec3 vKind;
 `+PLACE+/*glsl*/`
 vec3 pPlace(){
   float s=abs(iA.w),ph=dot(iA.xz,vec2(.13,.17));vec3 p=pTurn(position*s);
   float t=mWind.w,a=data.y*40.,f=data.w*(.025+.13*mWind.z);
   p+=pSway(p.y,ph)+f*vec3(sin(t*(1.7+data.y)+a+ph),.7*sin(t*(2.6+data.y*1.3)+a*1.7),cos(t*(2.1+data.y)+a*1.3+ph));
-  pFade();vTone=tone;vLeafUv=uv;vKind=vec2(data.x,data.z);
+  pFade();vTone=tone;vLeafUv=uv;vKind=vec3(data.x,data.z,data.y);
   float v=fract(iB.z*7.31);
   vTone.rgb*=2.*mix(vec3(.84,.90,.84),vec3(1.14,1.08,.96),v);
-  if(data.z<.5&&iB.w>.5&&position.y*s<1.3)vTone.rgb=vec3(-1.); // whitewashed foot
+  vPaint=data.z<.5&&iB.w>.5?1.3-position.y*s:-9.; // whitewashed foot
   return p+iA.xyz;
 }`;
 const ALPHA=/*glsl*/`
-uniform sampler2DArray uLeaf;varying vec4 vTone;varying vec2 vLeafUv,vFadeP;flat varying vec2 vKind;
+uniform sampler2DArray uLeaf;varying vec4 vTone;varying vec2 vLeafUv,vFadeP;varying float vPaint;flat varying vec3 vKind;
+// levels change leaf by leaf: every card has its own moment to wither or grow
+float pStay(){if(vKind.y<.5)return vFadeP.x>=.5&&vFadeP.y<.5?1.:0.;vec2 k=clamp((vFadeP*1.3-vKind.z)/.3,0.,1.);return k.x*(1.-k.y);}
 float pAlpha(float a){vec2 w=fwidth(vLeafUv)*float(textureSize(uLeaf,0).x);return a*(1.+.24*max(0.,log2(max(max(w.x,w.y),1.))));}
 `;
 
-/** Foliage lighting for a standard material whose colour is set by `colour` and whose vertices come from `place`. */
+/** Foliage lighting for a Lambert material whose colour is set by `colour` and whose vertices come from `place`. */
 export function leafMaterial(msaa,uniforms,vertPars,placeFn,normalFn,fragPars,colour,extra=''){
-  const m=new T.MeshStandardMaterial({roughness:.7,side:T.DoubleSide,alphaToCoverage:!!msaa});
+  const m=new T.MeshLambertMaterial({side:T.DoubleSide,alphaToCoverage:!!msaa});
   // Written alpha is zero: these leaves carry their own occlusion, screen-space occlusion only adds noise.
   Object.assign(m,{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.ZeroFactor,forceSinglePass:true});
   m.defines={...m.defines,MIT_LEAF:'',MIT_CROWN:''};m.mitKey='leaf'+(msaa?1:0)+extra;
@@ -45,8 +47,7 @@ export function leafMaterial(msaa,uniforms,vertPars,placeFn,normalFn,fragPars,co
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+fragPars)
       .replace('#include <map_fragment>',colour+(msaa?'\ndiffuseColor.a=clamp((pa-.5)/max(fwidth(pa),.001)+.5,0.,1.);if(diffuseColor.a<=0.)discard;':'\nif(pa<.5)discard;diffuseColor.a=1.;'))
       .replace('#include <alphatest_fragment>','').replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.95,mix(.62,.34,mWet.x),mLeafThin);')
-      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=pAo;reflectedLight.indirectSpecular*=pAo*pAo*.55;reflectedLight.directDiffuse*=mix(.55,1.,pAo);reflectedLight.directSpecular*=pAo;');
+      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=pAo;reflectedLight.directDiffuse*=mix(.55,1.,pAo);');
   };
   return m;
 }
@@ -76,9 +77,10 @@ export async function createPlants(ctx,{q,tier,stream,G:_,gfx}){
     const a=new T.DataArrayTexture(data,px,px,CARDS.length);a.format=T.RGBAFormat;a.colorSpace=T.SRGBColorSpace;a.wrapS=a.wrapT=T.RepeatWrapping;a.minFilter=T.LinearMipmapLinearFilter;a.magFilter=T.LinearFilter;a.generateMipmaps=true;a.anisotropy=t==='low'?1:4;a.needsUpdate=true;a.px=px;return a;
   }
   const COLOUR=/*glsl*/`
-{float n=mIGN(gl_FragCoord.xy);if(n>=vFadeP.x||n<vFadeP.y)discard;}
-vec4 tx=texture(uLeaf,vec3(vLeafUv,vKind.x));float pa=vKind.y>.5?pAlpha(tx.a):1.;
-bool pWhite=vTone.r<0.;diffuseColor.rgb=pWhite?vec3(.72,.70,.64)*(.7+.6*tx.g):tx.rgb*vTone.rgb;mLeafThin=vKind.y*.85;float pAo=vTone.a;
+float stay=pStay();if(stay<=.01)discard;
+vec4 tx=texture(uLeaf,vec3(vLeafUv,vKind.x));float pa=1.;
+if(vKind.y>.5){pa=pAlpha(tx.a);if(vKind.x<8.||vKind.x>9.){vec3 cn=cross(dFdx(vRel),dFdy(vRel));pa*=smoothstep(.06,.34,abs(dot(cn,vRel))/max(length(cn)*length(vRel),1e-9));}} // cards seen from the side vanish
+float pWhite=smoothstep(-.012,.012,vPaint+(tx.g-.35)*.10);diffuseColor.rgb=mix(tx.rgb*vTone.rgb,vec3(.66,.64,.58)*(.62+.8*tx.g),pWhite);pa*=stay;mLeafThin=vKind.y*.85;float pAo=vTone.a;
 `;
   const TEST=`if(vFadeP.x<.5||vFadeP.y>=.5)discard;if(vKind.y>.5&&pAlpha(texture(uLeaf,vec3(vLeafUv,vKind.x)).a)<.5)discard;`;
   const lit=band=>leafMaterial(msaa,{...wind,uBand:band},VERT,'pPlace()','pTurn(normal)',ALPHA,COLOUR);
@@ -87,7 +89,7 @@ bool pWhite=vTone.r<0.;diffuseColor.rgb=pWhite?vec3(.72,.70,.64)*(.7+.6*tx.g):tx
   const instanced=(g,n)=>{const o=new T.InstancedBufferGeometry();for(const k in g.attributes)o.setAttribute(k,g.attributes[k]);o.setIndex(g.index);
     const b=new T.InstancedInterleavedBuffer(new Float32Array(n*8),8);b.setUsage(T.DynamicDrawUsage);o.setAttribute('iA',new T.InterleavedBufferAttribute(b,4,0));o.setAttribute('iB',new T.InterleavedBufferAttribute(b,4,4));o.instanceCount=0;o.table=b;return o;};
   function ranges(k){const s=k.tall?Math.min(1.25,Math.max(.75,k.info.h/12)):.55,a=Q.plants.near*s,b=k.tall?Q.plants.mid*Math.min(1.15,Math.max(.8,k.info.h/12)):Q.plants.mid*(k.n==='hedge'?1.9:k.n==='fern'?.55:.95);return [a,b];}
-  function bands(k){const [a,b]=ranges(k),L=k.lod;L[0].band.value.set(-2,-1,a*.86,a);L[1].band.value.set(a*.86,a,k.tall?b*.9:b*.72,b);k.near=a;k.mid=b;}
+  function bands(k){const [a,b]=ranges(k),L=k.lod;L[0].band.value.set(-2,-1,a*.93,a);L[1].band.value.set(a*.93,a,k.tall?b*.94:b*.8,b);k.near=a;k.mid=b;}
 
   function make(k){
     for(let l=0;l<2;l++){
@@ -100,7 +102,8 @@ bool pWhite=vTone.r<0.;diffuseColor.rgb=pWhite?vec3(.72,.70,.64)*(.7+.6*tx.g):tx
       // the small near cascades only need the first instances, which are sorted by distance
       cast.onBeforeShadow=(r,o,c,sc)=>{const R=sc.right*1.7+k.info.w,t=o.cuts||[];let n=0;while(n<t.length&&t[n]<R)n++;o.geometry.instanceCount=Math.min(o.total||0,n*8);};
       cast.onAfterShadow=(r,o)=>{o.geometry.instanceCount=o.total||0;};
-      group.add(main,cast);k.lod.push({g,band,main,cast,tris:a.ix.length/3});}
+      group.add(main,cast);if(a.cut)cast.geometry.setDrawRange(0,a.cut+Math.round((a.ix.length-a.cut)*(l?.8:.45)/6)*6);   // half of the leaves already cast a full shadow
+      k.lod.push({g,band,main,cast,tris:a.ix.length/3});}
     bands(k);
   }
 
@@ -132,13 +135,13 @@ bool pWhite=vTone.r<0.;diffuseColor.rgb=pWhite?vec3(.72,.70,.64)*(.7+.6*tx.g):tx
   P.setQuality=async(nq,t)=>{Q=nq;const m=nq.msaa>0;for(const k of kinds)if(k.lod.length)bands(k);
     if(m!==msaa){msaa=m;for(const k of kinds)for(const l of k.lod){l.main.material.dispose();l.main.material=l.cast.material=lit(l.band);}}
     far?.setQuality(nq,t,msaa);dirty=true;atX=1e9;
-    if(tex&&tex.px!==(t==='low'?256:512)){const n=await cards(t);tex.dispose();leafU.value=tex=n;}};
+    if(t&&tex&&tex.px!==(t==='low'?256:512)){const n=await cards(t);tex.dispose();leafU.value=tex=n;}};
   P.dispose=()=>{dead=true;group.removeFromParent();for(const k of kinds)for(const l of k.lod){l.g.dispose();l.main.geometry.dispose();l.cast.geometry.dispose();l.main.material.dispose();l.cast.customDepthMaterial.dispose();}tex?.dispose();far?.dispose();};
 
   (async()=>{
     leafU.value=tex=await cards(tier);
-    for(const k of kinds){if(dead)return;make(k);dirty=true;await rest();}
-    try{far=await createImpostors(ctx,{kinds:kinds.filter(k=>k.tall),group,q:Q,tier,msaa,tex});}catch(e){console.warn('impostors',e.message);}
+    for(const k of kinds){if(dead)return;make(k);if(k===kinds[0]){group.visible=false;await gfx.warm(k.lod[0].main,new T.Mesh(k.lod[0].g,k.lod[0].cast.customDepthMaterial));group.visible=true;}dirty=true;await rest();}
+    try{far=await createImpostors(ctx,{kinds:kinds.filter(k=>k.tall),group,q:Q,tier,msaa,tex,warm:gfx.warm});}catch(e){console.warn('impostors',e.message);}
     dirty=true;P.version++;P.ready=true;
   })().catch(e=>{console.error('plants',e);P.ready=true;});
   return P;

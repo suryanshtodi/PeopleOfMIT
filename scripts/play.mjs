@@ -207,7 +207,7 @@ const server=http.createServer(async(req,res)=>{
       if(body.type==='block'&&refresh)controlUpdates.push({uid:p.id,fromRoom:p.room,toRoom:p.room,token:refresh});
       await notifyRealtimeControl(controlUpdates);
       if(body.type==='block'&&!process.env.REALTIME_WS_URL)for(const peer of sockets.get(p.room)||[])peer.send(snapshotFor(peer.player));
-      else if(isNew(p)&&body.type&&url.pathname!=='/party'&&url.pathname!=='/intent')announce(p.room);
+      else if(isNew(p)&&(url.pathname==='/confirm'||body.type&&['/account','/owner'].includes(url.pathname)))announce(p.room);
       return reply(200,refresh?{...result,realtimeToken:refresh,realtimeRoom:p.room}:result);}catch(e){return reply(400,{error:e.message});}
     }
     if(url.pathname==='/leave'){removePlayer(req.headers.authorization);return reply(200,{});}

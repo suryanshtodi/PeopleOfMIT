@@ -9,7 +9,23 @@ async function mesh(url,solid){
     for(let i=0;i<p.length;i+=4)for(let k=0;k<3;k++){const q=p[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q;}
     g.box=[...lo,...hi].map(q=>q/65535);g.off=g.off.map(o=>o+at);}
   const cols=solid?columns(buf,head):null;
+  for(const g of head.groups)if(g.g==='solid')overlap(buf,g);
   return [{head,buf,cols},cols?[buf,cols.v.buffer,cols.start.buffer,cols.list.buffer]:[buf]];
+}
+/** Walls are many quads whose corners meet the middle of longer edges, which leaves pinholes. Grow every face by a step or two in its
+ *  own plane, but never out through a larger face at the same corner: hidden end faces would show as hairlines. */
+function overlap(buf,g){
+  const p=new Uint16Array(buf,g.off[0],g.nv*4),N=new Int8Array(buf,g.off[1],g.nv*4),ix=new (g.wide?Uint32Array:Uint16Array)(buf,g.off[4],g.ni),d=new Float32Array(g.nv*3),area=new Float32Array(g.nv),at=new Map(),next=new Int32Array(g.nv).fill(-1);
+  for(let i=0;i<ix.length;i+=3){const a=ix[i]*4,b=ix[i+1]*4,c=ix[i+2]*4,mx=(p[a]+p[b]+p[c])/3,my=(p[a+1]+p[b+1]+p[c+1])/3,mz=(p[a+2]+p[b+2]+p[c+2])/3;
+    const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2],s=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
+    for(const v of [a,b,c]){const x=p[v]-mx,y=p[v+1]-my,z=p[v+2]-mz,l=Math.hypot(x,y,z)||1,o=v/4*3;d[o]+=x/l;d[o+1]+=y/l;d[o+2]+=z/l;area[v/4]+=s;}}
+  for(let i=0;i<g.nv;i++){const k=p[i*4]*4294967296+p[i*4+1]*65536+p[i*4+2],j=at.get(k);if(j!==undefined)next[i]=j;at.set(k,i);}
+  const move=new Int8Array(g.nv*3);
+  for(const head of at.values())for(let i=head;i>=0;i=next[i]){
+    let x=d[i*3],y=d[i*3+1],z=d[i*3+2];const l=Math.hypot(x,y,z);if(l<.5)continue;x/=l;y/=l;z/=l;
+    for(let j=head;j>=0;j=next[j])if(j!==i&&area[j]>area[i]*1.01){const a=N[j*4]/127,b=N[j*4+1]/127,c=N[j*4+2]/127,k=x*a+y*b+z*c;if(k>0){x-=a*k;y-=b*k;z-=c*k;}}
+    move[i*3]=Math.round(x*1.6);move[i*3+1]=Math.round(y*1.6);move[i*3+2]=Math.round(z*1.6);}
+  for(let i=0;i<g.nv;i++)for(let k=0;k<3;k++){const q=p[i*4+k]+move[i*3+k];p[i*4+k]=q<0?0:q>65535?65535:q;}
 }
 async function gunzip(url){
   const res=await fetch(url);if(!res.ok)throw Error(res.status+' '+url);

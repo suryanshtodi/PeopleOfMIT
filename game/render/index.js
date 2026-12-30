@@ -1,7 +1,7 @@
 // The renderer. `create(ctx)` returns gfx: update(dt, now) once per frame, then render(dt, now) instead of renderer.render.
 import * as T from 'three';
 import {G,setTierDefines,makeNoise} from './shared.js';
-import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner} from './quality.js';
+import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner,soften} from './quality.js';
 import {loadArrays,createMaterials} from './materials.js';
 import {createSky} from './sky.js';
 import {createShadows} from './shadows.js';
@@ -16,7 +16,7 @@ const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
 export async function create(ctx){
   const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);
   const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
-  let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),q={...TIERS[tier]},scale=q.scale,busy=null;
+  let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),load=tier,q={...TIERS[tier]},scale=q.scale,busy=null;
   const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
   setTierDefines(q.defines);G.mNoise.value=makeNoise();
   scene.fog=new T.FogExp2(0,.0001);scene.background=null;
@@ -42,17 +42,27 @@ export async function create(ctx){
     ready:()=>stream.pending===0&&!stream.fades.length&&(!extra.plants||extra.plants.ready!==false),
     dispose(){for(const p of [sky,shadows,post,lamps,stream,...parts])p?.dispose?.();}};
   let cpu=0;const info={calls:0,triangles:0};r.info.autoReset=false;
-  async function change(t){
-    if(busy)await busy;if(t===tier&&post.q===TIERS[t]){post.setScale(scale=Math.min(1,scale));return;}
-    busy=(async()=>{const old=tier;tier=t;q={...TIERS[t]};scale=q.scale;setTierDefines(q.defines);
-      const px={low:256,medium:512,high:1024,ultra:1024};if(px[old]!==px[t]){const next=await loadArrays(t);tex.albedo.dispose();tex.detail.dispose();tex=next;mats=createMaterials(tex);stream.setMaterials(mats);}
-      sky.dispose();shadows.dispose();post.dispose();build();shadows.force=true;first=true;stream.range=q.range;stream.jobs=q.jobs;
-      for(const p of parts)p.setQuality?.(q,t);
-      scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});
-      tuner.reset();})();
-    await busy;busy=null;bus?.emit('quality',{tier,auto});
+  /** Compile the materials of these meshes in the background, so that their first frame does not stall. */
+  gfx.warm=async(...meshes)=>{const stage=new T.Scene(),old=r.getRenderTarget();stage.children.push(...meshes);r.setRenderTarget(post.target());const wait=r.compileAsync(stage,camera,scene);r.setRenderTarget(old);await wait;};
+  const probe=new T.BufferGeometry();probe.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));
+  const warmWorld=()=>gfx.warm(...Object.values(mats).map(m=>{const o=new T.Mesh(probe,m);o.receiveShadow=true;return o;}),...post.passes().map(m=>new T.Mesh(probe,m)));
+  /** Another tier. `soft` changes amounts only and is safe while playing; a full change recompiles shaders in the background with the last image standing. */
+  async function change(t,soft){
+    if(busy)await busy;if(t===tier&&(soft||load===t)&&post.q===q){post.setScale(scale=Math.min(1,scale));return;}
+    const work=async()=>{
+      tier=t;q=soft?soften({...TIERS[load]},t):{...TIERS[t]};
+      if(soft){scale=Math.max(q.minScale,Math.min(1,scale+.12));shadows.dispose();shadows=createShadows(ctx,q);post.setQuality(q);sizeOf();}
+      else{const px={low:256,medium:512,high:1024,ultra:1024};scale=q.scale;setTierDefines(q.defines);
+        if(px[load]!==px[t]){const next=await loadArrays(t);tex.albedo.dispose();tex.detail.dispose();tex=next;mats=createMaterials(tex);stream.setMaterials(mats);}
+        load=t;sky.dispose();shadows.dispose();post.dispose();build();first=true;scene.traverse(o=>{for(const m of [].concat(o.material||[]))m.needsUpdate=true;});}
+      shadows.force=true;stream.range=q.range;stream.jobs=q.jobs;post.setScale(scale);
+      for(const p of parts)await p.setQuality?.(q,soft?null:t);
+      if(!soft){post.resize();sky.update(1/60,performance.now(),clock.hour,Object.assign(wx,clock.weather),0,true);await warmWorld();const seen=new Map();scene.traverseVisible(o=>{if(o.isMesh&&!seen.has(o.material))seen.set(o.material,o);});await gfx.warm(...[...seen.values()].flatMap(o=>o.customDepthMaterial?[o,new T.Mesh(o.geometry,o.customDepthMaterial)]:[o]));}
+      tuner.reset();};
+    if(soft)await work();else{busy=work();await busy;busy=null;}
+    bus?.emit('quality',{tier,auto});
   }
-  const tuner=createTuner({get:()=>({scale,min:q.minScale,tier}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier);}});
+  const tuner=createTuner({get:()=>({scale,min:q.minScale,tier}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier,true);}});
   for(const [name,path,fn] of [['plants','../world/plants.js','createPlants'],['grass','../world/grass.js','createGrass'],['signs','../world/signs.js','createSigns'],['weather','./weather.js','createWeather']]){
     const p=await optional(path,fn,ctx,{q,tier,stream,ground,G,gfx});if(p){extra[name]=p;parts.push(p);gfx[name]=p;}
   }
@@ -93,6 +103,8 @@ export async function create(ctx){
     if(auto)tuner.update(dt,dt*1000,timer.ms);
   };
   gfx.snap=()=>{first=true;shadows.force=true;};
+  // bake sky and light once and compile the world's materials while the loading screen is still up
+  say(.9,'Mixing the light');gfx.update(1/60,performance.now());post.resize();await warmWorld();
   gfx.shadows=()=>shadows;
   bus?.on?.('settings',({key,value})=>{if(key==='quality')gfx.setQuality(value);});
   bus?.emit('quality',{tier,auto});

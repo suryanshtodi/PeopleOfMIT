@@ -2,8 +2,8 @@
 import {isSeat, spots, shops} from '../shared/seats.mjs';
 import {BOARD_REACH, BUGGY_COUNT, BUGGY_SEATS, sampleBuggy} from '../shared/buggy.mjs';
 
-const REACH = {seat: 1.9, bed: 1.9, desk: 1.9, cycle: 2.8, shop: 2.9, door: 2.4, info: 2.4, cricket: 3.5};
-const VERBS = {seat: 'Sit down', bed: 'Lie down', desk: 'Sit at the desk', cycle: 'Take a cycle', shop: 'Order', door: 'Look at the entrance', info: 'Read', cricket: 'Play cricket'};
+const REACH = {seat: 1.9, bed: 1.9, desk: 1.9, cycle: 2.8, shop: 2.9, door: 2.4, info: 2.4, board: 2.4, view: 3, cricket: 3.5};
+const VERBS = {seat: 'Sit down', bed: 'Lie down', desk: 'Sit at the desk', cycle: 'Take a cycle', shop: 'Order', door: 'Look at the entrance', info: 'Ask at the desk', board: 'Read the notice board', view: 'Look around', cricket: 'Play cricket'};
 const buggyNames = Array.from({length: BUGGY_COUNT}, (_, i) => ({id: 'buggy-' + i, kind: 'buggy', buggy: i, x: 0, y: 0, z: 0, label: 'Campus buggy ' + (i + 1)}));
 const stand = {id: 'stand', kind: 'stand', label: 'Stand up'}, dismount = {id: 'dismount', kind: 'dismount', label: 'Leave the cycle'}, alight = {id: 'alight', kind: 'alight', label: 'Get off'};
 
