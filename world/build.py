@@ -22,6 +22,7 @@ PIECES = {}
 MODULES = ['plaza', 'dining', 'academic', 'workshops', 'hostels', 'towers', 'techshop', 'sports', 'temple', 'gates',
            'annexes', 'streets', 'interiors']
 _module = ''
+BROKEN = set()                                      # modules that failed to import: keep what they built before
 
 
 def piece(name, at, ranges=(110, 320, 1500), group=''):
@@ -52,7 +53,7 @@ def load():
             try:
                 importlib.import_module(m)
             except Exception:
-                print('!! module', m, 'failed to import'); traceback.print_exc()
+                BROKEN.add(m); print('!! module', m, 'failed to import'); traceback.print_exc()
 
 
 def pack(p, path):
@@ -142,7 +143,7 @@ def link():
         pieces, lights, spots, signs, walks, blocks, seen = [], [], [], [], [], [], set()
         for f in sorted(META.glob('*.json')):
             m = json.loads(f.read_text(encoding='utf8'))
-            if PIECES and m['n'] not in PIECES and (HERE/(m['module']+'.py')).exists():
+            if PIECES and m['n'] not in PIECES and m['module'] not in BROKEN and (HERE/(m['module']+'.py')).exists():
                 f.unlink(); continue                    # renamed or deleted piece
             i = len(pieces)
             pieces.append({k: m[k] for k in ('n', 'group', 'ranges', 'min', 'max', 'lods')})

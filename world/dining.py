@@ -2196,3 +2196,407 @@ def sindhi(p, lod):
         for x, y, k in ((-.9, -1.6, 1), (13.6, -1.4, 2), (-.8, 2.6, 3)):
             bush(p, x-.5, x+.5, y, -.05, 120+10*k, .5)
         bulkhead(p, 7.1, 2.5)
+
+
+# ---- small canteens and kiosks ----
+def notched(L, D, holes):
+    pts = [(0, 0)]
+    for a, b in holes:
+        pts += [(a, 0), (a, .9), (b, .9), (b, 0)]
+    return Polygon(pts+[(L, 0), (L, D), (0, D)])
+
+
+def hut(p, L, D, H, wall, front=(), holes=(), back=(), side=(), mat='plaster_old', low=-1.):
+    """Four walls and their collision. holes: serving hatches (x0, x1, floor level) in the front wall."""
+    ops = [dict(x0=a, x1=b, z0=z+.95, z1=z+2.35, fill='void') for a, b, z in holes]
+    p.wall((0, 0), (L, 0), low, H, mat, wall, [*front, *ops])
+    p.wall((L, 0), (L, D), low, H, mat, wall, side if p.lod == 0 else ())
+    p.wall((L, D), (0, D), low, H, mat, wall, back)
+    p.wall((0, D), (0, 0), low, H, mat, wall, side if p.lod == 0 else ())
+    p.block(notched(L, D, [h[:2] for h in holes]), low, H)
+
+
+def louvres(L, n, z0=1.5, z1=2.4, w=1.2, frame='6d6a60'):
+    return windows(L, n, w, z0, z1, fill='louvre', frame=frame)
+
+
+def rear_door(x, w=1., tint='5a4034'):
+    return dict(x0=x, x1=x+w, z0=.0, z1=2.1, fill='door', frame=tint, glass='6b4a38')
+
+
+def tin_top(p, x0, x1, y0, y1, z0, z1, tint, rib=.22):
+    """Mono-pitch sheet roof, low edge at y0, with closed gable strips left to the walls below."""
+    n = max(1, round((x1-x0)/rib)) if p.lod == 0 else 1
+    for k in range(n):
+        a, b = x0+(x1-x0)*k/n, x0+(x1-x0)*(k+1)/n
+        c, e = (.03, 0) if k % 2 else (0, .03)
+        toward(p, [(a, y0, z0+c), (b, y0, z0+e), (b, y1, z1+e), (a, y1, z1+c)], (0, 0, 1), 'sheet_metal', tint)
+    if p.lod < 2:
+        toward(p, [(x0, y0, z0-.02), (x1, y0, z0-.02), (x1, y1, z1-.02), (x0, y1, z1-.02)], (0, 0, -1), 'sheet_metal', mix(tint, '3a3d3c', .45))
+
+
+def crate(p, x, y, z, w, d, h, tint='b08a5c', tape='d8c39a'):
+    p.box(x-w/2, x+w/2, y-d/2, y+d/2, z, z+h, 'paint', tint, skip='b')
+    if p.lod == 0:
+        p.box(x-.03, x+.03, y-d/2-.003, y+d/2+.003, z, z+h+.003, 'paint', tape, skip='bew')
+
+
+def crates(p, x0, x1, y, z, seed, rows=2, d=.42):
+    """Pile of brown parcels."""
+    rnd = Random(seed)
+    for r in range(rows):
+        x = x0+.04*r
+        while x < x1-.25 and p.lod < 2:
+            w = .28+.3*rnd.random()
+            w = min(w, x1-x)
+            crate(p, x+w/2, y+rnd.random()*.05, z+r*.36, w-.02, d, .22+.13*rnd.random() if r == rows-1 else .355, mix('b08a5c', '8a6a48', rnd.random()*.7))
+            x += w
+    p.block(rect2(x0, y-d/2, x1, y+d/2), z, z+.36*rows)
+
+
+@piece('campus-store', (-25., 84., .55), ranges=(100, 280, 900))
+def campus_store(p, lod):
+    """Small supermarket with photocopying on Academic avenue. Outline from the student map, look estimated."""
+    real(p)
+    with site(p, (-17.7, 74.9), (-21.8, 94.8), .55) as s:
+        L, D, H, wall, teal = 20.32, 10.6, 3.6, 'ece9e0', '1f6f73'
+        hut(p, L, D, H, wall, [dict(x0=1.2, x1=11.8, z0=.0, z1=2.9, fill='void')], [(14., 17.4, .1)], [rear_door(3.), *louvres(L-8, 3)], windows(D, 2, 1.6, 1.2, 2.4, frame='50585a'))
+        flat_roof(p, 0, L, 0, D, H, .7, wall, tanks=((3., 8.),))
+        curtain(p, 1.2, 11.8, .02, 2.9, 7, 2, '4c6064', .12, 'dfe3e3', (3,), 'a8c4cb', 201)
+        with p.at(0, .08):
+            double_door(p, 5.75, 7.25, .03, 'dfe3e3', '8fb0b8', 2.2)
+        if lod == 0:
+            for k, x in enumerate((1.6, 3.1, 8.2, 9.7)):
+                poster(p, x+.6, .07, 1.35, .9, 1.15, 210+k)
+        p.box(.9, 12.1, -.16, -.0, 2.95, 3.75, 'paint', teal, skip='n'); p.sign('CAMPUS STORE', 6.5, -.175, 3.35, 8.4, .56, 'letters', 'ffffff', teal)
+        p.box(-.1, L+.1, -1.5, 0, 2.86, 2.95, 'concrete', 'd8d3c6', skip='n')
+        slab(p, -.1, L+.1, -2.2, 0, .1, 'floor_tile', 'b9b2a6')
+        p.box(0, 9., -2.55, -2.2, -.7, -.1, 'concrete', 'a8a295', skip='bn'); p.walk([(0, -2.55), (9., -2.55), (9., -2.2), (0, -2.2)], -.1)
+        counter(p, 14., 17.4, .1, 'campus-store-counter', 'Campus Store', 'PHOTOCOPY  PRINT', 'A4 copy 1  Colour 10\nSoap  Bucket  Umbrella 250', 212, teal, 2.3, 0., wall)
+        fridge(p, 12.6, -.05, .1, '1f4f9a', 'COLD DRINKS', .7); fridge(p, 18.3, -.05, .1, 'b3202a', 'ICE CREAM', .7)
+        for r in range(3 if lod == 0 else 1):                            # water cans
+            for k in range(3-r):
+                p.cyl(19.2+k*.32+r*.16, -.35, .1+r*.4, .47+r*.4, .15, 'paint', '6fa8c9', 10)
+        p.block(rect2(19., -.55, 20.1, -.1), .1, 1.)
+        crates(p, .2, 1.1, -.35, .1, 213)
+        slab_bench(p, 8.4, 11.4, -1.7, .1, 'campus-store')
+        for x in (3.5, 9.5, 15.7):
+            tube(p, x, -.9, 2.84, 1.2)
+        weather(p, 0, L, H+.6, .5, 10, wall, 214)
+        with p.at(L, D, 0, 180):
+            ac(p, 6., 2.5); ac(p, 12., 2.5); bulkhead(p, 16., 2.5)
+
+
+@piece('courier', (-42., 57., .7), ranges=(100, 280, 900))
+def courier(p, lod):
+    """Parcel pickup near Gate 2: long sheet-roofed shed, steel racks behind mesh, hatches. Look estimated."""
+    real(p)
+    with site(p, (-37.4, 42.3), (-41.5, 71.7), .7) as s:
+        L, D, wall, blue = 29.68, 5.9, 'e6e2d4', '2c5a8a'
+        hatch = [(3.2, 5.8, .05), (12.4, 15., .05), (22.6, 25.2, .05)]
+        hut(p, L, D, 2.75, wall, [dict(x0=8.6, x1=9.9, z0=.0, z1=2.2, fill='door', frame='50585a', glass='7d8a8e'), dict(x0=18., x1=19.3, z0=.0, z1=2.2, fill='door', frame='50585a', glass='7d8a8e')], hatch, louvres(L, 7, 1.7, 2.4))
+        for x in (0, L):
+            toward(p, [(x, 0, 2.75), (x, D, 2.75), (x, D, 3.75), (x, 0, 3.2)], (-1 if x == 0 else 1, 0, 0), 'sheet_metal', 'b9bdb8')
+        p.box(0, L, D-.05, D, 2.75, 3.7, 'sheet_metal', 'b9bdb8', skip='tb')
+        toward(p, [(0, 0, 2.75), (L, 0, 2.75), (L, 0, 3.2), (0, 0, 3.2)], (0, -1, 0), 'sheet_metal', 'b9bdb8')
+        tin_top(p, -.4, L+.4, -2.6, D+.4, 2.75, 3.85, '3f78a8')
+        if lod < 2:
+            for k in range(7):
+                x = .2+(L-.4)*k/6
+                p.cyl(x, -2.4, -.5, 2.76, .05, 'metal', '7d8486', 8 if lod == 0 else 4, caps=False); p.block(rect2(x-.07, -2.47, x+.07, -2.33), -.5, 2.76)
+        slab(p, 0, L, -2.75, 0, .05, 'concrete', 'b1aa9c')
+        names = (('A - M', 'Bring your ID'), ('N - Z', 'Show the code'), ('RETURNS', 'Packing 20'))
+        for k, (a, b, z) in enumerate(hatch):
+            counter(p, a, b, z, f'courier-counter{"" if k == 0 else "-"+str(k+1)}', 'Courier counter', names[k][0], names[k][1], 220+k, blue, 2.3, 0., wall)
+            if lod == 0:
+                crates(p, a+.2, a+1.3, .62, z+.95, 230+k, 2, .3)
+        p.box(8., 21., -2.72, -2.66, 2.8, 3.4, 'paint', blue); p.sign('COURIER COUNTER', 14.5, -2.735, 3.1, 7.6, .42, 'letters', 'ffffff', blue)
+        # racks full of parcels behind mesh, between the hatches
+        for a, b in ((6.2, 8.3), (10.2, 12.1), (15.4, 17.7), (19.6, 22.3), (25.6, 29.2)):
+            for x in (a, b):
+                p.box(x-.02, x+.02, -.6, -.56, .05, 2.05, 'metal', '4a5054', skip='tb')
+            for z in (.35, 1.0, 1.65):
+                p.box(a, b, -.6, 0, z-.03, z, 'metal', '6b7276')
+                if lod == 0:
+                    rnd = Random(int(a*10+z*7))
+                    x = a+.05
+                    while x < b-.2:
+                        w = min(.2+.32*rnd.random(), b-.03-x)
+                        crate(p, x+w/2, -.32, z, w-.03, .38, .18+.34*rnd.random(), mix('b08a5c', ('8a6a48', 'e6e2da', '4f6a8a')[rnd.randrange(3)], rnd.random()*.6))
+                        x += w
+            p.face([(a, -.61, .05), (b, -.61, .05), (b, -.61, 2.05), (a, -.61, 2.05)], 'mesh', '8f9994')
+            p.block(rect2(a-.02, -.62, b+.02, 0), 0, 2.05)
+        for k, x in enumerate((7.2, 16.4, 20.6)):
+            slab_bench(p, x-1., x+1., -2.05, .05, f'courier-b{k+1}')
+        for x in (4.5, 11., 18., 24.):
+            tube(p, x, -1.3, 2.9, 1.2)
+        for k, (x, d) in enumerate(((2., 100), (10.4, 80), (26., 95))):   # delivery scooters with a box
+            y = -4.4
+            z = s.ground(x, y)+.02
+            scooter(p, x, y, z, d, ('b5362b', '2f3a55', '3a3d40')[k])
+            with p.at(x, y, z, d):
+                p.box(-.26, .26, .3, .82, .88, 1.38, 'paint', ('d9722a', 'b5362b', '2f7a4c')[k], skip='b')
+
+
+@piece('cafe-south', (-43., -107., 3.2), ranges=(100, 280, 900))
+def cafe_south(p, lod):
+    """Roadside cafe west of Block 22 (Kamath Cafe on the student map): yellow walls, pergola terrace. Look estimated."""
+    real(p)
+    with site(p, (-39.2, -112.4), (-41.2, -101.9), 3.2) as s:
+        L, D, H, wall, trim = 10.69, 8., 3.3, 'e9b84a', '2f5a3c'
+        hut(p, L, D, H, wall, [dict(x0=.8, x1=3., z0=.0, z1=2.3, fill='void'), dict(x0=7.9, x1=10., z0=.85, z1=2.3, frame=trim, glass='4a5654', nx=3)], [(3.8, 7.2, .08)], [rear_door(1.6), *louvres(L, 2)], windows(D, 2, 1.5, 1., 2.3, frame=trim, nx=3))
+        flat_roof(p, 0, L, 0, D, H, .55, wall, cap='2f5a3c', tanks=((2.2, 6.2),))
+        double_door(p, .8, 3., .1, trim, '6b7f78', 2.2)
+        p.box(-.06, L+.06, -.1, 0, H-.1, H+.5, 'paint', trim, skip='n'); p.sign('CAFE  JUICE  MEALS', L/2, -.115, H+.2, 6.6, .42, 'letters', 'ffe9a8', trim)
+        counter(p, 3.8, 7.2, .08, 'cafe-south-counter', 'Cafe by Block 22', 'ORDER', 'Neer dosa 45  Buns 25\nLime soda 30  Biryani 120', 241, '9c3a24', 2.25, 0., wall)
+        T = -4.4
+        slab(p, -.2, L+.2, T, 0, .08, 'floor_tile', 'a4563c')
+        if lod < 2:                                                    # timber pergola with bamboo screen roof
+            for k in range(4):
+                x = .1+(L-.2)*k/3
+                p.box(x-.07, x+.07, T+.15, T+.29, -.2, 2.55, 'wood', '6b4a30', skip='tb'); p.block(rect2(x-.07, T+.15, x+.07, T+.29), -.2, 2.55)
+                p.box(x-.05, x+.05, T-.2, 0, 2.55, 2.7, 'wood', '6b4a30')
+            for k in range(26 if lod == 0 else 5):
+                y = T-.1+k*(4.3/(26 if lod == 0 else 5))
+                p.box(-.4, L+.4, y, y+(.11 if lod == 0 else .6), 2.7, 2.74, 'wood', ('b08d58', '9c7a4a')[k % 2])
+        else:
+            p.box(-.4, L+.4, T, 0, 2.66, 2.74, 'wood', 'a58352')
+        for k, (x, y) in enumerate(((1.6, -3.1), (5.3, -3.1), (9., -3.1), (9.2, -1.2))):
+            table(p, x, y, .08, 0, ('2f5a3c', 'c9552a')[k % 2], f'cafe-south-t{k+1}-', '8a6a48', 1.25, 4, .7)
+        for k in range(3):
+            festoon(p, (.1+3.5*k, T+.2, 2.5), (.1+3.5*(k+1), T+.2, 2.5), .25, 9, lit=1)
+        for x, y in ((-.05, T+.5), (L+.05, T+.5), (3.4, -.35), (7.6, -.35)):
+            pot(p, x+(.45 if x < 0 else -.45 if x > L else 0), y, .08, int(x*8+90), .24)
+        hedge(p, -.1, 3.6, T-.45, s.ground(1.5, T-.45), 243, .6, .45); hedge(p, 7., L, T-.45, s.ground(9., T-.45), 244, .6, .45)
+        tube(p, 5.5, -.7, 2.52, 1.2)
+        with p.at(L, D, 0, 180):
+            duct(p, 6.4, 2.5, 5., 0, .2); gas_cage(p, 8., 10., -.05, 0, 3); bulkhead(p, 3.2, 2.4)
+
+
+@piece('noodle-point', (34., -104.5, .5), ranges=(90, 240, 800))
+def noodle_point(p, lod):
+    """Noodle stall between Block 6 and Hostel road. The dark sheet roof shows in the August 2026 gate photo."""
+    real(p)
+    with site(p, (31.2, -101.4), (32.7, -108.6), .78) as s:
+        L, D, wall, red = 7.35, 4.1, 'e8d9a8', 'c23a22'
+        hut(p, L, D, 2.35, wall, [rear_door(5.9, 1., '7a3a2a')], [(1., 5.2, .02)], [], [], 'plaster_old', -1.6)
+        for x in (0, L):
+            toward(p, [(x, 0, 2.35), (x, D, 2.35), (x, D, 2.95), (x, 0, 2.6)], (-1 if x == 0 else 1, 0, 0), 'sheet_metal', '55595a')
+        toward(p, [(0, D, 2.35), (L, D, 2.35), (L, D, 2.95), (0, D, 2.95)], (0, 1, 0), 'sheet_metal', '55595a')
+        toward(p, [(0, 0, 2.35), (L, 0, 2.35), (L, 0, 2.6), (0, 0, 2.6)], (0, -1, 0), 'sheet_metal', '55595a')
+        tin_top(p, -.5, L+.5, -2.3, D+.3, 2.38, 3.02, '3d4244')
+        for x in (-.3, L/2, L+.3):
+            p.cyl(x, -2.15, -.4, 2.4, .04, 'metal', '4a5054', 6, caps=False); p.block(rect2(x-.06, -2.21, x+.06, -2.09), -.4, 2.4)
+        slab(p, -.4, L+.4, -2.4, 0, .02, 'concrete', 'aaa394')
+        counter(p, 1., 5.2, .02, 'noodle-point-counter', 'Noodle Point', 'NOODLE POINT', 'Plain 40  Cheese 55\nChicken 75  Egg bun 45', 251, red, 2.3, 0., wall)
+        if lod == 0:                                                    # packets hung in strips, stove with a pan
+            for k in range(8):
+                for r in range(3):
+                    x = 1.2+k*.17
+                    p.box(x, x+.13, .06, .08, 2.1-r*.2, 2.27-r*.2, 'paint', ('e8b21c', 'd9722a', 'c23a22')[(k+r) % 3], skip='n')
+            p.box(3.6, 4.4, .1, .6, .97, 1.08, 'metal', '3a3d3f', skip='b'); p.lathe([(.12, 1.08), (.2, 1.2), (.21, 1.2), (0, 1.16)], 'metal', '55595b', 12, 4., .35)
+        for k, x in enumerate((.6, 1.7, 2.8, 4.6, 5.7)):
+            stool(p, x, -1.55, .02, ('c23a22', 'e8b21c')[k % 2]); p.spot(f'noodle-point-s{k+1}', 'seat', x, -1.55, .46)
+        slab_bench(p, .4, 3.4, -3.1, s.ground(2., -3.1), 'noodle-point-b'); tube(p, 3., -1., 2.45, 1.2); bin_(p, 6.9, -2.9, s.ground(6.9, -2.9))
+
+
+@piece('fast-food', (390., -66., -28.05), ranges=(110, 300, 1000))
+def fast_food(p, lod):
+    """Fast food cafe by Block 19 (Hit and Run on the student map), moved clear of the road. Food as in the September 2026 clip."""
+    real(p)
+    with site(p, (379.6, -59.6), (394.6, -77.4), -28.05) as s:
+        L, D, H, wall, blue, orange = 23.28, 9.6, 3.7, '3d4246', '1f6fb0', 'e8762a'
+        hut(p, L, D, H, wall, [dict(x0=1.2, x1=9.6, z0=.0, z1=2.7, fill='void')], [(11., 14.6, .1), (16.4, 20.4, .1)], [rear_door(4., 1.1), *louvres(L-8, 4)], windows(D, 2, 1.8, 1., 2.5, frame='2a2d30', nx=3), 'plaster', -5.2)
+        flat_roof(p, 0, L, 0, D, H, .8, wall, tanks=((3., 7.6), (5., 7.6)))
+        curtain(p, 1.2, 9.6, .02, 2.7, 5, 1, '5b6f76', .1, '1f2224', (), 'b7cedb', 261)
+        with p.at(0, .06):
+            double_door(p, 4.6, 6.2, .03, '1f2224', '7f979f', 2.2)
+        p.box(0, L, -.14, 0, 2.95, H+.85, 'paint', '24282b', skip='n')
+        for a, b, t in ((0, L, orange), (0, L, blue)):
+            z = 2.95 if t == orange else H+.75
+            p.box(a, b, -.18, -.14, z, z+.1, 'paint', t, skip='n')
+        p.sign('FAST FOOD CAFE', 6.8, -.16, 3.75, 9., .75, 'letters', 'ffffff', '24282b'); p.sign('SHAWARMA  BURGERS  NOODLES', 16.8, -.16, 3.75, 9.6, .42, 'letters', orange, '24282b')
+        slab(p, 0, L, -2.7, 0, .1, 'paver_grey', '9a958c', -1.6)
+        for k in range(3):                                              # steps where the road is lower
+            for a, b in ((.4, 3.6), (L-3.6, L-.4)):
+                slab(p, a, b, -2.7-.32*(k+1), -2.7, .1-.18*(k+1), 'concrete', 'a39c8f', -1.6)
+        counter(p, 11., 14.6, .1, 'fast-food-counter', 'Fast food cafe', 'SHAWARMA', 'Shawarma roll 90  Plate 130\nSpicy roll 100', 262, orange, 2.3, 0., wall)
+        counter(p, 16.4, 20.4, .1, 'fast-food-counter-2', 'Fast food cafe, burgers', 'BURGERS + NOODLES', 'Chicken burger 110  Fries 80\nEgg noodles 90  Momos 70', 263, blue, 2.3, 0., wall)
+        if lod == 0:                                                    # upright grill
+            p.box(11.2, 11.95, .5, .85, 1.05, 1.95, 'metal', '55595b'); p.face([(11.28, .49, 1.15), (11.87, .49, 1.15), (11.87, .49, 1.85), (11.28, .49, 1.85)], 'glow', 'ff6a2a', a=60)
+            p.lathe([(.0, 1.1), (.09, 1.14), (.17, 1.35), (.2, 1.6), (.13, 1.8), (0, 1.84)], 'paint', 'b8752c', 12, 11.58, .28)
+        for k, x in enumerate((2.6, 8.4)):
+            umbrella(p, x, -1.5, .1, (blue, orange)[k]); table(p, x, -1.5, .1, 0, '2a2d30', f'fast-food-t{k+1}-', 'd9d4c8', 1.25, 4, .7)
+        slab_bench(p, 15., 16.2, -.4, .1, 'fast-food-b')
+        for x in (3., 9., 14.8, 21.):
+            p.light(x, -.6, 2.9, 'wall', 'ffe6c4', .8)
+        with p.at(L, D, 0, 180):
+            duct(p, 9., 2.6, 5.6, 0, .28); duct(p, 13., 2.6, 5.6, 0, .28); ac(p, 18., 2.7); ac(p, 6., 2.7)
+
+
+@piece('xerox-tea', (165., -158., -4.05), ranges=(90, 240, 800))
+def xerox_tea(p, lod):
+    """Copy shop and tea stall side by side on Hostel ridge road, next to Block 8."""
+    real(p)
+    with site(p, (162., -162.2), (169.4, -161.), -4.05) as s:
+        L, D, H, wall, M = 7.5, 7.1, 2.9, 'e9e4d4', 4.35
+        hut(p, L, D, H, wall, [dict(x0=.25, x1=1.25, z0=0., z1=2.1, fill='door', frame='50585a', glass='6f7f84')], [(1.6, 4., .06), (4.75, 7.15, .06)], [rear_door(2.)])
+        flat_roof(p, 0, L, 0, D, H, .5, wall)
+        slab(p, -.1, L+.1, -1.7, 0, .06, 'concrete', 'b0a99b')
+        counter(p, 1.6, 4., .06, 'xerox-counter', 'Copy shop', 'PHOTOCOPY', 'A4 1  Colour 10\nBinding 40  Lab record 60', 271, '2f5f9a', 2.2, 0., wall)
+        counter(p, 4.75, 7.15, .06, 'tea-counter', 'Tea stall', 'TEA  COFFEE', 'Tea 12  Coffee 15\nBun 20  Samosa 15', 272, 'c9a21c', 2.2, 0., wall)
+        p.box(M-.04, M+.04, -.12, 0, -.2, H+.5, 'plaster_old', 'c9c2b0', skip='n')
+        p.box(4.45, L+.15, -1.6, -.0, 2.78, 2.82, 'sheet_metal', 'd9b43a'); p.box(-.15, 4.3, -1.3, 0, 2.84, 2.88, 'sheet_metal', '5f86b0')
+        for k, x in enumerate((5.1, 6., 6.9)):
+            stool(p, x, -1.3, .06, 'c9552a'); p.spot(f'tea-s{k+1}', 'seat', x, -1.3, .5)
+        if lod == 0:                                                    # tea urn and glasses
+            p.cyl(5., .35, 1.02, 1.42, .14, 'metal', 'c9a05a', 12); p.lathe([(.14, 1.42), (.05, 1.5), (0, 1.55)], 'metal', 'c9a05a', 12, 5., .35)
+            for k in range(6):
+                p.cyl(5.4+k*.1, .18, 1.02, 1.12, .03, 'glass', 'c98a4a', 6)
+        tube(p, 2.8, -.6, 2.8, .9); tube(p, 6., -.6, 2.74, .9); poster(p, .75, -.012, 2.2, .7, .5, 273)
+        slab_bench(p, -.2, 2.2, -2.6, s.ground(1., -2.6), 'xerox-b'); bin_(p, 7.9, -1.4, s.ground(7.9, -1.4))
+
+
+@piece('poornima', (147., -297.5, -1.95), ranges=(90, 260, 800))
+def poornima(p, lod):
+    """Canteen and cash machine on the south side of the building by the tennis courts."""
+    real(p)
+    with site(p, (140., -301.4), (153.8, -298.7), -1.95) as s:
+        L, D, wall, green = 14.06, 4.55, 'dfe6d2', '2f6b45'
+        with p.at(0, 0, .3):                                            # ATM room, a little higher up the slope
+            hut(p, 4.6, D, 2.9, 'e6e8ea', [dict(x0=1.2, x1=3.4, z0=0, z1=2.3, fill='void')], (), (), (), 'plaster', -1.2)
+            flat_roof(p, 0, 4.6, 0, D, 2.9, .35, 'e6e8ea')
+            curtain(p, 1.2, 3.4, .02, 2.3, 2, 1, '6f8790', .1, 'c9cdce', (), 'b7cedb', 281)
+            p.box(-.05, 4.65, -.12, 0, 2.4, 3.1, 'paint', '1d4f8c', skip='n'); p.sign('ATM', 2.3, -.135, 2.76, 1.8, .5, 'letters', 'ffffff', '1d4f8c', sub='')
+            slab(p, .4, 4.2, -1.2, 0, .04, 'granite', 'a8a199', -1.2)
+            p.box(2.35, 2.42, .02, .1, .9, 1.3, 'metal', STEEL); ac(p, 4., 2.0); p.light(2.3, -.5, 2.3, 'tube', 'eaf2ff', .8)
+            p.spot('poornima-atm', 'info', 2.3, -.7, .04, 90, name='ATM')
+        with p.at(5.4, 0, 0):
+            W1 = L-5.4
+            hut(p, W1, D, 2.8, wall, [dict(x0=.3, x1=1.3, z0=0., z1=2.1, fill='door', frame=green, glass='4a7a5a')], [(1.9, 5.1, .06)], (), (), 'plaster_old', -1.6)
+            for x in (0, W1):
+                toward(p, [(x, 0, 2.8), (x, D, 2.8), (x, D, 3.5), (x, 0, 2.95)], (-1 if x == 0 else 1, 0, 0), 'plaster_old', wall)
+            toward(p, [(0, 0, 2.8), (W1, 0, 2.8), (W1, 0, 2.95), (0, 0, 2.95)], (0, -1, 0), 'plaster_old', wall)
+            tin_top(p, -.25, W1+.3, -2.5, D, 2.5, 3.55, '6f8f7a')
+            for x in (0, W1/2, W1):
+                p.cyl(x, -2.35, -1., 2.52, .045, 'metal', green, 6, caps=False); p.block(rect2(x-.06, -2.41, x+.06, -2.29), -1., 2.5)
+            slab(p, -.2, W1+.1, -2.6, 0, .06, 'floor_tile', '9a8f7a', -1.6)
+            counter(p, 1.9, 5.1, .06, 'poornima-counter', 'Poornima Canteen', 'POORNIMA CANTEEN', 'Lemon juice 25  Egg puff 25\nMeals 70  Banana 8', 282, green, 2.2, 0., wall)
+            fridge(p, 5.9, -.03, .06, '1f4f9a', 'COLD DRINKS'); 
+            for k, x in enumerate((2., 5.4)):
+                table(p, x, -1.6, .06, 0, 'c9552a', f'poornima-t{k+1}-', 'd9d4c8', 1.2, 4, .6)
+            p.rail([(4., -2.5, .06), (W1, -2.5, .06), (W1, -.1, .06)], .95, STEEL, 1.5, 2)
+            tube(p, 3.6, -1., 2.62, 1.2)
+        for k in range(2):
+            slab(p, 5.3-.0*k, 6.6, -2.6-.32*(k+1), -2.6, .06-.17*(k+1), 'concrete', 'a39c8f', -1.6)
+
+
+@piece('library-canteen', (-11., 421., 6.45), ranges=(90, 260, 800))
+def library_canteen(p, lod):
+    """Lean-to canteen between the library south wing and AB3."""
+    real(p)
+    with site(p, (-13.9, 428.3), (-14., 414.7), 6.45) as s:
+        L, D, wall, maroon = 13.6, 5.7, 'ece2c8', '7a2a2c'
+        hut(p, L, D, 2.7, wall, [dict(x0=1., x1=2.2, z0=.0, z1=2.1, fill='door', frame=maroon, glass='7c4a35'), dict(x0=11.4, x1=12.9, z0=1., z1=2.2, frame=maroon, glass='4a5654', nx=3)], [(3.4, 6.2, .18), (7.6, 10.4, .18)], (), louvres(D, 1), 'plaster_old', -1.6)
+        for x in (0, L):
+            toward(p, [(x, 0, 2.7), (x, D, 2.7), (x, D, 3.6), (x, 0, 2.95)], (-1 if x == 0 else 1, 0, 0), 'plaster_old', wall)
+        toward(p, [(0, 0, 2.7), (L, 0, 2.7), (L, 0, 2.95), (0, 0, 2.95)], (0, -1, 0), 'plaster_old', wall)
+        tin_top(p, -.25, L+.25, -2.6, D, 2.55, 3.65, 'a4483a')
+        for k in range(5):
+            x = .1+(L-.2)*k/4
+            p.cyl(x, -2.45, -1.2, 2.56, .045, 'metal', '5a5f61', 6, caps=False); p.block(rect2(x-.06, -2.51, x+.06, -2.39), -1.2, 2.5)
+        slab(p, -.1, L+.1, -2.7, 0, .18, 'floor_tile', 'b08a68', -1.6)
+        counter(p, 3.4, 6.2, .18, 'library-canteen-counter', 'Library Canteen', 'CANTEEN', 'Coffee 15  Samosa 15\nVeg roll 40  Maggi 40', 291, maroon, 2.2, 0., wall)
+        counter(p, 7.6, 10.4, .18, 'library-canteen-counter-2', 'Library Canteen, juices', 'JUICE', 'Watermelon 40  Lime 25\nCold coffee 45', 292, '2f6b45', 2.2, 0., wall)
+        for k, x in enumerate((1.5, 4.4, 8.6, 11.8)):
+            table(p, x, -1.75, .18, 0, ('e3ddcf', 'c9552a')[k % 2], f'library-canteen-t{k+1}-', 'aeb3b4', 1.2, 4, .62)
+        p.rail([(9.4, -2.62, .18), (L, -2.62, .18), (L, -.1, .18)], .95, STEEL, 1.5, 2)
+        for x in (3., 10.):
+            tube(p, x, -1.1, 2.75, 1.2); fan(p, x+1.8, -1.2, 2.85, .2)
+        bin_(p, -.6, -1.2, s.ground(-.6, -1.2))
+
+
+@piece('cafeteria', (-8., 523., 7.8), ranges=(100, 280, 900))
+def cafeteria(p, lod):
+    """MIT Cafeteria in the east-facing pocket of NLH: juice counter at the door, dosas and sandwiches. Look estimated."""
+    real(p)
+    with site(p, (-.22, 518.4), (-2.45, 529.1), 7.8) as s:
+        L, D, H, wall, trim = 10.93, 12.8, 3.8, 'efe9dc', 'c4622a'
+        hut(p, L, D, H, wall, [dict(x0=.7, x1=5.7, z0=0, z1=2.9, fill='void')], [(6.6, 10., .12)], [rear_door(2.), *louvres(L, 2)], windows(D, 3, 1.8, 1., 2.5, frame='50585a', nx=3), 'plaster')
+        flat_roof(p, 0, L, 0, D, H, .8, wall, tanks=((2.4, 10.4), (4.2, 10.4)))
+        curtain(p, .7, 5.7, .02, 2.9, 4, 1, '55696f', .12, '3a3d3f', (), 'b7cedb', 301)
+        with p.at(0, .08):
+            double_door(p, 2.3, 4.1, .03, '3a3d3f', '7f979f', 2.25)
+        p.box(-.1, L+.1, -.9, 0, 3.02, 3.14, 'concrete', 'd8d3c6', skip='n')
+        for k in range(14 if lod == 0 else 0):                           # timber slats behind the name
+            x = .15+k*.76
+            p.box(x, x+.62, -.06, 0, 3.2, 4.5, 'wood', ('a87448', '9a6a40', 'b07c50')[k % 3], skip='n')
+        p.box(1.2, L-1.2, -.14, -.06, 3.5, 4.24, 'paint', trim, skip='n'); p.sign('MIT CAFETERIA', L/2, -.155, 3.87, 7., .5, 'letters', 'ffffff', trim)
+        slab(p, -.2, L+.2, -3.6, 0, .12, 'paver_grey', 'b0a79a', -.9)
+        p.box(.2, L-.2, -3.95, -3.6, -.9, -.12, 'concrete', 'a39c8f', skip='bn'); p.walk([(.2, -3.95), (L-.2, -3.95), (L-.2, -3.6), (.2, -3.6)], -.12)
+        counter(p, 6.6, 10., .12, 'cafeteria-counter', 'MIT Cafeteria', 'JUICE COUNTER', 'Masala dosa 50  Sandwich 45\nOrange juice 40  Coffee 20', 302, trim, 2.3, 0., wall)
+        if lod == 0:                                                    # fruit in baskets on the sill
+            rnd = Random(303)
+            for k in range(3):
+                x = 7.9+k*.42
+                p.lathe([(.12, 1.07), (.18, 1.18), (.16, 1.18), (0, 1.12)], 'wood', 'a87c48', 10, x, .05)
+                for j in range(6):
+                    a = j*1.05
+                    p.lathe([(0, 1.15), (.05, 1.2), (0, 1.25)], 'paint', ('e8862a', 'd9b21c', 'b5362b')[k], 6, x+.09*cos(a), .05+.09*sin(a))
+        for k, (x, y) in enumerate(((1.6, -2.3), (5.2, -2.5), (9.2, -2.6))):
+            umbrella(p, x, y, .12, (trim, 'd9b21c', trim)[k]); table(p, x, y, .12, 0, ('e3ddcf', 'c4622a')[k % 2], f'cafeteria-t{k+1}-', 'd9d4c8', 1.2, 4, .65)
+        for x in (.2, 6.15, 10.6):
+            pot(p, x, -.45, .12, int(x*9+30), .25)
+        tube(p, 8.3, -.5, 2.98, 1.2); p.light(3.2, -.6, 2.95, 'wall', 'ffe6c4', .8)
+        with p.at(L, D, 0, 180):
+            duct(p, 7.6, 2.7, 5.7); ac(p, 4.4, 2.7)
+
+
+@piece('merch', (-29.5, 513.5, 7.8), ranges=(80, 220, 700))
+def merch(p, lod):
+    """Clothing cabin against the inner wall of the NLH court."""
+    real(p)
+    with site(p, (-31.5, 516.3), (-30.2, 509.8), 7.8) as s:
+        L, D, navy = 6.63, 3.2, '24344f'
+        hut(p, L, D, 2.8, 'dfe2e4', [dict(x0=.3, x1=3.3, z0=.35, z1=2.4, fill='void')], [(3.9, 6.2, .06)], (), (), 'paint', -.6)
+        p.box(-.15, L+.15, -.9, D, 2.8, 2.98, 'paint', navy, top=('sheet_metal', '6b7076'))
+        curtain(p, .3, 3.3, .35, 2.4, 2, 1, '7f949c', .1, 'dfe3e3', (), 'b7cedb', 311)
+        if lod == 0:                                                    # shirts on hangers behind the glass
+            for k, t in enumerate(('24344f', 'c4622a', 'e9e6dc', '7a2a2c', '3f6a4f')):
+                x = .65+k*.57
+                p.face([(x-.13, .092, 1.05), (x+.13, .092, 1.05), (x+.14, .092, 1.6), (x+.24, .092, 1.5), (x+.27, .092, 1.62), (x+.1, .092, 1.78), (x-.1, .092, 1.78), (x-.27, .092, 1.62), (x-.24, .092, 1.5), (x-.14, .092, 1.6)], 'fabric', t)
+        slab(p, -.1, L+.1, -1.2, 0, .06, 'wood', '9a7a58')
+        counter(p, 3.9, 6.2, .06, 'merch-counter', 'Campus Merch Store', 'CAMPUS MERCH', 'Hoodie 899  T-shirt 399\nCap 249  Sticker 20', 312, navy, 2.2, 0., 'dfe2e4')
+        p.light(2., -.5, 2.7, 'wall', 'ffe6c4', .7)
+
+
+@piece('forest-cafe', (210.8, -23.2, -18.04), ranges=(90, 260, 800))
+def forest_cafe(p, lod):
+    """Tiled roadside cafe below the forest path (Kotyans Cafe on the student map, Utility in our data). Look estimated."""
+    real(p)
+    with site(p, (206., -18.6), (209.2, -29.5), -18.04) as s:
+        L, D, E, wall, wood = 11.36, 6.55, 3., 'd6e2d8', '5d4030'
+        hut(p, L, D, E, wall, [dict(x0=1., x1=2.1, z0=.15, z1=2.25, fill='door', frame='2f5f7a', glass='4a7a90'), dict(x0=8.3, x1=10.2, z0=1., z1=2.2, frame='2f5f7a', glass='454f50', nx=3, nz=2)], [(3., 6.6, .15)], [rear_door(2.), *louvres(L, 2)], windows(D, 2, 1.2, 1., 2.1, frame='2f5f7a', nx=2, nz=2))
+        gable(p, 0, L, 0, D, E, 2.1, .6, .5, '74493a', wall, patches=16, seed=321, fascia='5d4030')
+        p.block(rect2(0, D*.25, L, D*.75), E, E+1.2)
+        slab(p, -.2, L+.2, -3.1, 0, .15, 'concrete', 'a0584a')
+        lean(p, -.2, L+.2, -3., -.05, 2.35, 2.75, '3f78a8', 5, '6b7276', 0., .1, 2, 2)
+        counter(p, 3., 6.6, .15, 'forest-cafe-counter', 'Cafe by the forest path', 'CAFE', 'Tea 12  Omelette 40\nParotta 15  Fish fry 110', 322, '2f5f7a', 2.15, 0., wall)
+        for k, x in enumerate((1.7, 5.4, 9.4)):
+            table(p, x, -2., .15, 0, ('2f62a8', 'e3ddcf')[k % 2], f'forest-cafe-t{k+1}-', 'cfc4b2', 1.25, 4, .65)
+        for k, (x, y) in enumerate(((2.4, -5.), (7.8, -5.2))):
+            table(p, x, y, s.ground(x, y)+.02, 8*k-4, 'e3ddcf', f'forest-cafe-y{k+1}-', 'cfc4b2', 1.25, 4, .65)
+        with p.at(L, D, 0, 180):
+            duct(p, 6.4, 2.2, 5.2, 0, .2); gas_cage(p, 8.4, 10.4, -.05, 0, 3); bulkhead(p, 3.2, 2.4)
+        bush(p, -1.6, -.4, -1., -.05, 323, .5); bush(p, L+.5, L+1.7, 1.5, -.05, 330, .5)
+
+
+@piece('poly-canteen', (203., 474.6, -17.9), ranges=(80, 240, 800))
+def poly_canteen(p, lod):
+    """Polytechnic canteen, outside the fence: a plain building seen from a distance."""
+    real(p)
+    with site(p, (200.1, 480.4), (200.1, 468.6), -17.9) as s:
+        L, D, wall = 11.8, 5.9, 'e6dcc0'
+        hut(p, L, D, 2.9, wall, [rear_door(1.), dict(x0=3., x1=6., z0=1., z1=2.3, frame='6b3a2c', glass='454f50', nx=4), dict(x0=7.4, x1=10.4, z0=1., z1=2.3, frame='6b3a2c', glass='454f50', nx=4)], (), louvres(L, 3))
+        gable(p, 0, L, 0, D, 2.9, 1.7, .6, .4, '7a4a3a', wall, patches=8, seed=331)
+        tin_roof(p, 0, L, -2.4, 0, 2.3, 2.7, '8fa39a', 4, '6b7276', -.1); p.sign('CANTEEN', 6., -.05, 2.62, 2.2, .36, fg='ffffff', bg='6b3a2c')
