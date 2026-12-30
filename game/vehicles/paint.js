@@ -6,14 +6,14 @@ const TABLE = [[0xffffff, .34, 0], [0x1a1b1d, .62, 0], [0x4a2f22, .55, 0], [0xb9
 const lin = h => new T.Color(h), rows = TABLE.map(([h, r, m]) => { const c = lin(h); return `vec${4}(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)},${(m > .5 ? -r : r).toFixed(3)})`; });
 
 export function paint(colour) {
-  const m = new T.MeshStandardMaterial({roughness: .5}), own = {uPaint: {value: new T.Color(colour)}, uLamp: {value: new T.Vector2()}};
+  const m = new T.MeshStandardMaterial({roughness: .5}), own = {uPaint: {value: new T.Color(colour)}, uLamp: {value: new T.Vector3()}};
   m.mitKey = 'vehicle';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;flat varying float vKind;varying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind=aKind;vAt=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vKind;varying vec3 vAt;uniform vec3 uPaint;uniform vec2 uLamp;const vec4 KINDS[${TABLE.length}]=vec4[](${rows.join(',')});vec4 kind;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vKind;varying vec3 vAt;uniform vec3 uPaint;uniform vec3 uLamp;const vec4 KINDS[${TABLE.length}]=vec4[](${rows.join(',')});vec4 kind;`)
       .replace('#include <map_fragment>', 'kind=KINDS[int(vKind+.5)];diffuseColor.rgb=vKind<.5?uPaint:kind.rgb;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=abs(kind.a)-.18*mWet.x*step(0.,kind.a)*step(.3,kind.a);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=kind.a<0.?.92:0.;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=abs(kind.a)-.18*uLamp.z*step(0.,kind.a)*step(.3,kind.a);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=kind.a<0.?.92:0.;')
       .replace('#include <emissivemap_fragment>', 'if(vKind>4.5&&vKind<5.5)totalEmissiveRadiance=vec3(1.,.93,.80)*uLamp.x*9.;else if(vKind>5.5&&vKind<6.5)totalEmissiveRadiance=vec3(1.,.03,.02)*uLamp.y*2.6;');
   };
   m.own = own;

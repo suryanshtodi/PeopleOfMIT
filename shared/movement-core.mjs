@@ -123,6 +123,15 @@ export function axles(x, z, y, yaw, world) {
   const fx = Math.sin(yaw) * AXLES / 2, fz = Math.cos(yaw) * AXLES / 2, a = world.support(x + fx, z + fz, y), b = world.support(x - fx, z - fz, y);
   return [a === world.NONE ? y : a, b === world.NONE ? y : b];
 }
+/** A buggy that got wedged, on a kerb for example, is set down at the nearest place where it fits. */
+function loosen(s, world) {
+  for (const d of [.08, .2, .4, .7, 1.1, 1.6]) for (let i = 0; i < 8; i++) for (const turn of [0, .12, -.12]) {
+    const x = s.x + Math.sin(s.yaw + Math.PI + i * Math.PI / 4) * d, z = s.z + Math.cos(s.yaw + Math.PI + i * Math.PI / 4) * d, h = world.support(x, z, s.y);
+    if (h === world.NONE || Math.abs(h - s.y) > .9 || hits(x, z, h, s.yaw + turn, world)) continue;
+    s.x = x; s.z = z; s.y = h; s.yaw = wrap(s.yaw + turn); s.vx = s.vz = 0;
+    return;
+  }
+}
 function drive(s, dir, world) {
   const code = dir < 0 ? 511 : dir, turn = code % 33 / 16 - 1, pedal = Math.floor(code / 33) / 15 - 1;
   let v = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw);
@@ -135,7 +144,7 @@ function drive(s, dir, world) {
     v = Math.abs(v) < .25 ? 0 : v - Math.sign(v) * drag - 5 * slope * TICK;
   }
   v = Math.max(-3, Math.min(12, v));
-  const most = Math.min(.58, Math.atan(GRIP * AXLES / Math.max(1, v * v))), want = turn * most, rate = (Math.abs(want) > Math.abs(s.steer) ? 1.5 : 2.6) * TICK;
+  const most = Math.min(.72, Math.atan(GRIP * AXLES / Math.max(1, v * v))), want = turn * most, rate = (Math.abs(want) > Math.abs(s.steer) ? 1.5 : 2.6) * TICK;
   s.steer += Math.max(-rate, Math.min(rate, want - s.steer));
   // Positive steering is to the right, which lowers the yaw.
   const yaw = wrap(s.yaw - v * Math.tan(s.steer) / AXLES * TICK);
@@ -147,6 +156,7 @@ function drive(s, dir, world) {
     const push = side === 1 ? -.07 : .07, u = x + Math.cos(s.yaw) * push, w = z - Math.sin(s.yaw) * push;
     if (side < 3 && !hits(u, w, s.y, s.yaw, world)) { x = u; z = w; hit = Math.abs(v) * .3; v *= .93; s.vx = Math.sin(s.yaw) * v; s.vz = Math.cos(s.yaw) * v; } else {
       hit = Math.abs(v);
+      if (hits(s.x, s.z, s.y, s.yaw, world)) { loosen(s, world); return -hit; }
       v *= hit > 1 ? -.3 : 0;
       s.vx = Math.sin(s.yaw) * v; s.vz = Math.cos(s.yaw) * v;
       return -hit;

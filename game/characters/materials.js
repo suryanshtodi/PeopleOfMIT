@@ -7,11 +7,15 @@ export const U = {uPose: {value: null}, uData: {value: null}, uBaked: {value: nu
 
 const VERT = /*glsl*/`
 attribute vec4 iA;attribute float aKind;attribute vec4 aJoint,aWeight;attribute vec3 aHeavy,aSlim,aStrong;
-uniform highp sampler2D uPose,uData,uBaked;uniform highp sampler2D uLayers;uniform vec4 uLayer;uniform float uBuild,uInset,uSway;uniform vec4 uBox;
+uniform highp sampler2D uPose,uData,uBaked;uniform highp sampler2D uLayers;uniform vec4 uLayer;uniform float uBuild,uInset;uniform vec4 uBox;uniform mat4 uPlace;uniform float uBone;
 varying vec2 vUv2;varying vec3 vRest;flat varying float vKind;varying vec4 vC1,vC2,vP;
 vec4 dat(int i){return texelFetch(uData,ivec2(i,int(iA.x)),0);}
 void bones(float row,float k,bool baked,inout vec4 a,inout vec4 b,inout vec4 c){
+#ifdef P_ITEM
+  for(int i=0;i<1;i++){float w=k;int x=int(uBone)*3,y=int(row);
+#else
   for(int i=0;i<4;i++){float w=aWeight[i]*k;if(w<=0.)continue;int x=int(aJoint[i]+.5)*3,y=int(row);
+#endif
     if(baked){a+=w*texelFetch(uBaked,ivec2(x,y),0);b+=w*texelFetch(uBaked,ivec2(x+1,y),0);c+=w*texelFetch(uBaked,ivec2(x+2,y),0);}
     else{a+=w*texelFetch(uPose,ivec2(x,y),0);b+=w*texelFetch(uPose,ivec2(x+1,y),0);c+=w*texelFetch(uPose,ivec2(x+2,y),0);}}
 }
@@ -20,6 +24,10 @@ bool person(inout vec3 n,out vec3 p){
   vec4 d0=dat(0),d1=dat(1),d2=dat(2),d3=dat(3);p=position*uBox.w+uBox.xyz;vKind=aKind;vUv2=uv;vRest=p;
 #ifdef P_LIMBS
   if((int(d1.z)>>int(aKind+.5)&1)==1){p=vec3(0.);return false;}
+#endif
+#ifdef P_ITEM
+  if(floor(aKind/16.)>iA.y){p=vec3(0.);return false;}
+  p=(uPlace*vec4(p,1.)).xyz;n=mat3(uPlace)*n;vKind=mod(aKind,16.);
 #endif
   p+=uBuild*(d3.x*aHeavy+d3.y*aSlim+d3.z*aStrong);
 #ifdef P_FACE
@@ -37,7 +45,7 @@ bool person(inout vec3 n,out vec3 p){
 const PASS = {
   skin: 'vC1=dat(4);vC2=dat(5);vP=vec4(dat(14).xy,dat(3).w,dat(14).z);',
   top: 'vC1=dat(6);vC2=dat(7);vP=vec4(dat(3).w,iA.yzw);', bottom: 'vC1=dat(8);vC2=vec4(dat(8).rgb*.5,0.);vP=vec4(dat(3).w,iA.yzw);', shoes: 'vC1=dat(9);vC2=vec4(.8,.8,.78,0.);vP=vec4(dat(3).w,iA.yzw);',
-  hair: 'vC1=dat(5);vC2=dat(15);vP=vec4(dat(3).w,iA.yzw);', plain: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,iA.yzw);'};
+  fur: 'vC1=dat(4);vC2=dat(5);vP=vec4(0.);', item: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,0.,0.,0.);', hair: 'vC1=dat(5);vC2=dat(15);vP=vec4(dat(3).w,iA.yzw);', plain: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,iA.yzw);'};
 
 const FRAG = /*glsl*/`
 varying vec2 vUv2;varying vec3 vRest;flat varying float vKind;varying vec4 vC1,vC2,vP;
@@ -105,6 +113,14 @@ const COLOR = {
     rough=.88;specK=.55;c*=1.-.42*vP.x;rough=mix(rough,.42,vP.x*.7);diffuseColor.rgb=c;}`,
   // ---- things in one colour with a soft shade from vertex kind: shoes, straps, glasses ----
   plain: /*glsl*/`{vec4 m=texture2D(uMap,vUv2);vec3 c=vKind<.5?vC1.rgb:vKind<1.5?vC2.rgb:vKind<2.5?vec3(.02):vKind<3.5?vec3(.55):vC1.rgb*.6;slope=(m.rg-.5)*2.;fold=m.b*1.15;c*=mix(1.,fold,.7);diffuseColor.rgb=c;rough=vKind>1.5&&vKind<2.5?.45:.72;rough=mix(rough,.3,vP.x*.7);}`,
+  // ---- dogs and cats: ginger parts of the picture take the first coat colour, white parts the second ----
+  fur: /*glsl*/`{vec3 t=pow(texture2D(uMap,vUv2).rgb,vec3(2.2));float l=dot(t,vec3(.3,.55,.15)),g=clamp((t.r-t.b*1.6)*3.2,0.,1.),dark=smoothstep(.10,.03,l);
+    float n=pN(vec2(vRest.x*260.+vRest.z*90.,vRest.y*70.+vRest.z*260.));vec3 a=vC1.rgb*(.55+1.5*l),b=vC2.rgb*(.55+.75*l);
+    if(uTex.z>.5){float s=sin(vRest.z*95.+sin(vRest.y*40.)*1.3);a*=1.-.45*smoothstep(.1,.7,s)*step(.3,fract(vC1.a*7.));}
+    vec3 c=mix(b,a,g);c*=.82+.36*n;float pink=clamp((t.r-t.g)*2.-(t.g-t.b)*3.,0.,1.);c=mix(c,t,pink*.6);diffuseColor.rgb=mix(c,t*.8,dark);rough=mix(.92,.18,dark);specK=mix(.4,.9,dark);}`,
+  // ---- carried things: kinds as in tools/people/items.py ----
+  item: /*glsl*/`{const vec4 C[16]=vec4[](vec4(.42,.27,.14,.9),vec4(.78,.77,.74,.4),vec4(.55,.56,.57,.25),vec4(.20,.085,.035,.15),vec4(.55,.60,.60,.08),vec4(.74,.71,.64,.85),vec4(.86,.80,.66,.6),vec4(.52,.27,.09,.8),vec4(.12,.32,.06,.7),vec4(.50,.03,.02,.3),vec4(.80,.42,.05,.5),vec4(.015,.015,.017,.35),vec4(0.),vec4(.05,.09,.14,.08),vec4(.40,.23,.11,.6),vec4(.05,.16,.42,.35));
+    int k=int(vKind+.5);vec4 c=C[k];if(k==12)c=vec4(vC1.rgb,.55);diffuseColor.rgb=c.rgb;rough=c.a;if(k==13)totalEmissiveRadiance=vec3(.25,.4,.6)*.5;}`,
   // ---- hair cards: r strand shade, g root to tip, b strand id, a cover ----
   hair: /*glsl*/`{vec4 m=texture2D(uMap,vUv2);float a=vKind>.5?1.:clamp((m.a-.42)/max(fwidth(m.a),1e-3)+.5,0.,1.);if(a<.02)discard;
     vec3 c=vC1.rgb*(.55+.9*m.r)*mix(.55,1.12,smoothstep(0.,.55,m.g));c=mix(c,c*vec3(1.35,1.1,.9),m.b*.35);diffuseColor.rgb=c;diffuseColor.a=a;fold=mix(.45,1.,smoothstep(0.,.4,m.g));fold*=.35+.9*m.r;rough=.5;rough=mix(rough,.34,vP.x*.7);specK=.28;}`};
@@ -131,8 +147,8 @@ const none = new T.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1);
 none.needsUpdate = true;
 
 /** kind: skin | cloth | plain | hair; colours: skin | top | bottom | shoes | hair | plain. */
-export function material(kind, colours, {defines = {}, map = white, fine = none, mask = none, tex = [1, 0, 0, 1], build = 0, box = [0, 0, 0, 1], layers = null, layer = [0, 0, 0, 0], side = T.FrontSide, cutout = false} = {}) {
-  const own = {uMap: {value: map}, uFine: {value: fine}, uMask: {value: mask}, uTex: {value: new T.Vector4(...tex)}, uBuild: {value: build}, uBox: {value: new T.Vector4(...box)}, uInset: {value: 0}, uSway: {value: 0}, uLayers: {value: layers ?? none}, uLayer: {value: new T.Vector4(...layer)}};
+export function material(kind, colours, {defines = {}, map = white, fine = none, mask = none, tex = [1, 0, 0, 1], build = 0, box = [0, 0, 0, 1], layers = null, layer = [0, 0, 0, 0], side = T.FrontSide, cutout = false, place = new T.Matrix4(), bone = 0} = {}) {
+  const own = {uMap: {value: map}, uFine: {value: fine}, uMask: {value: mask}, uTex: {value: new T.Vector4(...tex)}, uBuild: {value: build}, uBox: {value: new T.Vector4(...box)}, uInset: {value: 0}, uPlace: {value: place}, uBone: {value: bone}, uLayers: {value: layers ?? none}, uLayer: {value: new T.Vector4(...layer)}};
   const m = new T.MeshStandardMaterial({side, roughness: .8, metalness: 0});
   m.defines = {...m.defines, ...defines};
   if (cutout) m.alphaToCoverage = true;

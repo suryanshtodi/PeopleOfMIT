@@ -87,7 +87,9 @@ def body(sex):
     for k in EXPRESSION: layers[k][0][closed] = 0
     WW = W[s].copy(); WW[P['kind'] >= 2] = 0; WW[P['kind'] >= 2, BONES.index('head')] = 1
     jaw = P['kind'] == 3
-    head = dict(pos=v[s], nor=P['nor'], uv=P['uv'], kind=P['kind'], W=WW, builds=[b[s] for b in builds], layers=layers); lock = np.zeros(len(s), bool)
+    # skin that clothes cover sinks a little, so that it never shows through at the shoulders
+    sunk = np.clip((-.040 - line[s]) / .03, 0, 1) * np.clip((np.abs(v[s][:, 0]) - .055) / .03 + np.clip((-.075 - line[s]) / .03, 0, 1), 0, 1) * (P['kind'] < 2)
+    head = dict(pos=v[s] - N[s] * (.013 * sunk)[:, None], nor=P['nor'], uv=P['uv'], kind=P['kind'], W=WW, builds=[b[s] for b in builds], layers=layers); lock = np.zeros(len(s), bool)
     face = (v[s][:, 2] > J['head'][2] + .055) & (P['kind'] == 0); lock |= np.isin(P['kind'], (2,)) 
     jobs['head'] = dict(pos=head['pos'], nor=head['nor'], uv=head['uv'], tri=P['T'], targets=[6200, 1500, 320], lock=lock, nw=.5); parts.append(('head', head))
     # arms and legs

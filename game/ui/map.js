@@ -39,7 +39,7 @@ export function createMap(ui) {
     const filter = {q: '', cat: data.cat ?? ''};
     const box = h('div.mapbox.scroll', {}, list), column = h('aside.mapside.paper', {}, h('header.head', {}, h('h2.sign', {}, 'Campus map'), shutButton(panel)), h('label.mapsearch', {}, icon('search'), search), chips, box, card);
     const tools = h('div.mapzoom', {}, tool('plus', 'Zoom in', () => zoom(1.5)), tool('minus', 'Zoom out', () => zoom(1 / 1.5)), tool('locate', 'Go to where you are', () => go(me(), Math.max(view.s, 1.3))));
-    const el = h('section.mapview', {}, field, column, tools, h('p.mapcredit', {}, 'Map data © OpenStreetMap contributors'), h('div.maprose', {'aria-hidden': 'true'}, h('b.sign', {}, 'N')));
+    const el = h('section.mapview', {}, field, column, tools, h('p.mapcredit', {}, 'Map data © ', h('a', {href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener'}, 'OpenStreetMap contributors')), h('div.maprose', {'aria-hidden': 'true'}, h('b.sign', {}, 'N')));
     function tool(glyph, label, run) { return h('button.kerbstone', {'aria-label': label, title: label, onclick: run}, icon(glyph)); }
 
     // ---- view: middle in metres and CSS pixels per metre

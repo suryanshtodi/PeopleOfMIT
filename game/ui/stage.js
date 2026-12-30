@@ -22,13 +22,13 @@ export function createStage(ui) {
       intro = fly && !settings.values.reducedMotion ? 1 : 0;
       stage.wear(look);
     },
-    /** The free part of the screen beside (wide) or above (upright) a card: the avatar stands in its middle. */
-    beside(el) {
+    /** The free part of the screen beside (wide) or above (upright) a card: the avatar stands in its middle. top() is the height already taken above it. */
+    beside(el, top = () => 0) {
       watch?.disconnect();
       watch = new ResizeObserver(() => {
         if (!el.isConnected || !el.offsetHeight) return;
-        const wide = innerWidth > innerHeight, free = clamp(1 - el.offsetHeight / innerHeight, .22, 1);
-        sideTo = wide ? clamp((el.offsetLeft + el.offsetWidth) / innerWidth, 0, .7) : 0; liftTo = wide ? 0 : 1 - free; share = wide ? 1 : free;
+        const wide = innerWidth > innerHeight, from = top() / innerHeight, to = 1 - el.offsetHeight / innerHeight, free = clamp(to - from, .16, 1);
+        sideTo = wide ? clamp((el.offsetLeft + el.offsetWidth) / innerWidth, 0, .7) : 0; liftTo = wide ? 0 : 1 - from - to; share = wide ? 1 : free;
       });
       watch.observe(el); watch.observe(document.documentElement);
     },

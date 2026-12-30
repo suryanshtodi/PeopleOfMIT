@@ -24,11 +24,12 @@ export function createMenus(ui) {
 
   panels.register('pause', (data, panel) => {
     const go = (name, d) => () => { panel.close(); panels.open(name, d); };
-    const item = (glyph, text, run, action) => h('li', {}, h('button', {onclick: run}, icon(glyph), text, action && input.device !== 'touch' && keycap(input, action)));
+    const item = (glyph, text, run, action) => h('li', {}, h('button', {onclick: run}, icon(glyph), text, action && input.device !== 'touch' && input.label(action) && keycap(input, action)));
     return h('nav.hallboard.board', {}, h('h2.sign', {}, 'The MIT Game'), h('p.sub', {}, `${roomName(net.room)}, ${net.players.size} of 16 here. It is ${clockText(ctx.clock.hour)}.`), h('ul', {},
       item('walk', 'Keep playing', panel.close), ctx.play?.active && item('flag', 'Stop this mission', () => { panel.close(); ctx.play.abort(); }),
       item('map', 'Map', go('map'), 'map'), item('phone', 'Phone', go('phone'), 'phone'), item('bag', 'Bag', go('bag'), 'bag'), item('camera', 'Photo mode', () => { panel.close(); ctx.cam.setMode('photo'); }, 'photo'),
-      item('shirt', 'Your look', go('look')), item('settings', 'Settings', go('settings')), item('help', 'Help', go('help'), 'help'), ui.tools && item('tool', 'Site office', go('office')), item('leave', 'Leave the campus', go('leave'))));
+      item('shirt', 'Your look', go('look')), item('settings', 'Settings', go('settings')), item('help', 'Help', go('help'), 'help'), ui.tools && item('tool', 'Site office', go('office')), item('leave', 'Leave the campus', go('leave'))),
+      h('p.credits', {}, h('a', {href: '/public/world/CREDITS.txt', target: '_blank', rel: 'noopener'}, 'Credits')));
   }, {label: 'Menu', cover: true, scrim: true});
 
   panels.register('help', (data, panel) => {

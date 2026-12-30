@@ -36,8 +36,8 @@ a{color:inherit}
 
 /* The day: whole pictures, and a sign with the clock that runs along */
 #day{position:relative}
-.clock{position:sticky;top:1.2rem;z-index:3;height:5rem;margin-bottom:-5rem;pointer-events:none;display:flex;justify-content:flex-end;padding-right:var(--edge)}
-.clock span{height:max-content;margin-top:1.2rem;padding:.55rem 1rem .6rem;border-radius:.25rem;background:var(--board);box-shadow:inset 0 0 0 .16rem var(--board),inset 0 0 0 .24rem #f8f9f2d9,0 .2rem .9rem #04120d73;font:700 1.45rem/1 var(--sign);font-stretch:85%;font-variant-numeric:tabular-nums}
+.clock{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;justify-content:flex-end;align-items:flex-start;padding-right:var(--edge)}
+.clock span{position:sticky;top:2.2rem;margin:2.2rem 0 1.6rem;padding:.55rem 1rem .6rem;border-radius:.25rem;background:var(--board);box-shadow:inset 0 0 0 .16rem var(--board),inset 0 0 0 .24rem #f8f9f2d9,0 .2rem .9rem #04120d73;font:700 1.45rem/1 var(--sign);font-stretch:85%;font-variant-numeric:tabular-nums}
 .hour{position:relative;height:min(96svh,62vw);min-height:32rem;border-bottom:.5rem solid var(--deep)}
 .hour img{position:absolute;inset:0}
 .slip{position:absolute;left:var(--edge);bottom:clamp(1.5rem,7vh,4.5rem);width:min(27rem,calc(100% - 2*var(--edge)));padding:1.4rem 1.6rem 1.9rem;background:var(--paper);color:var(--ink);--t:.45rem;-webkit-mask:radial-gradient(circle at 50% 100%,#0000 calc(var(--t)*.62),#000 calc(var(--t)*.66)) 50% 1px/calc(var(--t)*2) 100% repeat-x;mask:radial-gradient(circle at 50% 100%,#0000 calc(var(--t)*.62),#000 calc(var(--t)*.66)) 50% 1px/calc(var(--t)*2) 100% repeat-x}
@@ -67,7 +67,7 @@ footer strong{color:#fff}
   .hour{height:auto;min-height:0;background:var(--deep);border:0;padding-bottom:2rem}
   .hour img{position:static;height:auto;aspect-ratio:4/3}
   .slip,.right .slip{position:relative;left:auto;right:auto;bottom:auto;margin:-2.2rem var(--edge) 0;width:auto}
-  .clock span{margin-top:.8rem;font-size:1.2rem}
+  .clock span{top:1.4rem;margin-top:1.4rem;font-size:1.2rem}
 }
 @media (max-height:480px){.hero h1{font-size:min(15vw,34vh)}.hero{padding-top:1.2rem;gap:.8rem}.call{gap:.7rem;max-width:25rem}.call>p:first-child{font-size:1em}.btn{min-height:2.75rem}.btn.main{font-size:1.35rem}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}

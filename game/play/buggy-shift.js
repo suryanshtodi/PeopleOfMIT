@@ -7,7 +7,7 @@ import {drive} from './ways.js';
 
 const PLACES = [['Block 7', 57, 192], ['Apoorva Mess', 129, 174], ['Block 14', 201, 171], ['Block 15', 303, 229], ['Block 17', 325, 295], ['Food Court 2', 363, 181], ['Block 16', 326, 126], ['Block 19', 395, 180], ['TechShop', 61, 246], ['Sports Park', 26, 300],
   ['Block 21', -2, 239], ['Block 22', -32, 103], ['Student Plaza', -30, 26], ['Gate 2', -6, -45], ['Block 3', -22, -119], ['Block 1', -55, -262], ['Chemical Block', -81, -327], ['AB1', -74, -659], ['AB2', 13, -582], ['NLH', 13, -515], ['Library', 26, -453], ['AB3', -20, -399], ['Block 5', 20, 60]];
-const SEATS = 5, STOP = 6.6, START = 85, WAITING = 3;
+const SEATS = 5, STOP = 6.6, START = 95, WAITING = 3;
 const NAMES = ['Aarav', 'Diya', 'Kabir', 'Meera', 'Rohan', 'Ananya', 'Ishaan', 'Tara', 'Nikhil', 'Sana', 'Dev', 'Zoya'];
 const road = r => r.c === 'path' ? 9 : r.c === 'track' ? 5 : 1;
 
@@ -25,7 +25,7 @@ export async function create(run) {
     const side = [3.4, 2.7, 4.3, -3.4, -4.3].map(d => ({x: e + Math.cos(yaw) * d, z: -n - Math.sin(yaw) * d})).find(p => kit.world.clear(p.x, p.z, kit.floor(p.x, p.z)) && Math.abs(kit.floor(p.x, p.z) - y) < 1.2) ?? {x: e, z: -n};
     return {name, x: e, y, z: -n, yaw, kerb: side};
   });
-  const here = () => ({x: player.pos.x, y: player.pos.y, z: player.pos.z}), trip = (a, b) => drive(a, b, road);
+  const here = () => ({x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.state.yaw}), trip = (a, b) => drive(a, b, road);
   const guide = kit.guide(trip(here(), places[0]), GOLD, 18), goal = kit.beacon(GOLD, 3.4, 30);
   goal.group.visible = false;
 
@@ -34,9 +34,12 @@ export async function create(run) {
 
   function invite(first) {
     const p = here(), busy = new Set([...waiting.map(w => w.from), ...riders.map(r => r.to)]);
-    const near = places.filter(q => !busy.has(q)).map(q => ({q, d: kit.distance(q, p)})).filter(({d}) => d > (first ? 40 : 55)).sort((a, b) => a.d - b.d).slice(0, first ? 3 : 6);
+    const near = places.filter(q => !busy.has(q)).map(q => ({q, d: kit.distance(q, p)})).filter(({q, d}) => d > (first ? 40 : 55) && (!first || (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw) > 20)).sort((a, b) => a.d - b.d).slice(0, first ? 3 : 6);
     if (!near.length) return;
-    const from = rnd.pick(near).q, ends = places.filter(q => { const d = kit.distance(q, from); return q !== from && d > 130 && d < 520; });
+    const from = rnd.pick(near).q;
+    // Trips of a few hundred metres, and rather onwards than back through a U-turn.
+    const ends = places.filter(q => q !== from && kit.distance(q, from) > 80 && kit.distance(q, from) < 330).map(q => ({q, k: rnd()})).sort((a, b) => a.k - b.k).slice(0, 6).map(({q}) => ({q, l: trip(from, q).length})).filter(({l}) => l > 110 && l < 380).map(({q}) => q);
+    if (!ends.length) return;
     // Somebody going where others already go is a good deal, so it happens now and then.
     const shared = riders.map(r => r.to).filter(q => ends.includes(q)), to = shared.length && rnd.chance(.45) ? rnd.pick(shared) : rnd.pick(ends), a = kit.actor({x: from.kerb.x, z: from.kerb.z, yaw: 0, anim: 'wave'});
     a.play('wave');
@@ -140,7 +143,9 @@ export async function create(run) {
       while (waiting.length < WAITING) { const n = waiting.length; invite(false); if (waiting.length === n) break; }
       // Too far away now: somebody nearer gets the chance.
       for (let i = waiting.length - 1; i >= 0; i--) if (kit.distance(waiting[i].a.pos) > 420) { waiting[i].a.remove(); waiting[i].mark.remove(); waiting.splice(i, 1); }
-      if (!aim || (plan -= dt) <= 0) { plan = 2.5; route(); }
+      // A new line only when the old one is no use: another road taken, somebody nearer, or just turned round.
+      if (!aim) { plan = 2.5; route(); }
+      else if ((plan -= dt) <= 0) { plan = 1; const l = guide.current, at = l.project(p.x, p.z, guide.along); if (at.d > 9 || Math.cos(l.at(at.s + 3).yaw - player.state.yaw) < -.5 && Math.abs(v) > 3 || target() !== aim) route(); }
       distance = Math.max(0, distance - kit.distance(last)); last = here();
 
       // People cross the road ahead. The horn hurries them.

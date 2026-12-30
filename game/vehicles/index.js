@@ -40,7 +40,7 @@ export async function create(ctx) {
     v.pose = (dt, dark) => {
       const lit = v.lights ?? dark;
       v.spin = (v.spin + v.speed * dt / x.radius) % (Math.PI * 2);
-      m.own.uLamp.value.set(lit ? 1 : 0, v.brake ? 1 : lit ? .25 : 0);
+      m.own.uLamp.value.set(lit ? 1 : 0, v.brake ? 1 : lit ? .25 : 0, ctx.clock.weather.wet || 0);
       if (v.wheels) {
         v.wheels.forEach((w, i) => { w.rotation.y = i < 2 ? v.steer * (w.scale.x < 0 ? 1 : 1) * -1 : 0; w.rotation.x = v.spin; });
         v.wheel.rotation.z = v.steer * 4.5; v.beam.visible = lit && dark;

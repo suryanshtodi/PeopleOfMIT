@@ -58,6 +58,7 @@
 #ui .hallboard{position:absolute;left:max(4.5vw,var(--sl));top:50%;transform:translateY(-50%);width:min(23rem,84vw);max-height:94vh;overflow:auto;scrollbar-width:none;padding:1.5rem 1.4rem 1.3rem;animation:ui-side .24s var(--ease)}
 #ui .hallboard h2{font-size:2.3rem;font-weight:800;padding:0 .7rem .15rem}
 #ui .hallboard .sub{padding:0 .7rem .8rem;color:#d5e6d8;font-size:.9rem}
+#ui .hallboard .credits{border-top:1px solid #f8f9f259;padding:.35rem .7rem 0;font-size:.9rem}#ui .hallboard .credits a{display:inline-flex;align-items:center;min-height:2.75rem;color:var(--paint);text-underline-offset:.2em}
 #ui .hallboard li{border-top:1px solid #f8f9f259}
 #ui .hallboard li button{display:flex;align-items:center;gap:.9rem;width:100%;min-height:3rem;padding:.3rem .7rem;font:700 1.2rem/1.1 var(--sign);font-stretch:86%;text-align:left}
 #ui .hallboard li button kbd{margin-left:auto;font-size:.8rem}

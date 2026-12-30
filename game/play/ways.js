@@ -41,12 +41,23 @@ class Heap {
 }
 const nearest = (x, z, test) => { let best = null, limit = Infinity; for (const n of graph.nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d < limit && (!test || test(graph.roads[n.road]))) { limit = d; best = n; } } return best; };
 
+/** Is the straight line between two places free of walls, posts and steps? */
+function plain(ax, az, bx, bz, wide = 0) {
+  const w = campus(), d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d), sx = -(bz - az) / (d || 1) * wide, sz = (bx - ax) / (d || 1) * wide;
+  let y = null;
+  for (let i = 0; i <= n; i++) {
+    const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, t = w.terrain(x, z), h = t === null ? null : w.height(x, z, t + .3);
+    if (h === null || y !== null && Math.abs(h - y) > .45 || !w.clear(x, z, h) || wide && !(w.clear(x + sx, z + sz, h) && w.clear(x - sx, z - sz, h))) return false;
+    y = h;
+  }
+  return true;
+}
 /** Shortest way between two points over roads: list of [x, z]. avoid(road) -> factor on the length, for a detour. */
-function overland(from, to, avoid, loose) {
+function overland(from, to, avoid, loose, yaw) {
   const a = nearest(from.x, from.z), b = nearest(to.x, to.z), n = graph.nodes.length, dist = new Float64Array(n).fill(Infinity), up = new Int32Array(n).fill(-1), open = new Heap();
   // Any road close to the start will do, whichever leads there sooner.
   const reach = Math.hypot(a.x - from.x, a.z - from.z) + (loose ? 14 : 0);
-  for (const s of loose ? graph.nodes : [a]) { const d = Math.hypot(s.x - from.x, s.z - from.z); if (d <= reach) { dist[s.i] = d * 1.5; open.push(d * 1.5, s.i); } }
+  for (const s of loose ? graph.nodes : [a]) { const d = Math.hypot(s.x - from.x, s.z - from.z); if (d > reach || loose && s !== a && !plain(from.x, from.z, s.x, s.z, yaw === undefined ? 0 : .8)) continue; const cost = d * 1.5 + (yaw !== undefined && (s.x - from.x) * Math.sin(yaw) + (s.z - from.z) * Math.cos(yaw) < 1 ? 60 : 0); dist[s.i] = cost; open.push(cost, s.i); }
   while (open.size) {
     const u = open.pop();
     if (u === b.i) break;
@@ -160,10 +171,10 @@ export function way(a, b, {avoid, near = 1.3} = {}) {
   const start = first ? first.reverse() : [[a.x, a.z]], path = clean(points, end(points[0], a.y).y);
   return new Line([[a.x, a.z], ...start.slice(1), ...path, ...last ? last.slice(1) : [[b.x, b.z]]]);
 }
-/** The way of a vehicle: only roads, smooth, on the left side of them. */
+/** The way of a vehicle: only roads, smooth, on the left side of them. a.yaw: turning round counts as a detour. */
 export function drive(a, b, avoid) {
   if (!graph) return new Line([[a.x, a.z], [b.x, b.z]]);
-  const road = soften(overland(a, b, avoid, false)), line = road.length > 1 ? new Line(road) : new Line([[a.x, a.z], [b.x, b.z]]), points = [[a.x, a.z]];
+  const road = soften(overland(a, b, avoid, a.yaw !== undefined, a.yaw)), line = road.length > 1 ? new Line(road) : new Line([[a.x, a.z], [b.x, b.z]]), points = [[a.x, a.z]];
   const from = line.project(a.x, a.z).s, to = line.project(b.x, b.z).s;
   for (let s = from + 6; s < to - 5; s += 4) { const p = line.at(s, -1.5); points.push([p.x, p.z]); }
   return new Line([...points, [b.x, b.z]]);

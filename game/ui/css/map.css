@@ -49,6 +49,7 @@
 #ui .mapzoom{position:absolute;right:var(--sr);bottom:calc(var(--sb) + 1.6rem);display:grid;gap:.5rem}
 #ui .kerbstone{display:grid;place-items:center;width:3rem;height:3rem;border-radius:.25rem;background:var(--paper);box-shadow:inset 0 -.2rem 0 #aab4a6,0 .15rem .5rem #04120d66}
 #ui .kerbstone:active{transform:translateY(.1rem)}#ui .kerbstone:hover{background:#fff}
+#ui .mapcredit a{color:inherit}
 #ui .mapcredit{position:absolute;right:var(--sr);bottom:.35rem;font-size:.7rem;font-weight:600;color:#13211b;background:#f7f8f3cc;padding:0 .35rem}
 #ui .maprose{position:absolute;right:calc(var(--sr) + .4rem);top:var(--st);width:2.2rem;text-align:center;color:var(--ink)}
 #ui .maprose::before{content:'';display:block;margin:auto;width:0;border:.55rem solid #0000;border-top:0;border-bottom:1.3rem solid var(--ink)}

@@ -37,9 +37,8 @@ export function createTitle(ui) {
       card = h('div.titlecard.live', {}, h('div.namewall', {}, mark, h('div.kerb')), slip);
       ui.root.append(card);
       stage.grab(card);
-      stage.beside(slip);
-      const pose = () => stage.shot(innerWidth > innerHeight ? 'body' : 'top');
-      pose();
+      const wall = card.firstElementChild, room = () => stage.beside(slip, () => card.classList.contains('fits') ? 0 : wall.offsetTop + wall.offsetHeight);
+      room();
       if (reason) { say(error, reason); reason = ''; }
       setTimeout(() => { if (input.device !== 'touch') form.querySelector('label:not([hidden])>input')?.focus({preventScroll: true}); }, 400);
       ask();
@@ -57,11 +56,12 @@ export function createTitle(ui) {
         const box = h('div'), draw = () => fill(box, looks.editor());
         draw();
         const done = h('button.btn.main', {onclick: back}, 'Done'), page = h('div.fitting', {}, h('header', {}, h('h2.sign', {}, 'Your look'), h('button.btn.small', {onclick: () => { looks.shuffle(); draw(); sound('ui-tap'); }}, icon('dice'), 'Shuffle')), box, h('div.go', {}, done));
-        function back() { page.remove(); card.classList.remove('fits'); show(form, true); pose(); looks.keep(); sound('ui-tap'); form.querySelector('.go .btn:last-child').focus(); }
+        function back() { page.remove(); card.classList.remove('fits'); show(form, true); room(); stage.shot('body'); looks.keep(); sound('ui-tap'); form.querySelector('.go .btn:last-child').focus(); }
         page.addEventListener('keydown', e => { if (e.code === 'Escape') { e.stopPropagation(); back(); } });
         show(form, false);
         card.classList.add('fits');
         slip.append(page);
+        room();
         sound('ui-tap');
         done.focus({preventScroll: true});
       }

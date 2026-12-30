@@ -99,7 +99,7 @@ def top(sex, hem, sleeve, ease=.10, sleeve_ease=.28, neck=.02, flare=0., slit=0,
     """Upper garment. hem: height of the lower edge in m; sleeve: 0.55 short, 1.9 full; neck: how far below the neck joint the collar line sits."""
     arm, leg, J = limbs(sex); c = Cage(sex, quads('helper-tights')); v = c.v; a, l = c.S @ arm, c.S @ leg
     at = arm_t(v, J) * (a > .5); cut_y = max(hem, J['pelvis'][1] - .045); f = c.F; nk = J['neck_01']
-    neck_n = np.array([0, 1, .62]) if sex == 'male' else np.array([0, 1, .8])       # the collar line falls to the front
+    neck_n = np.array([0, 1, .62]) if sex == 'male' else np.array([0, 1, .66])       # the collar line falls to the front
     neck_p = nk + np.array([0, -neck + .012, .0]); over = (v - neck_p) @ (neck_n / np.linalg.norm(neck_n))
     ok = (at[f].mean(1) < sleeve + .02) & (v[f, 1].mean(1) > cut_y) & (over[f].mean(1) < 0); c.keep(ok); v = c.v; a = c.S @ arm; at = arm_t(v, J) * (a > .5)
     rims = c.rims(); rims.sort(key=lambda r: -len(r)); kind = {}
@@ -180,7 +180,7 @@ def tidy(panel, F):
 def H(sex, key): return limbs(sex)[2][key][1]
 GARMENTS = {
     'm-tee': (lambda: top('male', H('male', 'pelvis') - .11, .62, ease=.15, sleeve_ease=.34, neck=.018), 2, dict(bend=.5, mass=.2, friction=1.2)),
-    'f-tee': (lambda: top('female', H('female', 'pelvis') - .07, .50, ease=.13, sleeve_ease=.30, neck=.014), 2, dict(bend=.5, mass=.2, friction=1.2)),
+    'f-tee': (lambda: top('female', H('female', 'pelvis') - .07, .50, ease=.13, sleeve_ease=.30, neck=.004), 2, dict(bend=.5, mass=.2, friction=1.2)),
     'm-jeans': (lambda: bottom('male', .03, ease=.07, knee=.12, hemwide=.17, extra=.06), 2, dict(bend=2.2, mass=.42, stiff=28)),
     'f-jeans': (lambda: bottom('female', .022, ease=.05, knee=.08, hemwide=.13, extra=.04), 2, dict(bend=2.2, mass=.42, stiff=28)),
 }

@@ -93,7 +93,7 @@ export function createPanels(ui) {
   const seen = n => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
   const targets = root => [...root.querySelectorAll(FOCUS)].filter(n => !n.closest('[inert],[hidden]') && seen(n));
   function focusFirst(el) {
-    const first = el.querySelector('[data-focus]') ?? (input.device === 'touch' ? null : targets(el)[0]);
+    const first = el.querySelector('[data-focus]') ?? (input.device === 'touch' ? null : el.querySelector('[role=tab][aria-selected=true]') ?? targets(el)[0]);
     (first && !(input.device === 'touch' && /INPUT|TEXTAREA/.test(first.tagName)) ? first : el).focus({preventScroll: true});
   }
   /** Moves the focus to the nearest control in a direction. */

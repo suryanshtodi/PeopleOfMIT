@@ -11,7 +11,7 @@ const masks = parents => M ??= {
 /** What the hands do for a load: r and l = hand places in chest space (right, up, forward from the breastbone, metres), n = where the palm looks. */
 const LOADS = {
   cup: {r: [.17, -.10, .30], turn: [0, .3, 0], grip: .8}, plate: {r: [.14, -.12, .32], turn: [0, 0, 0], grip: .35}, umbrella: {r: [.13, -.02, .24], turn: [0, 0, 0], grip: 1},
-  parcels: {r: [.17, -.22, .33], l: [-.17, -.22, .33], grip: .3}, phone: null};
+  parcels: {r: [.195, -.20, .27], l: [-.195, -.20, .27], grip: .12}, phone: null};
 for (const k of ['glass', 'cone', 'wrap', 'fruit', 'bottle', 'packet']) LOADS[k] = LOADS.cup;
 LOADS.bowl = LOADS.plate;
 
@@ -152,10 +152,13 @@ export class Figure {
     if (want) this.load = want;
     this.hold += ((want ? 1 : 0) - this.hold) * (1 - Math.exp(-dt * 9));
     if (this.hold < .01 || !this.load) return;
-    const k = this.hold, c = B.spine3 * 3, L = this.load, sip = 0;
+    const k = this.hold, c = B.spine3 * 3, L = this.load, w = b.w, q = B.spine3 * 4, r = b.s.back, F = [-r[q], -r[q + 1], -r[q + 2], r[q + 3]];
+    // how far the chest is turned from facing forward
+    const x0 = w[q] * F[3] - w[q + 3] * F[0] - w[q + 1] * F[2] + w[q + 2] * F[1], y0 = w[q + 1] * F[3] - w[q + 3] * F[1] - w[q + 2] * F[0] + w[q] * F[2], z0 = w[q + 2] * F[3] - w[q + 3] * F[2] - w[q] * F[1] + w[q + 1] * F[0], w0 = w[q + 3] * F[3] + w[q] * F[0] + w[q + 1] * F[1] + w[q + 2] * F[2];
+    const turn = Math.atan2(2 * (x0 * z0 + w0 * y0), 1 - 2 * (x0 * x0 + y0 * y0)), sn = Math.sin(turn), cs = Math.cos(turn);
     for (const [i, at] of [[1, L.r], [0, L.l]]) {
       if (!at) continue;
-      const h = (i ? B.handR : B.handL) * 3, side = i ? -1 : 1, tx = X[c] - at[0], ty = X[c + 1] + .06 + at[1] + sip, tz = X[c + 2] + at[2];
+      const h = (i ? B.handR : B.handL) * 3, side = i ? -1 : 1, tx = X[c] - at[0] * cs + at[2] * sn, ty = X[c + 1] + .06 + at[1], tz = X[c + 2] + at[2] * cs + at[0] * sn;
       this.hand(i, X[h] + (tx - X[h]) * k, X[h + 1] + (ty - X[h + 1]) * k, X[h + 2] + (tz - X[h + 2]) * k, side * .8, -1, -.25);
       this.fist(i, L.grip * k);
     }

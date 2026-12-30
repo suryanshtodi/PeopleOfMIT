@@ -308,7 +308,7 @@ export function createNet({bus, clock}) {
     p.pos.lerp(target, k);
     const was = p.yaw;
     p.yaw = turn(p.yaw, yaw, 1 - Math.exp(-dt * 12));
-    if (row.mode === 'drive') p.steer += (Math.max(-.58, Math.min(.58, Math.atan(-Math.atan2(Math.sin(p.yaw - was), Math.cos(p.yaw - was)) / Math.max(dt, .004) * 2.4 / Math.max(p.speed, 1.5)))) - p.steer) * (1 - Math.exp(-dt * 6));
+    if (row.mode === 'drive') p.steer += (Math.max(-.72, Math.min(.72, Math.atan(-Math.atan2(Math.sin(p.yaw - was), Math.cos(p.yaw - was)) / Math.max(dt, .004) * 2.4 / Math.max(p.speed, 1.5)))) - p.steer) * (1 - Math.exp(-dt * 6));
     p.speed += (speed - p.speed) * (1 - Math.exp(-dt * 14));
     p.vy = vy;
     p.air = a.air || !!b?.air;

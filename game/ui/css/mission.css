@@ -3,7 +3,7 @@
 #ui[data-cover] .mhud{visibility:hidden}
 #ui .task{position:absolute;left:var(--sl);top:calc(var(--st) + 2.2rem);width:max-content;max-width:min(22rem,34vw);padding:.75rem 1.1rem .85rem}
 #ui .task .goal{font:700 1.15rem/1.2 var(--sign);font-stretch:86%}
-#ui .task .detail{font-size:.875rem;color:#d5e6d8;margin-top:.2rem}
+#ui .task .detail{white-space:pre-wrap;font-size:.875rem;color:#d5e6d8;margin-top:.2rem}
 #ui .stones{display:flex;gap:2px;margin-top:.55rem;height:.45rem}
 #ui .stones i{flex:1;min-width:.7rem;max-width:2.2rem;background:#ffffff40}
 #ui .stones i.on{background:var(--sodium)}

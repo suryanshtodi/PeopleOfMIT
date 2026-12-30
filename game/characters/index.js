@@ -6,9 +6,12 @@ import {Figure} from './figure.js';
 import {B, Skeleton, loadClips} from './rig.js';
 import {looks, encode, decode, random, chosen, face, hash, SHIRTS} from './looks.js';
 import {emotes, emoteClip} from './emotes.js';
+import {Animal, animals} from './animals.js';
+
+const UMBRELLAS = [[.012, .012, .014], [.30, .02, .03], [.02, .05, .16], [.02, .16, .10], [.42, .20, .02], [.16, .04, .20]];
 
 export async function create(ctx) {
-  const people = createPeople(ctx), kit = {skeletons: {}, clips: {}}, store = new Map();
+  const people = createPeople(ctx), zoo = animals(people), kit = {skeletons: {}, clips: {}}, store = new Map();
   const once = (key, make) => { if (!store.has(key)) store.set(key, make()); return store.get(key); };
   const body = sex => once('body-' + sex, async () => {
     const [glb, map, fine, mask, limbs] = await Promise.all([readGlb(`body-${sex}.glb`), picture(`skin-${sex}-head.webp`), picture(`skin-${sex}-fine.webp`), picture(`skin-${sex}-mask.webp`), picture(`skin-${sex}-limbs.webp`)]);
@@ -34,6 +37,18 @@ export async function create(ctx) {
     });
   }
 
+  /** Where the closed right hand is in the rest pose of a body: x out of the palm, y to the thumb, z along the fingers. */
+  function palm(sex) {
+    const at = b => new T.Vector3().fromArray(kit.skeletons[sex].rest, b * 3), hand = at(B.handR), index = at(B.index1R), pinky = at(B.pinky1R), f = at(B.middle1R).sub(hand).normalize(), u = index.clone().sub(pinky), o = index.add(pinky).multiplyScalar(.5).lerp(hand, .18);
+    u.addScaledVector(f, -u.dot(f)).normalize();
+    const p = u.clone().cross(f);
+    return new T.Matrix4().makeBasis(p, u, f).setPosition(o.addScaledVector(p, .012));
+  }
+  const chest = sex => { const r = kit.skeletons[sex].rest, i = B.spine3 * 3; return new T.Matrix4().makeTranslation(-.175, r[i + 1] - .19, r[i + 2] + .235); };
+  /** Things to carry, by name, for one body. */
+  const items = sex => once('items-' + sex, async () => { const [glb] = await Promise.all([once('items', () => readGlb('items.glb')), body(sex)]), place = palm(sex); return Object.fromEntries(Object.entries(glb.parts).map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, place: n === 'parcels' ? chest(sex) : place, bone: n === 'parcels' ? B.spine3 : B.handR, side: n === 'umbrella' ? T.DoubleSide : T.FrontSide})])); });
+  const covered = (x, y, z) => ctx.world.raySolid(x, y + 2.1, z, x, y + 26, z) < 1;
+
   /** A person in the scene: slot, figure and clothes. */
   class Avatar {
     constructor(seed) { this.slot = people.add(); this.figure = new Figure(kit, (hash(seed) % 1000) / 1000); this.look = ''; this.ready = null; this.wet = 0; this.beat = hash(seed) % 4; this.skipped = 0; this.s = {x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, air: false, mode: 'walk', scale: 1, sole: 0, ground: (x, z, y) => ctx.world.height(x, z, y)}; }
@@ -44,10 +59,28 @@ export async function create(ctx) {
       if (!o || this.look !== code || !this.slot) return;
       this.ready = o; this.figure.wear(o.sex); this.s.scale = o.scale; this.s.sole = o.sole; this.s.build = o.build[0];
       const d = this.slot.d;
-      this.slot.wear = o.wear;
+      this.slot.wear = o.wear; this.item = '';
       d[6] = o.hide; d[7] = this.figure.seed;
       d.set([...o.build, 0, ...o.skin, o.beard, ...o.hair, o.scalp, ...o.top, o.pattern.p, ...o.second, o.pattern.s, ...o.bottom, 0, ...o.shoes, 0], 12);
       d.set(o.face, 40);
+      d.set(UMBRELLAS[Math.floor(this.figure.seed * 997) % UMBRELLAS.length], 60);
+    }
+    /** What the right hand shows: 'cup', 'parcels:3', 'umbrella' … */
+    async hold(item) {
+      if (item === this.item || !this.ready) return;
+      this.item = item;
+      const o = this.ready, [name, n = 1] = item.split(':'), part = name && (await items(o.sex))[name];
+      if (this.item === item && this.ready === o && this.slot) this.slot.wear = part ? [...o.wear, [part, Number(n) - 1, 0, 0]] : o.wear;
+    }
+    /** Load, umbrella and phone; carry = 'cup' or 'parcels:3' from the game. */
+    hands(carry, dt) {
+      const s = this.s, rain = ctx.clock.weather.rain;
+      if ((this.roofAt = (this.roofAt ?? this.figure.seed) - dt) < 0) { this.roofAt = 1; this.inside = rain > .1 && covered(s.x, s.y, s.z); }
+      const umbrella = !carry && rain > .15 && !this.inside && s.mode !== 'ride' && s.mode !== 'drive' && s.mode !== 'cycle' && s.speed < 6.2 && !s.emote && !s.phone;
+      const item = carry ? String(carry) : umbrella ? 'umbrella' : s.phone ? 'phone' : '';
+      s.load = item && !s.phone ? item.split(':')[0] : null;
+      this.dry = this.inside || item === 'umbrella' || s.mode === 'ride' || s.mode === 'drive';
+      this.hold(item);
     }
     /** Writes this frame; far figures move at half or a third of the rate. */
     update(dt, frame) {
@@ -80,13 +113,15 @@ export async function create(ctx) {
     let best = null, near = 3.6;
     for (const b of list) if (b !== a && b.slot?.on) { const d = Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z); if (d < near && d > .3) { near = d; best = b; } }
     if (!best) return null;
-    return best.figure.body ? best.figure.world(B.head, best.s, a.aim ??= {x: 0, y: 0, z: 0}, .1) : null;
+    const aim = a.aim ??= {x: 0, y: 0, z: 0};
+    if (best.figure?.body) return best.figure.world(B.head, best.s, aim, .1);
+    aim.x = best.s.x; aim.y = best.s.y + .4; aim.z = best.s.z; return aim;
   }
 
   function actor({kind = 'person', look, x, y, z, yaw = 0, anim = 'idle'}) {
-    const a = new Avatar('actor' + x + z + actors.size), api = {pos: new T.Vector3(x, y, z), yaw, speed: 0, kind, play(name) { if (name !== a.anim) { a.anim = name; a.animAt = 0; } }, carry(item) { a.load = item; }, remove() { a.remove(); actors.delete(a); }};
+    const beast = kind === 'dog' || kind === 'cat', a = beast ? new Animal(ctx, people, zoo, kind, look ?? x + ':' + z) : new Avatar('actor' + x + z + actors.size), api = {pos: new T.Vector3(x, y, z), yaw, speed: 0, kind, play(name) { if (name !== a.anim) { a.anim = name; a.animAt = 0; } }, carry(item) { a.load = item; }, remove() { a.remove(); actors.delete(a); }};
     a.anim = anim; a.animAt = 0; a.api = api; a.kind = kind;
-    a.wear(look ?? random(hash(x + ':' + z)));
+    if (!beast) a.wear(look ?? random(hash(x + ':' + z)));
     actors.add(a);
     return api;
   }
@@ -114,7 +149,7 @@ export async function create(ctx) {
         a.slot.on = show && !!a.ready;
         s.emote = p.emote >= 0 && p.emoteEnd > server ? emoteClip(p.emote, p.emoteEnd - server, a) : null;
         const e = p.info.effect, item = e?.carry && (!e.useEnd || e.useEnd > server) ? e.carry : null;
-        s.load = item ? String(item).split(':')[0] : null;
+        a.hands(item, dt);
       }
       for (const a of actors) {
         const {api, s} = a;
@@ -123,7 +158,7 @@ export async function create(ctx) {
         s.yaw = api.yaw; s.speed = api.speed; s.mode = a.anim === 'sit' ? 'sit' : a.anim === 'drive' || a.anim === 'ride' ? a.anim : 'walk'; s.steer = api.steer || 0; s.pitch = api.pitch || 0;
         s.phone = a.anim === 'phone' ? 'call' : null; s.talk = a.anim === 'talk';
         s.emote = ['wave', 'cheer', 'stumble'].includes(a.anim) ? {name: a.anim, t: a.animAt, loop: a.anim !== 'stumble'} : null;
-        s.load = a.load ? String(a.load).split(':')[0] : null;
+        a.hands(a.load, dt);
         a.slot && (a.slot.on = !!a.ready);
       }
       if (showcase) {
