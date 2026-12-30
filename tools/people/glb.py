@@ -9,6 +9,7 @@ def levels(jobs):
         n = len(j['pos']); f = f'{TMP}/lod/{name}'; open(f + '.bin', 'wb').write(np.concatenate([j['pos'].ravel(), j['nor'].ravel(), j['uv'].ravel()]).astype('<f4').tobytes() + j['tri'].astype('<u4').tobytes())
         q = dict(bin=f + '.bin', n=n, tris=len(j['tri']), targets=j['targets'], out=f + '.out.json', nw=j.get('nw', .35), strict=j.get('strict', False))
         if 'lock' in j: open(f + '.lock', 'wb').write(j['lock'].astype('u1').tobytes()); q['lock'] = f + '.lock'
+        if 'edge' in j: open(f + '.edge', 'wb').write(j['edge'].astype('u1').tobytes()); q['edge'] = f + '.edge'
         json.dump(q, open(f + '.json', 'w')); files.append(f + '.json')
     subprocess.run(['node', 'lod.mjs', *files], cwd=TMP + '/node', check=True); out = {}
     for name in jobs:

@@ -49,7 +49,7 @@ export const MISSIONS = [
     order: 'score', usesHome: true, valid: v => { const [h, from] = v.split('.'); return !!home(h) && Object.hasOwn(HANGOUTS, from); },
     start: v => { const [, x, z] = HANGOUTS[v.split('.')[1]] ?? HANGOUTS.sp; return {x, z, yaw: 0}; }, course: v => door(v.split('.')[0]), least: () => 12, most: () => 2400, stars: () => [1, 700, 1100]},
   {id: 'buggy-shift', name: 'Buggy Shift', line: 'Take the wheel. Pick up waving students, drive like glass is on board, beat the clock.', place: 'sp', minutes: 4, players: '1', tag: 'Drive', hour: 17.2,
-    order: 'score', start: () => ({x: -34.6, z: 1, yaw: Math.PI}), drive: true, controls: 'drive', least: () => 45, most: t => 300 + Math.floor(t / 7) * 420, stars: () => [600, 1500, 2600]},
+    order: 'score', start: () => ({x: -34.6, z: 1, yaw: Math.PI}), drive: true, controls: 'drive', least: () => 45, most: t => 300 + Math.floor(t / 7) * 420, stars: () => [500, 1200, 2200]},
   {id: 'floodlight-lap', name: 'Floodlight Lap', line: 'Four hundred metres under the lights. Left, right, left, right, and save some breath.', place: 'sports-park', minutes: 1, players: '1', tag: 'Rhythm', hour: 20.4,
     order: 'time', start: () => trackAt(0, 4), controls: 'rhythm', course: () => [.25, .5, .75, 1].map(k => ({...trackAt(lapLength(4) * k, 4), r: 9})), least: () => 45, stars: () => [75, 64, 57]},
   {id: 'gate-run', name: 'Gate Run', line: 'Dinner is at the gate, reception shuts at eleven. How many boxes can you balance?', place: 'gate2', minutes: 3, players: '1', tag: 'Balance', hour: 22.85,

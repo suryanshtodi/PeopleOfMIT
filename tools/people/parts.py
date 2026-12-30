@@ -110,24 +110,45 @@ def body(sex):
 from clips import PARENT as PARENTS
 
 # what each garment covers on the limbs: upper arm, elbow, forearm, hand, thigh, knee, shin, ankle, foot
-COVER = {'tee': [0], 'jersey': [0], 'shirt': [0], 'shirtlong': [0, 1, 2], 'kurta': [0, 1, 2], 'kurti': [0, 1], 'hoodie': [0, 1, 2], 'jeans': [4, 5, 6], 'cargo': [4, 5, 6], 'salwar': [4, 5, 6], 'leggings': [4, 5, 6], 'shorts': [4], 'joggers': [4, 5, 6]}
+COVER = {'tee': [0], 'jersey': [0], 'shirt': [0], 'shirtlong': [0, 1, 2], 'kurta': [0, 1, 2], 'kurti': [0, 1], 'hoodie': [0, 1, 2], 'jeans': [4, 5, 6], 'slim': [4, 5, 6], 'cargo': [4, 5, 6], 'salwar': [4, 5, 6], 'leggings': [4, 5, 6], 'shorts': [4], 'joggers': [4, 5, 6]}
 TARGETS = {'shorts': [1500, 420, 110]}
+LEGS = ('jeans', 'slim', 'cargo', 'salwar', 'leggings', 'shorts', 'joggers')
+def cloth_weights(name, F):
+    S = sp.load_npz(f'{TMP}/cut/{name}.S.npz').astype(float); kind = name[2:]
+    W = S @ bone_weights(); hand = [i for i, b in enumerate(BONES) if b.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky', 'head'))]; low = {s: (BONES.index('hand' + s), BONES.index('lowerarm' + s)) for s in ('_l', '_r')}
+    for h, l in low.values(): W[:, l] += W[:, h]
+    W[:, BONES.index('neck_01')] += W[:, BONES.index('head')]; W[:, hand] = 0
+    if kind not in LEGS:                                # a hanging hem follows hips more than thighs
+        for s in ('_l', '_r'): t = BONES.index('thigh' + s); W[:, 0] += W[:, t] * .35; W[:, t] *= .65
+    import bake; A = bake.smoother(F, len(W))
+    for _ in range(10 if kind not in ('kurta', 'kurti') else 40): W = W + .6 * (A @ W - W)
+    if kind in ('kurta', 'kurti'):                       # below the hips the front goes with the thighs, the back hangs
+        v = np.load(f'{TMP}/cut/{name}.npz')['v']; y0 = cut.H('male' if name[0] == 'm' else 'female', 'pelvis') - .02; far = cut.smooth_step(y0, y0 - .22, v[:, 1]) * (cut.arm_free(S, v) > 0); k = far * np.interp(v[:, 2], [-.06, .06], [.56, .74]); left = cut.smooth_step(-.07, .07, v[:, 0]); D = np.zeros_like(W)
+        D[:, 0] = 1 - k; D[:, BONES.index('thigh_l')] = k * left; D[:, BONES.index('thigh_r')] = k * (1 - left); on = cut.smooth_step(y0 + .06, y0 - .04, v[:, 1])[:, None] * (cut.arm_free(S, v) > 0)[:, None]; W = W * (1 - on) + D * on
+    return W / W.sum(1, keepdims=True)
+
+def hems(p, G, F, src, thick=.0032, fold=.016, below=9):
+    """Cloth edges get thickness and an inside, so that hems, cuffs and collars do not look like paper."""
+    E = np.sort(np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2), 1); u, c = np.unique(E, axis=0, return_counts=True); n = int(F.max()) + 1; open_ = np.sort(u[c == 1][:, 0].astype(np.int64) * n + u[c == 1][:, 1]); ga, gb = G.ravel(), np.roll(G, -1, 1).ravel(); a, b = src[ga].astype(np.int64), src[gb].astype(np.int64)
+    m = np.isin(np.minimum(a, b) * n + np.maximum(a, b), open_) & (p['pos'][ga][:, 1] < below); q = np.repeat(np.arange(len(G)), 4)[m]; ga, gb = ga[m], gb[m]; d = np.zeros((n, 3)); mid = (p['pos'][ga] + p['pos'][gb]) / 2 - p['pos'][G[q]].mean(1)
+    for g in (ga, gb): np.add.at(d, src[g], mid)
+    rim = np.unique(np.append(ga, gb)); at = np.full(len(src), -1); at[rim] = np.arange(len(rim)); N = np.zeros((n, 3)); N[src[rim]] = p['nor'][rim]
+    for _ in range(10): M = N * 2; np.add.at(M, src[ga], N[src[gb]]); np.add.at(M, src[gb], N[src[ga]]); N = M / np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9); q2 = d.copy(); np.add.at(q2, src[ga], d[src[gb]]); np.add.at(q2, src[gb], d[src[ga]]); d = q2 / 3
+    N = N[src[rim]]; d = d[src[rim]]; d -= N * (d * N).sum(1, keepdims=True); d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9); base = len(src); k = len(rim)
+    rows = [(d * thick * .45 - N * thick * .5, d), (-N * thick, -N), (-N * thick * 1.1 - d * fold, -N)]; pos = [p['pos']] + [p['pos'][rim] + o for o, _ in rows]; nor = [p['nor']] + [x for _, x in rows]; T = []; last = lambda g: g
+    for i in range(3):
+        new = lambda g, i=i: base + i * k + at[g]; T += [np.stack([last(ga), new(ga), new(gb)], 1), np.stack([last(ga), new(gb), last(gb)], 1)]; last = new
+    more = lambda x: np.concatenate([x] + [x[rim]] * 3); return dict(pos=np.concatenate(pos), nor=np.concatenate(nor), uv=more(p['uv']), W=more(p['W']), builds=[more(b) for b in p['builds']]), np.concatenate(T), rim
+
 def wear(names):
     jobs, made = {}, {}
     for name in names:
         sex = 'male' if name[0] == 'm' else 'female'; kind = name[2:]; z = np.load(f'{TMP}/baked/{name}.npz'); S = sp.load_npz(f'{TMP}/cut/{name}.S.npz').astype(float); src = z['src']; F = np.load(f'{TMP}/cut/{name}.npz')['f']
-        W = S @ bone_weights(); hand = [i for i, b in enumerate(BONES) if b.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky', 'head'))]; low = {s: (BONES.index('hand' + s), BONES.index('lowerarm' + s)) for s in ('_l', '_r')}
-        for h, l in low.values(): W[:, l] += W[:, h]
-        W[:, BONES.index('neck_01')] += W[:, BONES.index('head')]; W[:, hand] = 0
-        if kind not in ('jeans', 'cargo', 'salwar', 'leggings', 'shorts', 'joggers'):          # a hanging hem follows hips more than thighs
-            for s in ('_l', '_r'): t = BONES.index('thigh' + s); W[:, 0] += W[:, t] * .35; W[:, t] *= .65
-        import bake; A = bake.smoother(F, len(W))
-        for _ in range(10 if kind not in ('kurta', 'kurti') else 40): W = W + .6 * (A @ W - W)
-        W /= W.sum(1, keepdims=True); G = z['f']; T = np.vstack([G[:, [0, 1, 2]], G[:, [0, 2, 3]]]); p = dict(pos=z['v'], nor=z['n'], uv=z['uv'], W=W[src], builds=[(S @ build_delta(sex, b))[src] for b in BUILDS]); made[name] = (p, float(z['metres']), kind)
-        jobs[name] = dict(pos=p['pos'], nor=p['nor'], uv=p['uv'], tri=T, targets=TARGETS.get(kind, [3200, 760, 180]), nw=.25)
+        W = cloth_weights(name, F); G = z['f']; T = np.vstack([G[:, [0, 1, 2]], G[:, [0, 2, 3]]]); p = dict(pos=z['v'], nor=z['n'], uv=z['uv'], W=W[src], builds=[(S @ build_delta(sex, b))[src] for b in BUILDS]); p, more, rim = hems(p, G, F, src, below=float(z['v'][:, 1].mean()) if kind in LEGS else 9); T = np.vstack([T, more]); edge = np.zeros(len(p['pos'])); edge[rim] = 1; y = z['v'][rim][:, 1]; low = y[y < y.min() + .06].mean(); made[name] = (p, float(z['metres']), kind, float(low))
+        jobs[name] = dict(pos=p['pos'], nor=p['nor'], uv=p['uv'], tri=T, targets=TARGETS.get(kind, [4200, 800, 180]), nw=.25, edge=edge)
     lv = glb.levels(jobs)
-    for name, (p, metres, kind) in made.items():
-        g = glb.Glb(); glb.part(g, name, p, lv[name]); g.extras = {'metres': round(metres, 4), 'covers': COVER.get(kind, [])}; n = g.save(OUT + name + '.glb'); im = Image.open(f'{TMP}/baked/{name}.png'); im.save(OUT + name + '.webp', quality=88, method=6, alpha_quality=70, exact=True); Image.merge('RGBA', [c.resize((512, 512), Image.LANCZOS) for c in im.split()]).save(OUT + name + '.512.webp', quality=88, method=6, exact=True); print(name, n // 1024, 'KB +', os.path.getsize(OUT + name + '.webp') // 1024, 'KB')
+    for name, (p, metres, kind, low) in made.items():
+        g = glb.Glb(); glb.part(g, name, p, lv[name]); g.extras = {'metres': round(metres, 4), 'covers': COVER.get(kind, []), **({} if kind in LEGS else {'hem': round(low, 4)})}; n = g.save(OUT + name + '.glb'); im = Image.open(f'{TMP}/baked/{name}.png'); im.save(OUT + name + '.webp', quality=88, method=6, alpha_quality=70, exact=True); Image.merge('RGBA', [c.resize((512, 512), Image.LANCZOS) for c in im.split()]).save(OUT + name + '.512.webp', quality=88, method=6, exact=True); print(name, n // 1024, 'KB +', os.path.getsize(OUT + name + '.webp') // 1024, 'KB')
 
 if __name__ == '__main__':
     what, *names = sys.argv[1:]

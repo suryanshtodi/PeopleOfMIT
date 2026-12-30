@@ -7,7 +7,7 @@ import {drive} from './ways.js';
 
 const PLACES = [['Block 7', 57, 192], ['Apoorva Mess', 129, 174], ['Block 14', 201, 171], ['Block 15', 303, 229], ['Block 17', 325, 295], ['Food Court 2', 363, 181], ['Block 16', 326, 126], ['Block 19', 395, 180], ['TechShop', 61, 246], ['Sports Park', 26, 300],
   ['Block 21', -2, 239], ['Block 22', -32, 103], ['Student Plaza', -30, 26], ['Gate 2', -6, -45], ['Block 3', -22, -119], ['Block 1', -55, -262], ['Chemical Block', -81, -327], ['AB1', -74, -659], ['AB2', 13, -582], ['NLH', 13, -515], ['Library', 26, -453], ['AB3', -20, -399], ['Block 5', 20, 60]];
-const SEATS = 5, STOP = 6.6, START = 95, WAITING = 3;
+const SEATS = 5, STOP = 6.6, START = 110, WAITING = 3;
 const NAMES = ['Aarav', 'Diya', 'Kabir', 'Meera', 'Rohan', 'Ananya', 'Ishaan', 'Tara', 'Nikhil', 'Sana', 'Dev', 'Zoya'];
 const road = r => r.c === 'path' ? 9 : r.c === 'track' ? 5 : 1;
 
@@ -29,7 +29,7 @@ export async function create(run) {
   const guide = kit.guide(trip(here(), places[0]), GOLD, 18), goal = kit.beacon(GOLD, 3.4, 30);
   goal.group.visible = false;
 
-  const waiting = [], riders = [], leaving = [], walkers = [];
+  const waiting = [], riders = [], leaving = [], walkers = [], met = new Set();
   let left = START, count = 0, comfort = 1, aim = null, plan = 0, still = 0, v = 0, was = 0, yaw = player.state.yaw, sample = 0, jerk = 0, turn = 0, cross = 5, crash = 0, honk = 0, rough = 0, shown = -1, distance = 0, last = here(), best = 0;
 
   function invite(first) {
@@ -68,7 +68,7 @@ export async function create(run) {
     run.flash(text + (points ? '  -' + points : ''), 'bad');
     run.hud({score: run.score});
   }
-  const off = bus.on('bump', ({power}) => { if (crash > 0 || power < 1.2) return; crash = 1; run.sound('bump', player.pos); hurt(Math.min(120, Math.round(power * 12) * 1), clamp(power * .07, .1, .5), power > 5 ? 'Crash!' : 'Careful!'); });
+  const off = bus.on('bump', ({power}) => { if (crash > 0 || power < 1.2) return; crash = 1; run.sound('bump', player.pos); hurt(Math.min(50, Math.round(power) * 5), clamp(power * .07, .1, .5), power > 5 ? 'Crash!' : 'Careful!'); });
   const horn = () => { if (honk > 0) return; honk = .45; run.sound('horn', player.pos); for (const w of walkers) if (kit.distance(w.a.pos) < 26) w.rush = 2.2; };
 
   function seatsUpdate(dt) {
@@ -88,7 +88,7 @@ export async function create(run) {
       const r = riders[i];
       if (Math.hypot(r.to.x - player.pos.x, r.to.z - player.pos.z) > STOP + 1.5) continue;
       riders.splice(i, 1);
-      const smooth = comfort > .85, pay = Math.round((90 + r.trip * .45) * lerp(.4, 1, comfort) * (smooth ? 1.4 : 1) / 5) * 5, more = Math.round((r.trip / 10 + 9) * .955 ** count);
+      const smooth = comfort > .85, pay = Math.round((90 + r.trip * .45) * lerp(.4, 1, comfort) * (smooth ? 1.4 : 1) / 5) * 5, more = Math.round((r.trip / 8 + 13) * .96 ** count);
       count++; best = Math.max(best, pay);
       run.score += pay; left += more;
       r.a.play('walk');
@@ -117,7 +117,7 @@ export async function create(run) {
   route();
   cam.setLook(player.state.yaw, -.2);
   run.hud({objective: 'Pick up the waving students', score: 0, time: left, timer: 'down', detail: '', meters: [{id: 'comfort', label: 'Comfort', value: 1, warn: false}]});
-  run.prompt({text: 'Horn', action: 'use'});
+  run.prompt({text: 'Horn: people make way', action: 'horn'});
 
   return {
     riders, waiting, walkers, get aim() { return aim; }, get left() { return left; }, get comfort() { return comfort; }, get line() { return guide; }, trip,
@@ -127,7 +127,7 @@ export async function create(run) {
       if (!going) return;
       const p = player.pos;
       left -= dt; crash -= dt; honk -= dt;
-      if (input.pressed('use')) horn();
+      if (input.pressed('horn') || input.pressed('use')) horn();
       if (t > 7 && shown < 0) { shown = 0; run.prompt(null); }
 
       // How it feels in the back: ten times a second, forwards and sideways.
@@ -159,20 +159,21 @@ export async function create(run) {
         const w = walkers[i], dx = w.a.pos.x - p.x, dz = w.a.pos.z - p.z, s = player.state, f = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), side = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
         w.t += dt;
         const d = kit.goTo(w.a, w.to.x, w.to.z, w.pace * w.rush, dt);
-        if (!w.hit && Math.abs(v) > 1 && Math.abs(f) < 2.1 && Math.abs(side) < 1) { w.hit = true; w.a.play('stumble'); w.rush = 2.4; run.sound('bump', p); hurt(80, .3, 'Watch the people!'); }
+        if (!w.hit && Math.abs(v) > 1 && Math.abs(f) < 2.1 && Math.abs(side) < 1) { w.hit = true; w.a.play('stumble'); w.rush = 2.4; run.sound('bump', p); hurt(60, .3, 'Watch the people!'); }
         else if (!w.hit && !w.near && Math.abs(v) > 6 && Math.abs(f) < 2 && Math.abs(side) < 2) { w.near = true; run.sound('near', p); }
         if (d < .3 || w.t > 25 || kit.distance(w.a.pos) > 90) { w.a.remove(); walkers.splice(i, 1); }
       }
       for (let i = 0; i < BUGGY_COUNT; i++) {
         const b = sampleBuggy(i, clock.now() / 1000), dx = b.x - p.x, dz = b.z - p.z;
-        if (crash <= 0 && dx * dx + dz * dz < 9 && Math.abs(b.y - p.y) < 2) { const s = player.state, f = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), side = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw); if (Math.abs(f) < 3 && Math.abs(side) < 1.35) { crash = 2; run.sound('bump', p); hurt(100, .35, 'You hit another buggy!'); } }
+        if (dx * dx + dz * dz > 100) met.delete(i);
+        else if (!met.has(i) && dx * dx + dz * dz < 9 && Math.abs(b.y - p.y) < 2) { const s = player.state, f = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), side = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw); if (Math.abs(f) < 3 && Math.abs(side) < 1.35) { met.add(i); crash = 1; run.sound('bump', p); hurt(60, .35, 'You hit another buggy!'); } }
       }
 
       goal.colour(comfort < .4 ? CORAL : GOLD);
       const text = riders.length ? `${Math.round(distance)} m   ${riders.length} of ${SEATS} aboard` : `${Math.round(distance)} m`;
       run.hud({objective: aim ? riders.length ? 'Drive to ' + aim.name : 'Pick up at ' + aim.name : 'Look for waving students', detail: text, meters: [{id: 'comfort', label: 'Comfort', value: Math.round(comfort * 50) / 50, warn: comfort < .4}]});
       if (left < 10 && left + dt >= 10) run.sound('bell');
-      if (left <= 0) run.finish({win: run.score >= 600, title: run.score >= 600 ? 'GOOD SHIFT' : 'SHIFT OVER', lines: [{label: 'Delivered', value: count}, {label: 'Best fare', value: best}, {label: 'Points', value: run.score}]});
+      if (left <= 0) run.finish({win: run.score >= 500, title: run.score >= 500 ? 'GOOD SHIFT' : 'SHIFT OVER', lines: [{label: 'Delivered', value: count}, {label: 'Best fare', value: best}, {label: 'Points', value: run.score}]});
     },
     done() { run.prompt(null); },
     remove() { off(); guide.remove(); goal.remove(); for (const w of waiting) { w.a.remove(); w.mark.remove(); } for (const r of [...riders, ...leaving, ...walkers]) r.a.remove(); }

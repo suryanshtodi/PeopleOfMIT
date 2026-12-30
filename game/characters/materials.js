@@ -21,7 +21,7 @@ void bones(float row,float k,bool baked,inout vec4 a,inout vec4 b,inout vec4 c){
 }
 vec4 lay(int l,int o){int i=(l*int(uLayer.x)+gl_VertexID)*2+o;return (texelFetch(uLayers,ivec2(i&2047,i>>11),0)*255.-128.)/127.;}
 bool person(inout vec3 n,out vec3 p){
-  vec4 d0=dat(0),d1=dat(1),d2=dat(2),d3=dat(3);p=position*uBox.w+uBox.xyz;vKind=aKind;vUv2=uv;vRest=p;
+  vec4 d0=dat(0),d1=dat(1),d2=dat(2),d3=dat(3),d13=dat(13);p=position*uBox.w+uBox.xyz;vKind=aKind;vUv2=uv;vRest=p;
 #ifdef P_LIMBS
   if((int(d1.z)>>int(aKind+.5)&1)==1){p=vec3(0.);return false;}
 #endif
@@ -36,6 +36,9 @@ bool person(inout vec3 n,out vec3 p){
 #endif
   vec4 a=vec4(0.),b=vec4(0.),c=vec4(0.);bool baked=d2.w>.5;
   bones(d2.x,1.-d2.z,baked,a,b,c);if(d2.z>0.)bones(d2.y,d2.z,baked,a,b,c);
+#ifdef P_TUCK
+  if(d13.z>0.)p-=n*mix(.022,.065,smoothstep(.72,.66,d13.z))*smoothstep(d13.z-.008,d13.z+.035,vRest.y);  // under the hem of the top, deep under a kurta
+#endif
   p-=n*uInset;
   vec4 q=vec4(p,1.);p=vec3(dot(a,q),dot(b,q),dot(c,q))*d0.w;n=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n));
   p=vec3(p.x*d1.y+p.z*d1.x,p.y,p.z*d1.y-p.x*d1.x)+d0.xyz;n=vec3(n.x*d1.y+n.z*d1.x,n.y,n.z*d1.y-n.x*d1.x);
@@ -45,7 +48,7 @@ bool person(inout vec3 n,out vec3 p){
 const PASS = {
   skin: 'vC1=dat(4);vC2=dat(5);vP=vec4(dat(14).xy,dat(3).w,dat(14).z);',
   top: 'vC1=dat(6);vC2=dat(7);vP=vec4(dat(3).w,iA.yzw);', bottom: 'vC1=dat(8);vC2=vec4(dat(8).rgb*.5,0.);vP=vec4(dat(3).w,iA.yzw);', shoes: 'vC1=dat(9);vC2=vec4(.8,.8,.78,0.);vP=vec4(dat(3).w,iA.yzw);',
-  fur: 'vC1=dat(4);vC2=dat(5);vP=vec4(0.);', item: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,0.,0.,0.);', hair: 'vC1=dat(5);vC2=dat(15);vP=vec4(dat(3).w,iA.yzw);', plain: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,iA.yzw);'};
+  fur: 'vC1=dat(4);vC2=dat(5);vP=vec4(0.);', item: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,0.,0.,0.);', wrap: 'vC1=vec4(dat(7).rgb,0.);vC2=dat(7);vP=vec4(dat(3).w,0.,0.,0.);', hair: 'vC1=dat(5);vC2=dat(4);vP=vec4(dat(3).w,iA.yzw);', plain: 'vC1=dat(15);vC2=dat(5);vP=vec4(dat(3).w,iA.yzw);'};
 
 const FRAG = /*glsl*/`
 varying vec2 vUv2;varying vec3 vRest;flat varying float vKind;varying vec4 vC1,vC2,vP;
@@ -80,9 +83,9 @@ const COLOR = {
     float iris=smoothstep(.465,.425,r),pupil=smoothstep(.215,.185,r);
     vec3 ic=mix(vec3(.050,.022,.010),vec3(.16,.075,.028),pN(vec2(a*7.,r*5.))*smoothstep(.12,.42,r));ic*=.45+.75*smoothstep(.47,.2,abs(r-.30)*2.);ic*=1.-.7*smoothstep(.36,.46,r);
     vec3 white=vec3(.66,.61,.57)*(1.-.35*smoothstep(.55,1.,r))*mix(vec3(1.),vec3(1.,.86,.82),smoothstep(.5,.95,abs(vUv2.x*2.-1.)));
-    diffuseColor.rgb=mix(white,ic,iris)*(1.-pupil*.93);float lid=smoothstep(.05,.62,1.-vUv2.y*2.);diffuseColor.rgb*=1.-.55*lid;diffuseColor.rgb+=.55*smoothstep(.085,.05,length(e+vP.xy*.6-vec2(.15,.21)));rough=.12;specK=.22;gloss=1.;
+    diffuseColor.rgb=mix(white,ic,iris)*(1.-pupil*.93);float lid=smoothstep(.0,.55,1.-vUv2.y*2.);diffuseColor.rgb*=1.-.68*lid;vec2 g=e+vP.xy*.6;diffuseColor.rgb+=1.1*smoothstep(.115,.06,length(g-vec2(.15,.20)))+.10*smoothstep(.20,.05,length(g-vec2(-.17,-.16)));rough=.12;specK=.22;gloss=1.;
   }else if(k<3.5){diffuseColor.rgb=vec3(.17,.15,.13);fold=.35;rough=.45;skinny=0.;}
-  else if(k<4.5){float x=vUv2.x*34.,h=abs(fract(x+vUv2.y*1.4)-.5)*2.,far=fwidth(x),low=step(vRest.y,uTex.y);if(h<.30+.35*low+vUv2.y*.55||far>.9+.0*low||low*far>.22)discard;diffuseColor.rgb=vec3(.012,.009,.008);skinny=0.;rough=.9;}
+  else if(k<4.5){float x=vUv2.x*34.,h=abs(fract(x+vUv2.y*1.4)-.5)*2.,far=fwidth(x),low=step(vRest.y,uTex.y);float line=(1.-low)*step(vUv2.y,.42);if((h<.30+.35*low+vUv2.y*.55||far>.9)&&line<.5||low*far>.22)discard;diffuseColor.rgb=vec3(.012,.009,.008);skinny=0.;rough=.9;}
   else{diffuseColor.rgb=vec3(.5);skinny=0.;}
 #else
   vec3 d=pow(texture2D(uMap,vUv2).rgb,vec3(2.2))*2.;float pore=pN(vUv2*1500.);
@@ -117,13 +120,14 @@ const COLOR = {
   fur: /*glsl*/`{vec3 t=pow(texture2D(uMap,vUv2).rgb,vec3(2.2));float l=dot(t,vec3(.3,.55,.15)),g=clamp((t.r-t.b*1.6)*3.2,0.,1.),dark=smoothstep(.10,.03,l);
     float n=pN(vec2(vRest.x*260.+vRest.z*90.,vRest.y*70.+vRest.z*260.));vec3 a=vC1.rgb*(.55+1.5*l),b=vC2.rgb*(.55+.75*l);
     if(uTex.z>.5){float s=sin(vRest.z*95.+sin(vRest.y*40.)*1.3);a*=1.-.45*smoothstep(.1,.7,s)*step(.3,fract(vC1.a*7.));}
-    vec3 c=mix(b,a,g);c*=.82+.36*n;float pink=clamp((t.r-t.g)*2.-(t.g-t.b)*3.,0.,1.);c=mix(c,t,pink*.6);diffuseColor.rgb=mix(c,t*.8,dark);rough=mix(.92,.18,dark);specK=mix(.4,.9,dark);}`,
+    vec3 c=mix(b,a,g);c*=.82+.36*n;float pink=clamp((t.r-t.g)*2.-(t.g-t.b)*8.,0.,1.);c=mix(c,t,pink*.6);diffuseColor.rgb=mix(c,t*.8,dark);rough=mix(.92,.18,dark);specK=mix(.4,.9,dark);}`,
   // ---- carried things: kinds as in tools/people/items.py ----
   item: /*glsl*/`{const vec4 C[16]=vec4[](vec4(.42,.27,.14,.9),vec4(.78,.77,.74,.4),vec4(.55,.56,.57,.25),vec4(.20,.085,.035,.15),vec4(.55,.60,.60,.08),vec4(.74,.71,.64,.85),vec4(.86,.80,.66,.6),vec4(.52,.27,.09,.8),vec4(.12,.32,.06,.7),vec4(.50,.03,.02,.3),vec4(.80,.42,.05,.5),vec4(.015,.015,.017,.35),vec4(0.),vec4(.05,.09,.14,.08),vec4(.40,.23,.11,.6),vec4(.05,.16,.42,.35));
     int k=int(vKind+.5);vec4 c=C[k];if(k==12)c=vec4(vC1.rgb,.55);diffuseColor.rgb=c.rgb;rough=c.a;if(k==13)totalEmissiveRadiance=vec3(.25,.4,.6)*.5;}`,
   // ---- hair cards: r strand shade, g root to tip, b strand id, a cover ----
   hair: /*glsl*/`{vec4 m=texture2D(uMap,vUv2);float a=vKind>.5?1.:clamp((m.a-.42)/max(fwidth(m.a),1e-3)+.5,0.,1.);if(a<.02)discard;
-    vec3 c=vC1.rgb*(.55+.9*m.r)*mix(.55,1.12,smoothstep(0.,.55,m.g));c=mix(c,c*vec3(1.35,1.1,.9),m.b*.35);diffuseColor.rgb=c;diffuseColor.a=a;fold=mix(.45,1.,smoothstep(0.,.4,m.g));fold*=.35+.9*m.r;rough=.5;rough=mix(rough,.34,vP.x*.7);specK=.28;}`};
+    vec3 c=vC1.rgb*(.55+.9*m.r)*mix(.55,1.12,smoothstep(0.,.55,m.g));
+    if(vKind>.5&&uTex.w>.5)c=mix(c,vC2.rgb*.55,smoothstep(.0045,.0015,abs(vRest.x-uTex.x))*step(uTex.y,vRest.z)*step(uTex.z,vRest.y));c=mix(c,c*vec3(1.35,1.1,.9),m.b*.35);diffuseColor.rgb=c;diffuseColor.a=a;fold=mix(.45,1.,smoothstep(0.,.4,m.g));fold*=.35+.9*m.r;rough=.5;rough=mix(rough,.34,vP.x*.7);specK=.28;}`};
 
 const LIGHT = /*glsl*/`
 #include <lights_physical_pars_fragment>

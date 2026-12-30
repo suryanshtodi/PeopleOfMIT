@@ -13,6 +13,9 @@ try {
   await page.goto(`http://127.0.0.1:${port}/?demo=1&hour=${o.hour || 16}&weather=${o.weather || 'clear'}&ui=stub&q=${o.q || 'high'}${o.at ? '&at=' + o.at : ''}${o.query ? '&' + o.query : ''}`);
   await page.waitForFunction(() => window.game?.net.me, null, {timeout: 90000});
   await page.evaluate(() => { window.view = null; const cam = game.cam, old = cam.update.bind(cam), c = game.camera; cam.update = (dt, now) => { old(dt, now); if (view) { const v = typeof view === 'function' ? view() : view; c.position.set(v[0], v[1], v[2]); c.up.set(0, 1, 0); c.lookAt(v[3], v[4], v[5]); c.fov = v[6] ?? 30; c.updateProjectionMatrix(); } }; });
+  // For page scripts: await shoot('name') takes a picture now, near(right, up, front, up of the target, fov) looks at the player.
+  await page.exposeFunction('shoot', name => page.screenshot({path: `${out}${o.name || 's'}-${name}.jpg`, type: 'jpeg', quality: 88}).then(() => null));
+  await page.evaluate(() => { window.near = (r, u, f, tu, fov, who) => { window.view = () => { const p = who?.pos ?? game.net.me.pos, y = who?.yaw ?? game.net.me.yaw, s = Math.sin(y), c = Math.cos(y); return [p.x - r * c + f * s, p.y + u, p.z + r * s + f * c, p.x, p.y + tu, p.z, fov]; }; }; });
   const js = o.file ? readFileSync(o.file, 'utf8') : o.js;
   if (js) { const r = await page.evaluate('(async()=>{' + js + '})()').catch(e => 'JS: ' + e.message.slice(0, 600)); if (r !== undefined) console.log(JSON.stringify(r)); }
   await page.waitForTimeout(Number(o.wait ?? 1200));

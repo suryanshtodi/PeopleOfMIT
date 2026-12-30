@@ -6,7 +6,7 @@ import {hash} from './looks.js';
 
 const smooth = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // fur over the ginger parts, fur over the white parts
-const COATS = {dog: [[[.36, .17, .06], [.72, .64, .54]], [[.46, .27, .12], [.78, .70, .60]], [[.05, .035, .028], [.55, .48, .40]], [[.20, .10, .05], [.34, .24, .16]], [[.62, .52, .40], [.80, .75, .67]], [[.03, .025, .022], [.07, .055, .045]]],
+const COATS = {dog: [[[.38, .23, .11], [.56, .43, .28]], [[.50, .33, .17], [.70, .58, .43]], [[.045, .033, .028], [.34, .21, .11]], [[.20, .11, .06], [.33, .22, .14]], [[.60, .50, .38], [.76, .70, .61]], [[.03, .025, .022], [.07, .055, .045]], [[.42, .27, .13], [.78, .73, .66]]],
   cat: [[[.44, .20, .06], [.75, .66, .55]], [[.10, .09, .08], [.62, .60, .56]], [[.03, .027, .025], [.05, .045, .04]], [[.22, .17, .12], [.40, .34, .27]]]};
 const CLIP = {idle: 'idle', walk: 'idle', sit: 'sit', sleep: 'sleep', scratch: 'scratch-ear', bark: 'bark', talk: 'bark', wave: 'bark', cheer: 'play-bow', play: 'play-bow', shake: 'shake-off', phone: 'idle-alert', alert: 'idle-alert'};
 
@@ -15,7 +15,7 @@ export function animals(people) {
   let kit = null;
   return () => kit ??= (async () => {
     const clips = {}, [dog, cat, map] = await Promise.all([readGlb('dog.glb'), readGlb('cat.glb'), picture('fur.webp'), loadClips(url('animals.bin'), clips)]);
-    const one = (glb, name) => ({skeleton: new Skeleton(glb.extras), names: glb.extras.names, part: people.addPart(glb.parts[name], 'fur', 'fur', {map, tex: [1, 0, name === 'cat' ? 1 : 0, 1], side: T.DoubleSide})});
+    const one = (glb, name) => ({skeleton: new Skeleton(glb.extras), box: glb.extras.box, names: glb.extras.names, part: people.addPart(glb.parts[name], 'fur', 'fur', {map, tex: [1, 0, name === 'cat' ? 1 : 0, 1], side: T.DoubleSide})});
     return {dog: one(dog, 'dog'), cat: one(cat, 'cat'), clips};
   })();
 }
@@ -29,12 +29,22 @@ export class Animal {
       if (!this.slot) return;
       const coat = COATS[kind][n % COATS[kind].length], d = this.slot.d;
       this.kit = kit[kind]; this.clips = kit.clips; this.body = new Body(this.kit.skeleton); this.ready = true; this.slot.wear = [[this.kit.part, 0, 0, 0]];
-      this.radius = this.kit.names.map(n => /leg/.test(n) ? (/tip|toe/.test(n) ? .006 : .02) : /tail|ear|mouth/.test(n) ? .01 : kind === 'dog' ? .075 : .04); this.head = this.kit.names.indexOf('head'); this.neck = this.kit.names.indexOf('spine_5'); this.tail = ['tail_1', 'tail_2', 'tail_3', 'tail_4'].map(b => this.kit.names.indexOf(b));
+      this.ears = this.kit.names.flatMap((name, i) => /^ear/.test(name) ? [[i, name.endsWith('l') ? -1 : 1]] : []); this.flop = kind === 'dog' ? [0, 1.1, 0, .7][n % 4] : 0; this.head = this.kit.names.indexOf('head'); this.neck = this.kit.names.indexOf('spine_5'); this.tail = ['tail_1', 'tail_2', 'tail_3', 'tail_4'].map(b => this.kit.names.indexOf(b));
       d.set([...coat[0], this.seed, ...coat[1], 0], 16);
     }).catch(error => console.warn('Animals: ' + error.message));
   }
   place(x, y, z) { const s = this.s, p = this.slot; s.x = x; s.y = y; s.z = z; if (p) { p.x = x; p.y = y; p.z = z; } }
   hands() {}
+  lowest() {
+    const {w, x} = this.body;
+    let low = 9;
+    this.kit.box.forEach((c, i) => {
+      if (!c) return;
+      const [X, Y, Z, W] = w.subarray(i * 4, i * 4 + 4), a = 2 * (X * Y + Z * W), b = 1 - 2 * (X * X + Z * Z), d = 2 * (Y * Z - X * W);
+      low = Math.min(low, x[i * 3 + 1] + a * c[0] + b * c[1] + d * c[2] - Math.hypot(a * c[3], b * c[4], d * c[5]));
+    });
+    return low;
+  }
   remove() { this.slot?.remove(); this.slot = null; }
   /** anim: what to do while standing still. */
   update(dt, frame, anim = this.anim) {
@@ -60,9 +70,8 @@ export class Animal {
     P.done();
     if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / (moving ? .25 : .6)); P.mix(this.from, 1 - smooth(this.fade)); }
     b.solve(P);
-    let low = 9;                                            // paws or the lying body touch the ground
-    for (let i = 0; i < this.kit.names.length; i++) low = Math.min(low, b.x[i * 3 + 1] - this.radius[i]);
-    b.shift(0, -low, 0);
+    if (this.flop) for (const [ear, side] of this.ears) b.tilt(ear, 0, 0, 1, side * this.flop);
+    b.shift(0, -this.lowest(), 0);                          // paws or the lying body touch the ground
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), h = this.ctx.world, f = h.height(s.x + sin * .22, s.z + cos * .22, s.y + .3), g = h.height(s.x - sin * .22, s.z - cos * .22, s.y + .3);
     if (f !== null && g !== null && Math.abs(f - g) < .4) { const a = Math.atan2(f - g, .44); this.slope = (this.slope ?? a) + (a - (this.slope ?? a)) * (1 - Math.exp(-dt * 8)); if (Math.abs(this.slope) > .02) b.tilt(0, 1, 0, 0, -this.slope); }
     let yaw = 0;

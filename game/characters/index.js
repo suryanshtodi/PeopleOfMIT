@@ -4,6 +4,9 @@ import {passenger} from '../../shared/buggy.mjs';
 import {createPeople, readGlb, picture, url} from './people.js';
 import {Figure} from './figure.js';
 import {B, Skeleton, loadClips} from './rig.js';
+import {GESTURES} from './gestures.js';
+import {createCrowd} from './crowd.js';
+import {createStrays} from './strays.js';
 import {looks, encode, decode, random, chosen, face, hash, SHIRTS} from './looks.js';
 import {emotes, emoteClip} from './emotes.js';
 import {Animal, animals} from './animals.js';
@@ -21,32 +24,37 @@ export async function create(ctx) {
   const small = () => ['low', 'medium'].includes(ctx.gfx?.tier);
   const garment = (name, slot, denim) => once(name, async () => {
     const [glb, map] = await Promise.all([readGlb(name + '.glb'), picture(name + (small() ? '.512' : '') + '.webp')]), p = Object.values(glb.parts)[0];
-    return {...people.addPart(p, 'cloth', slot, {map, tex: [glb.extras.metres, 1.27, denim ? 1 : 0, 1], defines: denim ? {P_DENIM: 1} : {}, side: T.DoubleSide}), covers: glb.extras.covers ?? [], sole: glb.extras.sole ?? 0};
+    return {...people.addPart(p, 'cloth', slot, {map, tex: [glb.extras.metres, 1.27, denim ? 1 : 0, 1], defines: {...denim && {P_DENIM: 1}, ...slot === 'bottom' && {P_TUCK: 1}}, side: T.DoubleSide}), covers: glb.extras.covers ?? [], sole: glb.extras.sole ?? 0, hem: glb.extras.hem ?? 0};
   });
 
-  const mane = name => once(name, async () => { const [glb, map] = await Promise.all([readGlb(name + '.glb'), once('hair.webp', () => picture('hair.webp'))]); return people.addPart(Object.values(glb.parts)[0], 'hair', 'hair', {map, cutout: true, defines: {P_HAIR: 1}, side: T.DoubleSide}); });
+  const mane = (name, wrap) => once(name, async () => {
+    if (wrap) return people.addPart(Object.values((await readGlb(name + '.glb')).parts)[0], 'cloth', 'wrap', {tex: [.5, 0, 0, 0], side: T.DoubleSide});
+    const [glb, map] = await Promise.all([readGlb(name + '.glb'), once('hair.webp', () => picture('hair.webp'))]); return people.addPart(Object.values(glb.parts)[0], 'hair', 'hair', {map, cutout: true, defines: {P_HAIR: 1}, tex: glb.extras.part ?? [0, 0, 0, 0], side: T.DoubleSide}); });
   /** Clothes and colours of a look; resolves when every part is loaded. */
   function outfit(code) {
     return once('look-' + code, async () => {
       const k = decode(code), sex = k.body, get = g => chosen(k, g), top = get('top'), bottom = get('bottom'), hair = get('hair'), shoes = get('shoes');
-      const [b, t, l, f, h] = await Promise.all([body(sex), garment(`${sex}-${top.part}`, 'top'), garment(`${sex}-${bottom.part}`, 'bottom', bottom.part === 'jeans'), garment(`${sex}-${shoes.part}`, 'shoes'), hair.part ? mane(`${sex}-hair-${hair.part}`) : null]);
+      const [b, t, l, f, h] = await Promise.all([body(sex), garment(`${sex}-${top.part[sex] ?? top.part}`, 'top'), garment(`${sex}-${bottom.part}`, 'bottom', bottom.part === 'jeans' || bottom.part === 'slim'), garment(`${sex}-${shoes.part}`, 'shoes'), hair.part ? mane(`${sex}-hair-${hair.part}`, hair.wrap) : null]);
+      const extras = ['glasses', 'bag', 'card'].map(n => get(n).part).filter(Boolean), more = extras.length ? await worn(sex) : null;
       let hide = 0;
       for (const p of [t, l, f]) for (const c of p.covers) hide |= 1 << c;
-      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : []], hide, sole: f.sole, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
+      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : [], ...extras.map(n => [more[n], 0, 0, 0])], hide, sole: f.sole, hem: t.hem, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
         hair: get('haircolour').rgb, scalp: hair.scalp ?? .75, top: get('topcolour').rgb, pattern: get('pattern'), second: get('secondcolour').rgb, bottom: get('bottomcolour').rgb, face: face(k.face, sex)};
     });
   }
 
-  /** Where the closed right hand is in the rest pose of a body: x out of the palm, y to the thumb, z along the fingers. */
-  function palm(sex) {
-    const at = b => new T.Vector3().fromArray(kit.skeletons[sex].rest, b * 3), hand = at(B.handR), index = at(B.index1R), pinky = at(B.pinky1R), f = at(B.middle1R).sub(hand).normalize(), u = index.clone().sub(pinky), o = index.add(pinky).multiplyScalar(.5).lerp(hand, .18);
+  /** Where a closed hand is in the rest pose of a body: x out of the palm (left: out of the back), y to the thumb, z along the fingers. */
+  function palm(sex, L) {
+    const S = L ? 'L' : 'R', at = b => new T.Vector3().fromArray(kit.skeletons[sex].rest, B[b + S] * 3), hand = at('hand'), index = at('index1'), pinky = at('pinky1'), f = at('middle1').sub(hand).normalize(), u = index.clone().sub(pinky), o = index.add(pinky).multiplyScalar(.5).lerp(hand, .18);
     u.addScaledVector(f, -u.dot(f)).normalize();
     const p = u.clone().cross(f);
-    return new T.Matrix4().makeBasis(p, u, f).setPosition(o.addScaledVector(p, .012));
+    return new T.Matrix4().makeBasis(p, u, f).setPosition(o.addScaledVector(p, L ? -.048 : .012));
   }
   const chest = sex => { const r = kit.skeletons[sex].rest, i = B.spine3 * 3; return new T.Matrix4().makeTranslation(-.175, r[i + 1] - .19, r[i + 2] + .235); };
   /** Things to carry, by name, for one body. */
-  const items = sex => once('items-' + sex, async () => { const [glb] = await Promise.all([once('items', () => readGlb('items.glb')), body(sex)]), place = palm(sex); return Object.fromEntries(Object.entries(glb.parts).map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, place: n === 'parcels' ? chest(sex) : place, bone: n === 'parcels' ? B.spine3 : B.handR, side: n === 'umbrella' ? T.DoubleSide : T.FrontSide})])); });
+  const items = sex => once('items-' + sex, async () => { const [glb] = await Promise.all([once('items', () => readGlb('items.glb')), body(sex)]), place = palm(sex); return Object.fromEntries([...Object.entries(glb.parts), ['stickL', glb.parts.stick]].map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, place: n === 'parcels' ? chest(sex) : n === 'stickL' ? palm(sex, true) : place, bone: n === 'parcels' ? B.spine3 : n === 'stickL' ? B.handL : B.handR, side: n === 'umbrella' ? T.DoubleSide : T.FrontSide})])); });
+  /** Glasses, backpack and lanyard: stiff things on one bone. */
+  const worn = sex => once('worn-' + sex, async () => { const glb = await readGlb(sex + '-worn.glb'); return Object.fromEntries(Object.entries(glb.parts).map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, bone: n === 'glasses' || n === 'round' ? B.head : B.spine3})])); });
   const covered = (x, y, z) => ctx.world.raySolid(x, y + 2.1, z, x, y + 26, z) < 1;
 
   /** A person in the scene: slot, figure and clothes. */
@@ -62,23 +70,23 @@ export async function create(ctx) {
       this.slot.wear = o.wear; this.item = '';
       d[6] = o.hide; d[7] = this.figure.seed;
       d.set([...o.build, 0, ...o.skin, o.beard, ...o.hair, o.scalp, ...o.top, o.pattern.p, ...o.second, o.pattern.s, ...o.bottom, 0, ...o.shoes, 0], 12);
-      d.set(o.face, 40);
+      d.set(o.face, 40); d[54] = o.hem;
       d.set(UMBRELLAS[Math.floor(this.figure.seed * 997) % UMBRELLAS.length], 60);
     }
     /** What the right hand shows: 'cup', 'parcels:3', 'umbrella' … */
     async hold(item) {
       if (item === this.item || !this.ready) return;
       this.item = item;
-      const o = this.ready, [name, n = 1] = item.split(':'), part = name && (await items(o.sex))[name];
-      if (this.item === item && this.ready === o && this.slot) this.slot.wear = part ? [...o.wear, [part, Number(n) - 1, 0, 0]] : o.wear;
+      const o = this.ready, [name, n = 1] = item.split(':'), all = name && await items(o.sex), part = name === 'sticks' ? all.stick : all[name];
+      if (this.item === item && this.ready === o && this.slot) this.slot.wear = part ? [...o.wear, [part, Number(n) - 1, 0, 0], ...name === 'sticks' ? [[all.stickL, 0, 0, 0]] : []] : o.wear;
     }
     /** Load, umbrella and phone; carry = 'cup' or 'parcels:3' from the game. */
     hands(carry, dt) {
       const s = this.s, rain = ctx.clock.weather.rain;
       if ((this.roofAt = (this.roofAt ?? this.figure.seed) - dt) < 0) { this.roofAt = 1; this.inside = rain > .1 && covered(s.x, s.y, s.z); }
       const umbrella = !carry && rain > .15 && !this.inside && s.mode !== 'ride' && s.mode !== 'drive' && s.mode !== 'cycle' && s.speed < 6.2 && !s.emote && !s.phone;
-      const item = carry ? String(carry) : umbrella ? 'umbrella' : s.phone ? 'phone' : '';
-      s.load = item && !s.phone ? item.split(':')[0] : null;
+      const item = s.emote?.item ?? (carry ? String(carry) : umbrella ? 'umbrella' : s.phone ? 'phone' : '');
+      s.load = item && !s.phone && !s.emote?.item ? item.split(':')[0] : null;
       this.dry = this.inside || item === 'umbrella' || s.mode === 'ride' || s.mode === 'drive';
       this.hold(item);
     }
@@ -128,10 +136,15 @@ export async function create(ctx) {
 
   await Promise.all([body('m'), body('f'), loadClips(url('clips.bin'), kit.clips), outfit(encode({body: 'm', hair: '1'})), outfit(encode({body: 'f', hair: '4'})).catch(error => console.warn('Clothes: ' + error.message))]);
   loadClips(url('emotes.bin'), kit.clips).catch(error => console.warn('Emotes: ' + error.message));
+  for (const name of Object.keys(GESTURES)) kit.clips[name] = kit.clips.idle;
   await people.warm();
+  let crowd = null, strays = null, full = 1;
+  createCrowd({ctx, people, kit, Avatar, random, covered}).then(c => { crowd = c; c.level = full; strays = createStrays(ctx, actor, c.groups); }).catch(error => console.warn('Crowd: ' + error.message));
 
   const chars = {
-    looks, encode, decode, random, emotes, actor, crowd: 1, stats: people.stats,
+    looks, encode, decode, random, emotes, actor, stats: people.stats,
+    /** How full the campus is, 0 to 1. */
+    get crowd() { return full; }, set crowd(v) { full = v; if (crowd) crowd.level = v; },
     get showcase() { return showcase; }, set showcase(v) { showcase = v; },
     head(id, out) { const a = players.get(id); if (!a?.figure.body || !a.slot?.on) { const p = ctx.net.players.get(id); return p && out.set(p.pos.x, p.pos.y + (p.mode === 'sit' || p.mode === 'ride' ? 1.05 : 1.85), p.pos.z); } return a.figure.world(B.head, a.s, out, .27); },
     update(dt) {
@@ -151,13 +164,14 @@ export async function create(ctx) {
         const e = p.info.effect, item = e?.carry && (!e.useEnd || e.useEnd > server) ? e.carry : null;
         a.hands(item, dt);
       }
+      crowd?.plan(dt); strays?.();
       for (const a of actors) {
         const {api, s} = a;
         a.animAt += dt;
         a.place(api.pos.x, api.pos.y, api.pos.z);
         s.yaw = api.yaw; s.speed = api.speed; s.mode = a.anim === 'sit' ? 'sit' : a.anim === 'drive' || a.anim === 'ride' ? a.anim : 'walk'; s.steer = api.steer || 0; s.pitch = api.pitch || 0;
         s.phone = a.anim === 'phone' ? 'call' : null; s.talk = a.anim === 'talk';
-        s.emote = ['wave', 'cheer', 'stumble'].includes(a.anim) ? {name: a.anim, t: a.animAt, loop: a.anim !== 'stumble'} : null;
+        s.emote = ['wave', 'cheer', 'stumble'].includes(a.anim) ? {name: a.anim, t: a.animAt, loop: a.anim !== 'stumble'} : a.anim in GESTURES ? {name: a.anim, t: a.animAt % (GESTURES[a.anim].length + (GESTURES[a.anim].loop ? 0 : 1)), loop: false, item: GESTURES[a.anim].item} : null;
         a.hands(a.load, dt);
         a.slot && (a.slot.on = !!a.ready);
       }
@@ -170,12 +184,13 @@ export async function create(ctx) {
         stage.slot.on = !!stage.ready;
       } else if (stage) { stage.remove(); stage = null; }
       people.sort();
-      const list = all();
+      const list = crowd ? [...all(), ...crowd.close] : all();
       for (const a of list) if (a !== stage) a.s.target = a.slot?.near < 25 ? company(a, list) : null;
-      for (const a of list) a.update(dt, frame);
+      for (const a of all()) a.update(dt, frame);
+      if (crowd) for (const m of crowd.members.values()) m.update(dt, frame);
       people.draw();
     }
   };
-  chars.debug = {people, players, actors, kit, outfit, get stage() { return stage; }};
+  chars.debug = {people, players, actors, kit, outfit, get crowd() { return crowd; }, get stage() { return stage; }};
   return chars;
 }

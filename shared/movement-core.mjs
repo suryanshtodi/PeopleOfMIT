@@ -136,7 +136,7 @@ function drive(s, dir, world) {
   const code = dir < 0 ? 511 : dir, turn = code % 33 / 16 - 1, pedal = Math.floor(code / 33) / 15 - 1;
   let v = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw);
   const [a, b] = axles(s.x, s.z, s.y, s.yaw, world), slope = Math.max(-.4, Math.min(.4, (a - b) / AXLES));
-  if (pedal > .01) v += v < -.2 ? 8 * pedal * TICK : (3.6 * pedal * Math.max(0, 1 - Math.max(0, v) / 12) - 5 * slope) * TICK;
+  if (pedal > .01) v += v < -.2 ? 8 * pedal * TICK : (4.8 * pedal * Math.max(0, 1 - Math.max(0, v) / 12.5) - 5 * slope) * TICK;
   else if (pedal < -.01) v = v > .15 ? Math.max(0, v + (8 * pedal - 5 * slope) * TICK) : Math.max(-3, v + 2.4 * pedal * TICK);
   else {
     // Rolling out; the parking brake holds a buggy that stands.

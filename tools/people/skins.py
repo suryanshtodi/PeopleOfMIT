@@ -2,6 +2,7 @@
 skin-<s>-head (factor/2, gamma 2.2), skin-<s>-mask (r eyebrows, g beard, b scalp), skin-<s>-fine (rg normal, b lips), skin-<s>-limbs."""
 import numpy as np, os
 from PIL import Image, ImageDraw
+from scipy import ndimage
 from scipy.ndimage import gaussian_filter as blur, zoom
 import mh, cut, glb, bake, parts
 SRC = 'E:/mitgame/tmp/people/src/system/skins/'; FILES = dict(male='young_caucasian_male/young_lightskinned_male_diffuse.png', female='young_caucasian_female/young_lightskinned_female_diffuse.png')
@@ -53,6 +54,9 @@ def make(sex):
     save(np.stack([brow, beard, scalp], 2), f'skin-{s}-mask', 86)
     # arms and legs: whole sheet at half size, body hair and painted shade reduced
     c = lin(np.asarray(Image.fromarray(im.astype('u1')).resize((1024, 1024), Image.LANCZOS)).astype(float)); f = c / tone; soft = np.stack([blur(f[..., i], 18) for i in range(3)], 2); g = np.clip((1 + (soft - 1) * .45) * (1 + (f / np.maximum(soft, .05) - 1) * .8), .3, 1.7); g[260:520, 60:640] = np.clip(g[260:520, 60:640].mean((0, 1)), .8, 1.1)
+    # every seam gets one tone, and nothing but skin stays in the sheet
+    src, uv, T = parts.split(['body'], lambda V: np.ones(len(V), bool)); hit = bake.raster(uv, T, np.zeros((len(src), 1)), 1024)[1][::-1]; far = ndimage.distance_transform_edt(hit); tone1 = np.median(g[hit & (far > 8)], 0); row = np.arange(1024)[:, None]
+    w = np.clip((far - 2) / np.where(row > 820, 4, 16), 0, 1)[..., None]; g = np.where(hit[..., None], tone1 + (g - tone1) * w * w * (3 - 2 * w), tone1); g[:820, 650:] = g[820:, 790:] = tone1
     save((np.clip(g, 0, 2) / 2) ** (1 / 2.2), f'skin-{s}-limbs', 80)
 if __name__ == '__main__':
     import sys

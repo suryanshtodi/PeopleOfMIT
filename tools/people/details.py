@@ -10,12 +10,31 @@ def draw(name, P, N, hit, metres, panel, share):
     edge = distance_transform_edt(hit) * px                                 # distance to the panel border: seams and hems
     x, y, z = P[..., 0], P[..., 1], P[..., 2]; front = N[..., 2] > 0; kind = name.split('-', 1)[1]
     stitch = lambda d, along, gap=.0032: (np.sin(along / gap * np.pi) > -.35) * band(d, 0, .0007)
-    if kind in ('tee', 'hoodie', 'jersey'):
-        low, top = y[hit].min(), y[hit].max(); sleeve = share[..., 2:6].sum(-1) > .5
-        h -= .0007 * band(edge, .0015, .0016)                                # seam
-        hem = ~sleeve & (y < low + .05); h -= .0006 * band(y, low + .022, .0014) * hem; s -= .12 * band(y, low + .022, .0012) * hem
-    if kind in ('jeans', 'cargo', 'shorts'):
-        top, low = y[hit].max(), y[hit].min(); ax = np.abs(x)
+    ax = np.abs(x); low, top = y[hit].min(), y[hit].max(); rib = lambda along: .0007 * np.sin(along / .0052 * 2 * np.pi); line = lambda d, w=.0013: band(d, 0, w)
+    if kind in ('tee', 'shirt', 'kurta', 'kurti', 'hoodie'):
+        sleeve = hit & (share[..., 2:6].sum(-1) > .5); body = hit & ~sleeve; q = np.stack([ax, y], -1); far = q[sleeve & (ax > np.percentile(ax[sleeve], 97))].mean(0); near = q[sleeve & (ax < np.percentile(ax[sleeve], 5))].mean(0); d = (far - near) / np.linalg.norm(far - near); u = q @ d; cuff = np.where(sleeve, u[sleeve].max() - u, 9)
+        h -= .0007 * band(edge, .0015, .0016)                                # seams
+        fr = front & body & (share[..., 0] > .4); chest = top - (.17 if name[0] == 'm' else .16)
+        if kind != 'hoodie':
+            for w, c in ((y - low, body), (cuff, sleeve)): h -= .0006 * line(w - .021) * c; s -= .12 * line(w - .021, .0012) * c
+        if kind in ('shirt', 'kurta'):
+            end = low if kind == 'shirt' else chest - .16; on = fr & (y > end); h += .0009 * step(.0175, .0155, ax) * on; s -= .16 * line(ax - .0175, .0011) * on; at = np.arange(top - .085, end + .03, -.088 if kind == 'shirt' else -.065)
+            for b in at: r = np.hypot(x, y - b); h += .0013 * step(.0058, .0046, r) * fr; m = np.maximum(m, step(.0062, .0052, r) * fr * .85); s -= .35 * band(r, .0068, .0012) * fr
+            if kind == 'kurta': h -= .0008 * line(y - end) * fr * (ax < .017)
+        if kind == 'shirt' and name[0] == 'm': r = np.minimum(np.minimum(.056 - np.abs(x - .088), chest - y), y - chest + .125 - .10 * np.abs(x - .088)); h += .0008 * step(-.0006, .0006, r) * fr; s -= .15 * line(r, .0012) * fr
+        if kind == 'kurti':
+            for w, c in ((y - low - .034, body), (cuff - .026, sleeve)): along = np.where(sleeve, z, x) + z * .7; m = np.maximum(m, c * np.maximum((np.abs(w) < .013) * (np.abs(np.abs(along / .022 % 1 - .5) * .026 - .0065 + w * 0) + np.abs(w) < .0085), line(np.abs(w) - .015, .0011)))
+            on = fr & (y > chest - .10); m = np.maximum(m, on * np.maximum(line(ax - .022, .0012), (ax < .018) * (np.hypot(x, (y / .024 % 1 - .5) * .024) < .0065)))
+        if kind == 'hoodie':
+            for w, c, a in ((y - low, body, x + z), (cuff, sleeve, z)): on = c & (w < .055); h += rib(a) * on - .0014 * line(w - .056, .002) * c; s -= .14 * line(w - .056, .002) * c
+            r = np.minimum(np.minimum(.150 - ax, low + .245 - y), y - low - .062); r = np.minimum(r, (.205 - ax - (y - low - .062) * .62) * .85); h += .0016 * step(-.001, .001, r) * fr; s -= .2 * line(r, .0016) * fr
+            cord = fr & (y > chest - .03) & (y < top - .05); k = line(ax - .030 - .004 * np.sin(y * 24), .0034); h += .0024 * k * cord; m = np.maximum(m, (k > .4) * cord)
+    if kind in ('joggers', 'shorts', 'salwar', 'leggings'):
+        side = np.abs(N[..., 0]); h -= .0006 * band(edge, .0012, .0015); w = top - .038; on = (y > w) & (kind != 'leggings'); h += rib(x + z) * on - .0010 * line(y - w, .002); s -= .12 * line(y - w, .002)
+        if kind == 'joggers': on = y < low + .05; h += rib(x + z) * on - .0012 * line(y - low - .05, .002)
+        else: h -= .0006 * line(y - low - .020); s -= .1 * line(y - low - .020)
+        if kind in ('joggers', 'shorts'): m = np.maximum(m, (edge < .013) * (N[..., 0] * np.sign(x) > .55) * (y < w)); r = ax - .115 - (w - y) * .35; on = front & (y < w - .01) & (y > w - .15); h -= .0010 * line(r, .0016) * on; s -= .16 * line(r, .0016) * on
+    if kind in ('jeans', 'slim', 'cargo'):
         h -= .0009 * band(edge, .001, .0014); h += .0007 * band(edge, .006, .004)
         side = edge
         m = np.maximum(m, stitch(edge - .009, y) * (np.abs(x) > .02))
@@ -31,4 +50,6 @@ def draw(name, P, N, hit, metres, panel, share):
         k = top - .5 * (top - low)                                          # worn thighs and knees
         s += .10 * band(y, w - .27, .13) * band(ax, .10, .05) * front + .07 * band(y, w - .27, .12) * band(ax, .1, .05) * ~front if kind != 'cargo' else 0
         hem = band(y, low + .014, .0012); h -= .0006 * hem; m = np.maximum(m, hem * .8)
+        if kind == 'cargo':                                                 # pockets on the outside of the thigh
+            knee = low + .46; out = (N[..., 0] * np.sign(x) > .35); r = np.minimum(np.minimum(.085 - edge, knee + .23 - y), y - knee - .04); h += .0020 * step(-.001, .001, r) * out; s -= .22 * line(r, .0016) * out; h += .0012 * step(-.001, .001, np.minimum(r, y - knee - .175)) * out; s -= .2 * line(y - knee - .175, .0014) * out * (r > 0)
     return h, np.clip(m, 0, 1), s

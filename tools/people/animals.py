@@ -23,7 +23,7 @@ def reshape(kind):
         x[:, 1] += (g - 1) * low; lift = (g - 1) * belly; c = hx + [0, lift, 0]; hs = .80 if kind == 'dog' else .88; x += (c - x) * (1 - hs) * hw[:, None]
         body = 1 - lw - hw - tw; x[:, 0] *= 1 - .16 * np.clip(body, 0, 1) * np.clip((P[N.index('spine_1')][2] + .9 - x[:, 2]), .2, 1); z0 = hx[2] + .12
         if kind == 'cat':
-            m = np.clip((x[:, 2] - z0) / .25, 0, 1) * hw; x[:, 2] -= m * (x[:, 2] - z0) * .62; x[:, 0] *= 1 + .18 * m; e = (w @ np.array([n.startswith('ear') for n in N])); x[:, 1] -= e * (x[:, 1] - c[1] - .30).clip(0) * .35; t0 = P[N.index('tail_1')] + [0, lift, 0]; x += tw[:, None] * (x - t0) * [-.45, .25, .55]
+            m = np.clip((x[:, 2] - z0) / .25, 0, 1) * hw; x[:, 2] -= m * (x[:, 2] - z0) * .80; x[:, 0] *= 1 + .26 * m; e = (w @ np.array([n.startswith('ear') for n in N])); x[:, 1] -= e * (x[:, 1] - c[1] - .26).clip(0) * .5; t0 = P[N.index('tail_1')] + [0, lift, 0]; x += tw[:, None] * (x - t0) * [-.45, .25, .55]
         else: x[:, 2] += hw * (x[:, 2] - z0).clip(0) * .10
         return x
     k = (.30 if kind == 'dog' else .145); return f(V, W) * k, f(P, np.eye(len(N))) * k
@@ -31,9 +31,14 @@ def normals(v):
     key = np.unique(np.round(V * 1e4), axis=0, return_inverse=True)[1].ravel(); n = np.zeros((key.max() + 1, 3)); f = np.cross(v[TRI[:, 1]] - v[TRI[:, 0]], v[TRI[:, 2]] - v[TRI[:, 0]])
     for i in range(3): np.add.at(n, key[TRI[:, i]], f)
     n = n[key]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+def boxes(v, q):
+    out = []                                            # centre and half size of what each bone moves, in the bone's own frame
+    for i in range(len(N)):
+        m = W[:, i] > .5; x = qrot(qinv(F[i]), v[m] - q[i]) if m.any() else np.zeros((1, 3)); out.append(np.round([*(x.max(0) + x.min(0)) / 2, *(x.max(0) - x.min(0)) / 2], 4).tolist() if m.any() else None)
+    return out
 R = {}
 for kind in ('dog', 'cat'):
-    v, q = reshape(kind); low = v[:, 1].min(); v[:, 1] -= low; q[:, 1] -= low; n = normals(v); lv = glb.levels({kind: dict(pos=v, nor=n, uv=UV, tri=TRI, targets=[2616, 900, 260], nw=.1)}); g = glb.Glb(); glb.part(g, kind, dict(pos=v, nor=n, uv=UV, W=W, kind=np.zeros(len(v))), lv[kind]); g.extras = {'rest': np.round(q, 5).tolist(), 'frames': np.round(F, 6).tolist(), 'parents': PAR, 'names': N}; R[kind] = q; print(kind, v.min(0).round(2), v.max(0).round(2), g.save(glb.OUT + kind + '.glb') // 1024, 'KB')
+    v, q = reshape(kind); low = v[:, 1].min(); v[:, 1] -= low; q[:, 1] -= low; n = normals(v); lv = glb.levels({kind: dict(pos=v, nor=n, uv=UV, tri=TRI, targets=[2616, 900, 260], nw=.1)}); g = glb.Glb(); glb.part(g, kind, dict(pos=v, nor=n, uv=UV, W=W, kind=np.zeros(len(v))), lv[kind]); g.extras = {'rest': np.round(q, 5).tolist(), 'frames': np.round(F, 6).tolist(), 'parents': PAR, 'names': N, 'box': boxes(v, q)}; R[kind] = q; print(kind, v.min(0).round(2), v.max(0).round(2), g.save(glb.OUT + kind + '.glb') // 1024, 'KB')
 im = np.asarray(Image.open('E:/mitgame/tmp/people/dogtex0.png').convert('RGB')).astype(float); hit = im.sum(2) > 12
 from scipy.ndimage import distance_transform_edt as edt
 idx = edt(~hit, return_distances=False, return_indices=True); Image.fromarray(im[idx[0], idx[1]].astype('u1')).save(glb.OUT + 'fur.webp', quality=88, method=6)
