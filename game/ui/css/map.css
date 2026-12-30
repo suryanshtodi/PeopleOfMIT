@@ -33,15 +33,15 @@
 #ui .maprow:hover{background:var(--paper-2)}
 #ui .maprow span{min-width:0}#ui .maprow b{display:block;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ui .maprow small{font-size:.8rem;color:var(--ink-2)}
 #ui .pinface{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:#2b6ea3;color:#fff}
-#ui .pinface.stop{border-radius:.2rem}#ui .pinface.mission{border-radius:.15rem;transform:rotate(45deg) scale(.82);color:var(--ink);background:var(--sodium)}#ui .pinface.mission .ico{transform:rotate(-45deg)}
+#ui .pinface.is-stop{border-radius:.2rem}#ui .pinface.is-mission{border-radius:.15rem;transform:rotate(45deg) scale(.82);color:var(--ink);background:var(--sodium)}#ui .pinface.is-mission .ico{transform:rotate(-45deg)}
 #ui .pinface:has(b){border-radius:.15rem}#ui .pinface b{font:800 1.05rem/1 var(--sign)}
 #ui .empty{padding:1.4rem .4rem;color:var(--ink-2)}
 #ui .mapcard{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding:.6rem 1.1rem 1.2rem 0;display:flex;flex-direction:column;gap:.8rem;align-items:stretch}
 #ui .mapcard>.bare{align-self:flex-start}
 #ui .placecard{background:#fff;border:1px solid var(--rule);animation:ui-rise .16s var(--ease)}
 #ui .tickethead{display:flex;align-items:center;gap:.8rem;padding:.85rem 1rem;color:#fff}
-#ui .tickethead.mission{color:var(--ink)}
-#ui .tickethead .pinface{background:#0000!important;box-shadow:0 0 0 2px currentColor}#ui .tickethead.mission .pinface{color:var(--ink)}
+#ui .tickethead.is-mission{color:var(--ink)}
+#ui .tickethead .pinface{background:#0000!important;box-shadow:0 0 0 2px currentColor}#ui .tickethead.is-mission .pinface{color:var(--ink)}
 #ui .tickethead h3{font-size:1.5rem;font-weight:800;overflow-wrap:anywhere}#ui .tickethead small{font-size:.82rem;font-weight:600}
 #ui .ticketbody{display:grid;gap:.6rem;padding:.9rem 1rem 1rem;border-top:.12rem dashed var(--rule)}
 #ui .eta{font:800 1.3rem/1.1 var(--sign);font-stretch:82%;color:var(--good)}
@@ -67,6 +67,8 @@
   #ui .mapview:has(.carded) .mapzoom{display:none}
 }
 @media (max-height:520px) and (min-width:641px){
+  #ui .mapside.carded .head,#ui .mapside.carded .mapsearch,#ui .mapside.carded .mapchips{display:none}
+  #ui .mapcard{gap:.5rem;padding-bottom:.6rem}#ui .tickethead{padding:.5rem .8rem}#ui .ticketbody{padding:.6rem .8rem;gap:.35rem;font-size:.9rem;line-height:1.35}
   #ui .mapside{width:min(20rem,46vw);padding-top:.3rem}#ui .mapsearch{margin:.1rem 1rem .4rem 0}
   #ui .mapchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:.45rem}#ui .chip{min-height:2.5rem}
 }

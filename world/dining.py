@@ -2384,10 +2384,10 @@ def noodle_point(p, lod):
             toward(p, [(x, 0, 2.35), (x, D, 2.35), (x, D, 2.95), (x, 0, 2.6)], (-1 if x == 0 else 1, 0, 0), 'sheet_metal', '55595a')
         toward(p, [(0, D, 2.35), (L, D, 2.35), (L, D, 2.95), (0, D, 2.95)], (0, 1, 0), 'sheet_metal', '55595a')
         toward(p, [(0, 0, 2.35), (L, 0, 2.35), (L, 0, 2.6), (0, 0, 2.6)], (0, -1, 0), 'sheet_metal', '55595a')
-        tin_top(p, -.5, L+.5, -2.05, D+.3, 2.38, 3.02, '3d4244')
-        for x in (-.3, L/2, L+.3):
-            p.cyl(x, -1.95, -.4, 2.4, .04, 'metal', '4a5054', 6, caps=False); p.block(rect2(x-.06, -2.01, x+.06, -1.89), -.4, 2.4)
-        slab(p, -.4, L+.4, -2.15, 0, .02, 'concrete', 'aaa394')
+        tin_top(p, -.5, L+.5, -1., D+.3, 2.38, 3.02, '3d4244')
+        for x in (.1, L/2+1.6, L-.1) if lod == 0 else ():               # the kerb is 0.8 m from the wall: brackets, no posts
+            p.tube([(x, 0, 1.75), (x, -.85, 2.34)], .025, 'metal', '4a5054', 5)
+        slab(p, -.4, L+2.6, -.6, 0, .02, 'concrete', 'aaa394'); slab(p, L, L+2.6, 0, 2.6, .02, 'concrete', 'aaa394')
         counter(p, 1., 5.2, .02, 'noodle-point-counter', 'Noodle Point', '', 'Plain 40  Cheese 55\nChicken 75  Egg bun 45', 251, red, 2.3, 0., wall)
         if lod == 0:                                                    # packets hung in strips, stove with a pan
             for k in range(8):
@@ -2395,10 +2395,10 @@ def noodle_point(p, lod):
                     x = 1.2+k*.17
                     p.box(x, x+.13, .06, .08, 2.1-r*.2, 2.27-r*.2, 'paint', ('e8b21c', 'd9722a', 'c23a22')[(k+r) % 3], skip='n')
             p.box(3.6, 4.4, .1, .6, .97, 1.08, 'metal', '3a3d3f', skip='b'); p.lathe([(.12, 1.08), (.2, 1.2), (.21, 1.2), (0, 1.16)], 'metal', '55595b', 12, 4., .35)
-        edge_sign(p, L/2, -2.07, 2.4, 3.4, 'NOODLE POINT', red)
-        for k, x in enumerate((.6, 1.7, 2.8, 4.6, 5.7)):
-            stool(p, x, -1.35, .02, ('c23a22', 'e8b21c')[k % 2]); p.spot(f'noodle-point-s{k+1}', 'seat', x, -1.35, .46)
-        tube(p, 3., -1., 2.45, 1.2); bin_(p, 8.3, -1., s.ground(8.3, -1.))
+        edge_sign(p, L/2, -1.02, 2.4, 3.4, 'NOODLE POINT', red)
+        for k, (x, y) in enumerate(((8., .5), (8.9, .4), (8.2, 1.5), (9.2, 1.4), (8.7, 2.2))):
+            stool(p, x, y, .02, ('c23a22', 'e8b21c')[k % 2]); p.spot(f'noodle-point-s{k+1}', 'seat', x, y, .46)
+        tube(p, 3., -.6, 2.4, 1.2); bin_(p, 7.8, 2.3, .02)
 
 
 @piece('fast-food', (390., -66., -28.05), ranges=(110, 300, 1000))
@@ -2427,7 +2427,7 @@ def fast_food(p, lod):
             p.box(11.2, 11.95, .5, .85, 1.05, 1.95, 'metal', '55595b'); p.face([(11.28, .49, 1.15), (11.87, .49, 1.15), (11.87, .49, 1.85), (11.28, .49, 1.85)], 'glow', 'ff6a2a', a=60)
             p.lathe([(.0, 1.1), (.09, 1.14), (.17, 1.35), (.2, 1.6), (.13, 1.8), (0, 1.84)], 'paint', 'b8752c', 12, 11.58, .28)
         for k, x in enumerate((2.6, 8.4)):
-            umbrella(p, x, -1.5, .1, (blue, orange)[k]); table(p, x, -1.5, .1, 0, '2a2d30', f'fast-food-t{k+1}-', 'd9d4c8', 1.25, 4, .7)
+            umbrella(p, x, -1.2, .1, (blue, orange)[k]); table(p, x, -1.2, .1, 0, '2a2d30', f'fast-food-t{k+1}-', 'd9d4c8', 1.25, 4, .7)
         slab_bench(p, 15., 16.2, -.4, .1, 'fast-food-b')
         for x in (3., 9., 14.8, 21.):
             p.light(x, -.6, 2.9, 'wall', 'ffe6c4', .8)

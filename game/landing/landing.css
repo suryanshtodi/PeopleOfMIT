@@ -1,0 +1,73 @@
+/* Landing page. Same materials as the game: painted board, kerb, laterite, paper slips. */
+@font-face{font-family:'MIT Sign';src:url('/public/ui/sign.woff2') format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:swap}
+@font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans.woff2') format('woff2');font-weight:200 800;font-display:swap}
+:root{--board:#0d3b2e;--deep:#07251d;--kerb:#11805b;--paint:#f8f9f2;--laterite:#b03f27;--soil:#7c2d1c;--paper:#f7f8f3;--ink:#13211b;--ink-2:#46554d;--sodium:#ffc44d;
+  --edge:clamp(1.25rem,5vw,5.5rem);--stone:clamp(2.6rem,4.6vw,5rem);--sign:'MIT Sign','Bricolage Grotesque',system-ui,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--deep);color:var(--paint);font:500 clamp(1rem,.94rem + .28vw,1.2rem)/1.5 'Plus Jakarta Sans',system-ui,sans-serif}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2,h3{font-family:var(--sign);font-weight:800;font-stretch:76%;text-wrap:balance}
+h2{font-size:clamp(2.3rem,5.2vw,4.9rem);line-height:.95}
+img{display:block;width:100%;height:100%;object-fit:cover}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sodium);outline-offset:2px;box-shadow:0 0 0 7px #07251dcc;border-radius:3px}
+.skip{position:absolute;left:1rem;top:-6rem;z-index:9;padding:.6rem 1rem;background:var(--paper);color:var(--ink)}.skip:focus{top:1rem}
+.kerb{height:clamp(1rem,2.6vh,1.6rem);background:repeating-linear-gradient(90deg,var(--kerb) 0 calc(var(--stone) - 2px),#0b2a20 calc(var(--stone) - 2px) var(--stone),var(--paint) var(--stone) calc(2*var(--stone) - 2px),#0b2a20 calc(2*var(--stone) - 2px) calc(2*var(--stone)))}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.4rem;padding:.5rem 1.4rem .75rem;border-radius:.25rem;background:#e9ece3;color:var(--ink);font-weight:700;text-decoration:none;box-shadow:inset 0 -.28rem 0 #aab4a6;transition:transform .12s,filter .12s}
+.btn:hover{filter:brightness(1.07)}.btn:active{transform:translateY(.15rem)}
+.btn.main{min-width:9.5rem;background:var(--laterite);color:#fff;box-shadow:inset 0 -.28rem 0 #75281a;font:800 1.75rem/1 var(--sign);font-stretch:82%}
+.go{display:flex;flex-wrap:wrap;gap:.7rem}
+
+.hero{position:relative;min-height:calc(100svh - 1.6rem);display:flex;flex-direction:column;justify-content:space-between;gap:2rem;padding:clamp(1.6rem,6vh,4.5rem) var(--edge) clamp(1.6rem,5vh,3.5rem);overflow:hidden;isolation:isolate}
+#world{position:absolute;inset:0;z-index:-1}
+#world::after{content:'';position:absolute;inset:0;background:linear-gradient(75deg,#07251df0,#07251d99 26%,#07251d00 56%)}
+#world img,#world canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero h1{font-size:min(15.5vw,37vh);line-height:.8;letter-spacing:.004em;white-space:nowrap}
+.hero h1 span{display:block;font-size:.3em;line-height:1.05;margin-left:.08em}
+.call{display:grid;gap:1.3rem;max-width:33rem}
+.call>p:first-child{font-size:1.15em;text-shadow:0 1px 12px #07251d}
+#online{min-height:1.5em;font-weight:700;color:var(--sodium)}
+#scenery{position:absolute;right:var(--edge);bottom:clamp(1.6rem,5vh,3.5rem);min-height:2.75rem;padding:.3rem .9rem;border:0;border-radius:.25rem;background:#07251dcc;color:var(--paint);font:inherit;font-size:.9rem;font-weight:700;cursor:pointer}
+
+.intro{display:grid;grid-template-columns:1.25fr 1fr;gap:1.5rem 4rem;align-items:end;padding:clamp(3rem,10vh,7rem) var(--edge);background:var(--soil)}
+.intro p{font-size:1.12em;max-width:32rem;color:#ffe9df}
+
+/* The day: whole pictures, and a sign with the clock that runs along */
+#day{position:relative}
+.clock{position:sticky;top:1.2rem;z-index:3;height:5rem;margin-bottom:-5rem;pointer-events:none;display:flex;justify-content:flex-end;padding-right:var(--edge)}
+.clock span{height:max-content;margin-top:1.2rem;padding:.55rem 1rem .6rem;border-radius:.25rem;background:var(--board);box-shadow:inset 0 0 0 .16rem var(--board),inset 0 0 0 .24rem #f8f9f2d9,0 .2rem .9rem #04120d73;font:700 1.45rem/1 var(--sign);font-stretch:85%;font-variant-numeric:tabular-nums}
+.hour{position:relative;height:min(96svh,62vw);min-height:32rem;border-bottom:.5rem solid var(--deep)}
+.hour img{position:absolute;inset:0}
+.slip{position:absolute;left:var(--edge);bottom:clamp(1.5rem,7vh,4.5rem);width:min(27rem,calc(100% - 2*var(--edge)));padding:1.4rem 1.6rem 1.9rem;background:var(--paper);color:var(--ink);--t:.45rem;-webkit-mask:radial-gradient(circle at 50% 100%,#0000 calc(var(--t)*.62),#000 calc(var(--t)*.66)) 50% 1px/calc(var(--t)*2) 100% repeat-x;mask:radial-gradient(circle at 50% 100%,#0000 calc(var(--t)*.62),#000 calc(var(--t)*.66)) 50% 1px/calc(var(--t)*2) 100% repeat-x}
+.right .slip{left:auto;right:var(--edge)}
+.slip h3{font-size:clamp(1.7rem,2.6vw,2.4rem);line-height:1;margin:.15rem 0 .55rem}
+.time{font-weight:700;color:#3c4a42}
+.mint{background:#cfe8d3}.yellow{background:#f8e18d}.sky{background:#cbe0ed}.pink{background:#f6d0d6}
+
+/* The list in every hostel hall */
+.board{padding:clamp(3rem,10vh,7rem) var(--edge);background:var(--board);display:grid;grid-template-columns:1fr 1.6fr;gap:2rem 4rem}
+.board dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:2rem;padding:.7rem 0 .8rem;border-top:.12rem solid #f8f9f2d9}
+.board dt{font-size:1.1em}.board dd{font:800 clamp(2rem,3.4vw,3.2rem)/1 var(--sign);font-stretch:78%}
+
+.invite{display:grid;grid-template-columns:1fr 1.6fr;gap:2rem 4rem;padding:clamp(3rem,10vh,7rem) var(--edge);background:var(--paper);color:var(--ink)}
+.invite>div{max-width:38rem;display:grid;gap:1rem;font-size:1.1em}
+.invite .go{margin-top:1rem}
+main+.kerb{border-top:.2rem solid #0b2a20}
+footer{display:grid;gap:.5rem;padding:2.2rem var(--edge) calc(2.6rem + env(safe-area-inset-bottom));background:var(--soil);color:#ffe9df;font-size:.95rem}
+footer strong{color:#fff}
+
+@media (max-width:760px),(max-aspect-ratio:4/5){
+  #world::after{background:linear-gradient(#07251dcc,#07251d00 38%,#07251d00 48%,#07251df2 78%)}
+  .hero h1{font-size:min(25vw,24vh)}
+  #scenery{top:1rem;bottom:auto;font-size:.82rem;padding-inline:.7rem}
+  .hero{padding-top:4.6rem}
+  .intro,.board,.invite{grid-template-columns:1fr}
+  .hour{height:auto;min-height:0;background:var(--deep);border:0;padding-bottom:2rem}
+  .hour img{position:static;height:auto;aspect-ratio:4/3}
+  .slip,.right .slip{position:relative;left:auto;right:auto;bottom:auto;margin:-2.2rem var(--edge) 0;width:auto}
+  .clock span{margin-top:.8rem;font-size:1.2rem}
+}
+@media (max-height:480px){.hero h1{font-size:min(15vw,34vh)}.hero{padding-top:1.2rem;gap:.8rem}.call{gap:.7rem;max-width:25rem}.call>p:first-child{font-size:1em}.btn{min-height:2.75rem}.btn.main{font-size:1.35rem}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}

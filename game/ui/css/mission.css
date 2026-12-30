@@ -30,7 +30,7 @@
 #ui .ticket .paper{box-shadow:none}
 #ui .ticket .main{flex:1;min-width:0;padding:1.4rem 1.5rem 1.2rem;border-radius:.2rem 0 0 .2rem;position:relative;max-height:88vh;overflow:auto;scrollbar-width:thin}
 #ui .ticket .foil{width:12.5rem;flex:none;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;padding:1.4rem 1.2rem 1.2rem 1.4rem;background:var(--mint);border-left:.14rem dashed #7f9a88;border-radius:0 .2rem .2rem 0}
-#ui .ticket.lost .foil{background:var(--pink);border-color:#b18a90}
+#ui .ticket.late .foil{background:var(--pink);border-color:#b18a90}
 #ui .ticket header{display:flex;gap:1.2rem;align-items:flex-start;padding-bottom:1rem;border-bottom:.14rem solid var(--ink)}
 #ui .ticket .photo{flex:none;padding:.25rem;background:#fff;border:.09rem solid var(--ink)}
 #ui .ticket .photo canvas{display:block;width:6rem;height:7.1rem}

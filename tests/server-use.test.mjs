@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {local, near, until, world} from './local.mjs';
-const {join} = await local(4305);
+const {join} = await local();
 
 test('a seat takes one player and lets him stand up again', async t => {
   const a = await join(t, 1, {at: [-6, -28]}), b = await join(t, 2);

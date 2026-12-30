@@ -42,9 +42,10 @@ export function createSettingsPanel(ui) {
 
   const pages = panel => [
     {id: 'picture', label: 'Picture', icon: icon('eye'), build() {
-      const live = h('p.muted'), draw = () => { const s = ctx.gfx.stats?.(); live.textContent = `${ctx.stats.fps} frames per second${s ? `, ${TIERS.find(t => t[0] === s.tier)?.[1] ?? s.tier} at ${s.width} x ${s.height}` : ''}`; };
+      const live = h('small'), draw = () => { const s = ctx.gfx.stats?.(); live.textContent = `${ctx.stats.fps} frames per second${s ? `, ${TIERS.find(t => t[0] === s.tier)?.[1] ?? s.tier} at ${s.width} x ${s.height}` : ''}`; };
       draw(); panel.tick = draw;
-      return h('div', {}, pick('Graphics', 'Automatic keeps the game smooth on your device.', 'quality', TIERS), live, slide('Field of view', 'How much you see to the sides.', 'fov', 50, 90, 1, v => v + '°'),
+      const top = pick('Graphics', 'Automatic keeps the game smooth on your device.', 'quality', TIERS); top.firstChild.append(h('br'), live);
+      return h('div', {}, top, slide('Field of view', 'How much you see to the sides.', 'fov', 50, 90, 1, v => v + '°'),
         toggle('Show frames per second', '', mine('fps', false, () => ui.hud.refresh())), toggle('Small map', 'The arch in the corner.', mine('mini', input.device !== 'touch', () => ui.hud.setupMini())), toggle('Names over heads', '', 'names'), toggle('Key hints', 'In the lower corner during the first visits.', 'hints'));
     }},
     {id: 'sound', label: 'Sound', icon: icon('sound'), build: () => h('div', {}, slide('Everything', '', 'volume', 0, 1, .05, percent), slide('Music', '', 'music', 0, 1, .05, percent), slide('Steps, food, buggies', '', 'effects', 0, 1, .05, percent), slide('Rain, birds, crowd', '', 'ambience', 0, 1, .05, percent), toggle('Captions', 'Writes important sounds at the bottom of the screen.', 'captions'))},

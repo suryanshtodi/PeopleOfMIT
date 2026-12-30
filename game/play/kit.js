@@ -40,7 +40,6 @@ export function createKit(ctx) {
     for (let i = 0; i < y.count; i++) c.set([1, 1, 1, (1 - y.getY(i)) ** 2.2], i * 4);
     return g.setAttribute('color', new T.BufferAttribute(c, 4));
   })();
-  geo.ring = new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2);
   geo.dot = (() => { const s = new T.Shape(); s.moveTo(0, .42); s.lineTo(.34, .02); s.lineTo(.34, -.26); s.lineTo(0, .13); s.lineTo(-.34, -.26); s.lineTo(-.34, .02); return new T.ShapeGeometry(s).rotateX(-Math.PI / 2).rotateY(Math.PI); })();
 
   const kit = {
@@ -54,7 +53,7 @@ export function createKit(ctx) {
 
     /** A column of light over a goal, with a ring on the ground. */
     beacon(colour = GOLD, radius = 2, height = 26) {
-      const g = new T.Group(), beam = new T.Mesh(geo.beam, glow(colour, {additive: true, strength: .55, vertexColors: true, side: T.DoubleSide})), ring = new T.Mesh(geo.ring, glow(colour, {opacity: .85}));
+      const g = new T.Group(), beam = new T.Mesh(geo.beam, glow(colour, {additive: true, strength: .3, vertexColors: true, side: T.DoubleSide})), ring = new T.Mesh(new T.RingGeometry(1 - .13 / radius, 1, 48).rotateX(-Math.PI / 2), glow(colour, {opacity: .85}));
       beam.scale.set(radius * .8, height, radius * .8);
       ring.scale.setScalar(radius);
       g.add(beam, ring);
@@ -62,7 +61,7 @@ export function createKit(ctx) {
       let pulse = 0;
       return {group: g, beam, ring, radius,
         at(x, y, z) { g.position.set(x, y + .06, z); return this; },
-        colour(c) { for (const m of [beam, ring]) m.material.userData.base.set(c).multiplyScalar(m === beam ? .55 : 1); },
+        colour(c) { for (const m of [beam, ring]) m.material.userData.base.set(c).multiplyScalar(m === beam ? .3 : 1); },
         update(dt) {
           pulse += dt;
           const d = kit.distance(g.position, ctx.camera.position);
@@ -72,7 +71,7 @@ export function createKit(ctx) {
           beam.material.opacity = clamp((d - radius - 2) / 14) * .8;
           beam.visible = beam.material.opacity > .01;
         },
-        remove() { g.removeFromParent(); beam.material.dispose(); ring.material.dispose(); }};
+        remove() { g.removeFromParent(); beam.material.dispose(); ring.material.dispose(); ring.geometry.dispose(); }};
     },
 
     /** Arrows on the ground along a Line, ahead of the player. */

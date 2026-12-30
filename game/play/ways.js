@@ -2,6 +2,8 @@
 import {campus} from '../../shared/physics.mjs';
 
 const STEP = 8, JOIN = 7.5;
+/** Foot links over open ground that the road map does not know: [x, z, x, z]. */
+const LINKS = [[250, 295, 250, 345]];
 let graph = null;
 export const setRoads = roads => { graph = build(roads); };
 /** Loads the road map once. */
@@ -27,6 +29,8 @@ function build(roads) {
     around(n.x, n.z, m => { const d = Math.hypot(m.x - n.x, m.z - n.z); if (m.road !== n.road && d < JOIN && !(best.get(m.road)?.d <= d)) best.set(m.road, {m, d}); });
     for (const {m} of best.values()) link(n, m, 1.02);
   }
+  const at = (x, z) => nodes.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a);
+  for (const [a, b, c, d] of LINKS) if (nodes.length) link(at(a, b), at(c, d), 1);
   return {nodes, roads};
 }
 class Heap {
@@ -38,9 +42,11 @@ class Heap {
 const nearest = (x, z, test) => { let best = null, limit = Infinity; for (const n of graph.nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d < limit && (!test || test(graph.roads[n.road]))) { limit = d; best = n; } } return best; };
 
 /** Shortest way between two points over roads: list of [x, z]. avoid(road) -> factor on the length, for a detour. */
-function overland(from, to, avoid) {
+function overland(from, to, avoid, loose) {
   const a = nearest(from.x, from.z), b = nearest(to.x, to.z), n = graph.nodes.length, dist = new Float64Array(n).fill(Infinity), up = new Int32Array(n).fill(-1), open = new Heap();
-  dist[a.i] = 0; open.push(0, a.i);
+  // Any road close to the start will do, whichever leads there sooner.
+  const reach = Math.hypot(a.x - from.x, a.z - from.z) + (loose ? 14 : 0);
+  for (const s of loose ? graph.nodes : [a]) { const d = Math.hypot(s.x - from.x, s.z - from.z); if (d <= reach) { dist[s.i] = d * 1.5; open.push(d * 1.5, s.i); } }
   while (open.size) {
     const u = open.pop();
     if (u === b.i) break;
@@ -119,6 +125,24 @@ function soften(points) {
   for (let n = 0; n < 2; n++) p = p.flatMap((q, i) => !i || i === p.length - 1 ? [q] : [[q[0] * .75 + p[i - 1][0] * .25, q[1] * .75 + p[i - 1][1] * .25], [q[0] * .75 + p[i + 1][0] * .25, q[1] * .75 + p[i + 1][1] * .25]]);
   return p;
 }
+/** The road map is coarser than the campus: moves every point that touches a railing, post or wall to the side with room. */
+function clean(points, y) {
+  const w = campus(), out = [points[0]], fits = (x, z, h) => h !== null && [-1, 1].every(d => w.terrain(x + d, z) !== null && w.terrain(x, z + d) !== null) && w.clear(x, z, h) && w.clear(x + .45, z, h) && w.clear(x - .45, z, h) && w.clear(x, z + .45, h) && w.clear(x, z - .45, h);
+  let last = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1], [bx, bz] = points[i], d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 1.6));
+    for (let k = 1; k <= n; k++) {
+      const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n, level = (u, v) => { const t = w.terrain(u, v), h = w.height(u, v, y); return h !== null && Math.abs(h - y) < 1.3 ? h : t === null ? null : w.height(u, v, t + .3); };
+      let best = null;
+      if (i < points.length - 1 || k < n) for (const s of [0, ...[.4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3].sort((p, q) => Math.abs(p - last) - Math.abs(q - last))]) {
+        const u = x - (bz - az) / (d || 1) * s, v = z + (bx - ax) / (d || 1) * s, h = level(u, v);
+        if (fits(u, v, h)) { best = [u, v]; y = h; last = s; break; }
+      }
+      out.push(best ?? [x, z]);
+    }
+  }
+  return out;
+}
 /**
  * The way from a to b ({x, y, z}): straight search when both are close, otherwise the roads with short searches at both ends.
  * Returns a Line, or null before the road map has arrived.
@@ -127,12 +151,25 @@ export function way(a, b, {avoid, near = 1.3} = {}) {
   const w = campus(), far = Math.hypot(a.x - b.x, a.z - b.z);
   if (far < 45) { const direct = closeWay(a, b, near); if (direct) return new Line([[a.x, a.z], ...direct]); }
   if (!graph) return new Line([[a.x, a.z], [b.x, b.z]]);
-  const road = overland(a, b, avoid), points = soften(road);
   const end = ([x, z], y) => { const h = w.terrain(x, z); return {x, y: h ?? y, z}; };
   // Cut the ends off where the search from the door reaches the road.
-  const first = closeWay(end(points[0], a.y), a, 1.3), last = closeWay(end(points.at(-1), b.y), b, near);
-  return new Line([[a.x, a.z], ...first ? first.reverse().slice(1) : [], ...points, ...last ? last.slice(1) : [[b.x, b.z]]]);
+  let points = soften(overland(a, b, avoid, true)), first = closeWay(end(points[0], a.y), a, 1.3, 9000);
+  if (!first) { points = soften(overland(a, b, avoid, false)); first = closeWay(end(points[0], a.y), a, 1.3); }
+  const last = closeWay(end(points.at(-1), b.y), b, near);
+  // Where the way from the door meets the road, the part of the road behind that point is left out.
+  const start = first ? first.reverse() : [[a.x, a.z]], path = clean(points, end(points[0], a.y).y);
+  return new Line([[a.x, a.z], ...start.slice(1), ...path, ...last ? last.slice(1) : [[b.x, b.z]]]);
 }
 /** Centre lines of roads, for traffic and passengers: roads(r => r.c === 'main'). */
 export const roads = test => graph ? graph.roads.filter(test) : [];
 export const roadNear = (x, z, test) => graph && nearest(x, z, test);
+/** Places on side roads between lo and hi metres beside a stretch of a Line: [{x, z, s, d}]. */
+export function beside(line, from, to, lo, hi) {
+  const found = [];
+  for (const n of graph?.nodes ?? []) {
+    if (graph.roads[n.road].c === 'town') continue;
+    const q = line.project(n.x, n.z);
+    if (q.s >= from && q.s <= to && q.d >= lo && q.d <= hi) found.push({x: n.x, z: n.z, s: q.s, d: q.d});
+  }
+  return found;
+}

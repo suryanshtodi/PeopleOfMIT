@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Bot, gap, local, near, until, wait, world} from './local.mjs';
-const {origin, join} = await local(4308);
+const {origin, join} = await local();
 
 test('blocked players disappear for each other, the old game stays apart', async t => {
   const a = await join(t, 1), b = await join(t, 2);
@@ -24,7 +24,7 @@ test('blocked players disappear for each other, the old game stays apart', async
 
 test('the shop checks the distance, and everybody sees what was eaten', async t => {
   const a = await join(t, 3), b = await join(t, 4);
-  assert.equal((await a.post('/intent', {type: 'use', item: 'chai'})).status, 400, 'far from the counter');
+  assert.equal((await a.post('/intent', {type: 'purchase', item: 'chai'})).status, 400, 'far from the counter');
   assert.equal((await a.post('/owner', {type: 'kit'})).status, 200);
   assert.equal((await a.post('/owner', {type: 'visit', destination: {x: 0, z: 11}})).status, 200);
   await until(() => gap(a.me, {x: 0, z: 11}) < 3, 'arrival');

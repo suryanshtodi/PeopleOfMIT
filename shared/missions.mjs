@@ -30,7 +30,7 @@ export const HOMES = spots.kind('door').filter(s => s.block).map(s => ({id: Stri
 const home = id => HOMES.find(h => h.id === id);
 const door = (id, r = 4.5) => { const h = home(id); return h ? [{x: h.x, y: h.y, z: h.z, r}] : null; };
 /** Places to be at 11:20 in the evening. */
-export const HANGOUTS = {sp: ['Student Plaza', 3, 5], fc2: ['Food Court 2', 343, 170], park: ['Sports Park', 32, 306], fc1: ['Food Court 1', 48, -42], library: ['Library', -8, -404]};
+export const HANGOUTS = {sp: ['Student Plaza', 3, 5], fc2: ['Food Court 2', 343, 170], park: ['Sports Park', 32, 306], fc1: ['Food Court 1', 31.2, -16.2], library: ['Library', -8, -404]};
 
 const whole = v => Number.isInteger(v) && v >= 0;
 /**
@@ -89,9 +89,10 @@ export function judge(run, claim, now) {
   if (!m || !run || run.id !== m.id || run.variant !== (claim.variant ?? '')) return 'This run was not started here';
   if (now - run.at > RUN_MS) return 'This run is too old';
   if (m.course && !run.done) return 'This run did not reach its end';
-  const real = ((run.done || now) - run.at) / 1000;
+  // A race ends at the goal. Where points count, something is left to do there: a scan, a delivery.
+  const race = m.order === 'time' && run.done, real = ((race || now) - run.at) / 1000;
   // The client may hold the player for a countdown; everything else counts.
-  if (!Number.isFinite(time) || time > real + 1.5 || time < real - LEAD - (run.done ? 1.5 : 8) || time < m.least(run.variant)) return 'The time does not fit this run';
+  if (!Number.isFinite(time) || time > real + 1.5 || time < real - LEAD - (race ? 1.5 : 8) || time < m.least(run.variant)) return 'The time does not fit this run';
   if (m.order === 'score' && (!whole(score) || score > m.most(time))) return 'The score does not fit this run';
   const value = m.order === 'time' ? Math.round(time * 100) / 100 : score;
   return {key: recordKey(m.id, run.variant), value, stars: starsFor(m.id, run.variant, value)};

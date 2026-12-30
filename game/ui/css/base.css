@@ -27,7 +27,7 @@
 #ui .ico .f{fill:currentColor;stroke:none}
 #ui .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* Focus is always the same: a yellow line with a dark one around it, seen on board and on paper. */
-#ui :focus-visible{outline:.19rem solid var(--sodium);outline-offset:.12rem;box-shadow:0 0 0 .5rem #07251dcc;border-radius:.2rem;z-index:2}
+#ui :focus-visible{outline:.19rem solid var(--sodium);outline-offset:.12rem;box-shadow:0 0 0 .4rem #07251dcc;border-radius:.2rem;z-index:2}
 #ui input:focus-visible,#ui textarea:focus-visible{box-shadow:0 0 0 .1rem var(--ink)}
 
 /* Painted board: green enamel with the thin white line every campus sign has. */
@@ -46,7 +46,7 @@
 #ui .btn{--face:var(--paper-2);--side:#aab4a6;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:2.75rem;padding:.5rem 1.1rem .55rem;border-radius:.25rem;background:var(--face);color:var(--ink);font-weight:700;line-height:1.15;text-align:center;box-shadow:inset 0 -.22rem 0 var(--side);transition:transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease),filter var(--fast)}
 #ui .btn:hover{filter:brightness(1.05)}
 #ui .btn:active{transform:translateY(.12rem);box-shadow:inset 0 -.08rem 0 var(--side)}
-#ui .btn:focus-visible{box-shadow:inset 0 -.22rem 0 var(--side),0 0 0 .5rem #07251dcc}
+#ui .btn:focus-visible{box-shadow:inset 0 -.22rem 0 var(--side),0 0 0 .4rem #07251dcc}
 #ui .btn.main{--face:var(--laterite);--side:var(--laterite-deep);color:#fff}
 #ui .btn.go{--face:var(--kerb);--side:#07503a;color:#fff}
 #ui .btn.small{min-height:2.25rem;padding:.3rem .75rem .4rem;font-size:.875rem;box-shadow:inset 0 -.16rem 0 var(--side)}

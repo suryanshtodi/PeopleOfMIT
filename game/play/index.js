@@ -87,6 +87,7 @@ export async function create(ctx) {
     last = {id, variant: pick};
     interact.current = null;
     player.holds.add('mission');
+    interact.only = () => false;
     const s = session = {m, view: v, variant: pick, state: 'wait', t: -9, again, hud: {}, out: {}, score: 0};
     bus.emit('mission:start', {mission: v, variant: pick, again});
     if (!sky) sky = {before: clock.override ? {...clock.override} : null};
@@ -166,6 +167,7 @@ export async function create(ctx) {
     s.game?.remove?.();
     s.game = null;
     player.holds.delete('mission');
+    interact.only = null;
     Object.assign(player, {pace: 1, guide: null, haste: false});
     cam.kick = 0;
     if (s.prompt && s.prompt[0] !== '|') bus.emit('mission:prompt', {text: ''});

@@ -87,6 +87,14 @@ def flatten_rim(c, loop, point, normal):
 
 def smooth_step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
+def round_rim(c, r):
+    """A neckline without corners: its radius becomes a smooth function of the angle."""
+    p = c.v[r]; m = p.mean(0); u, w, vt = np.linalg.svd(p - m); x, y = (p - m) @ vt[0], (p - m) @ vt[1]; a = np.arctan2(y, x); d = np.hypot(x, y); A = np.stack([np.ones_like(a), np.cos(a), np.sin(a), np.cos(2 * a), np.sin(2 * a)], 1); k = np.linalg.lstsq(A, d, rcond=None)[0]; o = np.argsort(a); even = np.empty(len(a)); even[o] = np.linspace(a.min(), a.min() + 2 * np.pi, len(a), endpoint=False); a = a * .35 + even * .65
+    A = np.stack([np.ones_like(a), np.cos(a), np.sin(a), np.cos(2 * a), np.sin(2 * a)], 1); d = A @ k; c.v[r] = m + (np.cos(a) * d)[:, None] * vt[0] + (np.sin(a) * d)[:, None] * vt[1]
+def over_trousers(sex, b):
+    """Collision body for tops: hips thicker by the cloth of the trousers, so that hems hang outside."""
+    q = quads('helper-tights'); y0 = mh.joints(body(sex))['pelvis'][0][1]; k = 1 - smooth_step(y0 + .07, y0 + .17, b[:, 1]); return b + vertex_normals(b, q) * (.017 * k)[:, None]
+
 def top(sex, hem, sleeve, ease=.10, sleeve_ease=.28, neck=.02, flare=0., slit=0, step=.028):
     """Upper garment. hem: height of the lower edge in m; sleeve: 0.55 short, 1.9 full; neck: how far below the neck joint the collar line sits."""
     arm, leg, J = limbs(sex); c = Cage(sex, quads('helper-tights')); v = c.v; a, l = c.S @ arm, c.S @ leg
@@ -101,6 +109,7 @@ def top(sex, hem, sleeve, ease=.10, sleeve_ease=.28, neck=.02, flare=0., slit=0,
         elif abs(m[0]) < .04: kind['hem'] = r; flatten_rim(c, r, np.array([0, cut_y, 0]), np.array([0, 1., 0]))
         else:
             s = 'l' if m[0] > 0 else 'r'; A, B, H = J['upperarm_' + s], J['lowerarm_' + s], J['hand_' + s]; P, d = (A + (B - A) * sleeve, B - A) if sleeve < 1 else (B + (H - B) * (sleeve - 1), H - B); kind['cuff_' + s] = r; flatten_rim(c, r, P, d)
+    round_rim(c, kind['neck'])
     # ease: torso wider around its own axis, sleeves around the arm
     v = c.v; w = smooth_step(.25, .8, a); axis = np.array([0, 0, J['spine_02'][2]]); up = smooth_step(nk[1] + .02, nk[1] - .34, v[:, 1]); q = v.copy(); r = v - axis; r[:, 1] = 0; rl = np.linalg.norm(r, axis=1, keepdims=True)
     e = (ease * rl + .008) * (up * (1 - w))[:, None]; e *= 1 + .45 * smooth_step(J['spine_03'][1], J['pelvis'][1], v[:, 1])[:, None]; q += r / np.maximum(rl, 1e-6) * e
@@ -170,13 +179,15 @@ def tidy(panel, F):
 # name: (cage, subdivisions, cloth settings)
 def H(sex, key): return limbs(sex)[2][key][1]
 GARMENTS = {
-    'm-tee': (lambda: top('male', H('male', 'pelvis') - .13, .62, ease=.15, sleeve_ease=.34, neck=.018), 2, dict(bend=.5, mass=.2, friction=1.2)),
+    'm-tee': (lambda: top('male', H('male', 'pelvis') - .11, .62, ease=.15, sleeve_ease=.34, neck=.018), 2, dict(bend=.5, mass=.2, friction=1.2)),
+    'f-tee': (lambda: top('female', H('female', 'pelvis') - .07, .50, ease=.13, sleeve_ease=.30, neck=.014), 2, dict(bend=.5, mass=.2, friction=1.2)),
     'm-jeans': (lambda: bottom('male', .03, ease=.07, knee=.12, hemwide=.17, extra=.06), 2, dict(bend=2.2, mass=.42, stiff=28)),
+    'f-jeans': (lambda: bottom('female', .022, ease=.05, knee=.08, hemwide=.13, extra=.04), 2, dict(bend=2.2, mass=.42, stiff=28)),
 }
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for name in sys.argv[1:] or GARMENTS:
         make, n, cloth = GARMENTS[name]; c = make(); c.panel = tidy(c.panel, c.F); D = c.D; S, F, (panel,) = subdivide(sp.hstack([c.S, sp.csr_matrix(sp.identity(c.S.shape[0]))]).tocsr(), c.F, n, [c.panel]); k = c.S.shape[1]; Sb, Sc = S[:, :k], S[:, k:]
-        v = Sb @ c.v0 + Sc @ D; b = body(c.sex); bq = quads('helper-tights'); st = Sc @ c.stretch if hasattr(c, 'stretch') else np.zeros(len(v))
+        v = Sb @ c.v0 + Sc @ D; b = body(c.sex); bq = quads('helper-tights'); b = over_trousers(c.sex, b) if hasattr(c, 'slit') else b; st = Sc @ c.stretch if hasattr(c, 'stretch') else np.zeros(len(v))
         sp.save_npz(OUT + name + '.S.npz', Sb.astype('f'))
         np.savez(OUT + name + '.npz', v=v, f=F, panel=panel, body=b, bodyf=bq, stretch=st, color=(.25, .35, .5), **{'c_' + a: x for a, x in cloth.items()}); print(name, len(v), 'verts', len(F), 'quads', 'height', v[:, 1].min().round(3), v[:, 1].max().round(3), 'rims', [len(r) for r in c.rims()])

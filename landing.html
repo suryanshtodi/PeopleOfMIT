@@ -2,764 +2,91 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#102432">
-  <title>People of MIT — Meet at Student Plaza</title>
-  <meta name="description" content="Walk MIT Manipal's Student Plaza in 3D, join a room, meet friends in party rooms, and grab chai at the canteen.">
-  <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans.woff2" crossorigin>
-  <style>
-    @font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/plus-jakarta-sans.woff2') format('woff2');font-weight:200 800;font-display:swap}
-    @font-face{font-family:'Bricolage Grotesque';src:url('/fonts/bricolage-grotesque.woff2') format('woff2');font-weight:200 800;font-display:swap}
-  </style>
-  <style>
-    :root{
-      --slate-deep:#0d1e2b;
-      --slate:#142b3c;
-      --cream:#f6efe2;
-      --mist:#bed5dc;
-      --amber:#f5b942;
-      --amber-deep:#c48420;
-      --brick:#a64b37;
-      --sage:#5b8a68;
-      --glass:rgba(13,30,43,.72);
-      --border:rgba(246,239,226,.16);
-    }
-    *{box-sizing:border-box}
-    html{scroll-behavior:smooth}
-    body{
-      margin:0;
-      background:var(--slate-deep);
-      color:var(--cream);
-      font-family:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;
-      -webkit-font-smoothing:antialiased;
-    }
-    a{color:inherit;text-decoration:none}
-    button,a{touch-action:manipulation}
-    a:focus-visible,button:focus-visible{outline:3px solid #82dbe6;outline-offset:4px}
-
-    .cover{
-      position:relative;
-      min-height:100svh;
-      display:flex;
-      flex-direction:column;
-      justify-content:space-between;
-      isolation:isolate;
-      overflow:hidden;
-    }
-    #world{
-      position:absolute;
-      inset:0;
-      background:radial-gradient(circle at 72% 38%,#2a5166 0%,#142b3c 55%,#0d1e2b 100%);
-      z-index:-2;
-    }
-    #world canvas{width:100%;height:100%;display:block}
-    .shade{
-      position:absolute;
-      inset:0;
-      z-index:-1;
-      pointer-events:none;
-      background:
-        linear-gradient(100deg,rgba(10,24,35,.93) 0%,rgba(13,30,43,.78) 42%,rgba(13,30,43,.20) 76%,rgba(13,30,43,.32) 100%),
-        linear-gradient(180deg,rgba(13,30,43,.45) 0%,transparent 22%,transparent 72%,var(--slate-deep) 100%);
-    }
-
-    nav{
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      gap:16px;
-      padding:24px 5vw;
-      z-index:2;
-    }
-    .brand{
-      display:inline-flex;
-      align-items:center;
-      gap:11px;
-      font-family:'Bricolage Grotesque',system-ui,sans-serif;
-      font-weight:800;
-      font-size:20px;
-      letter-spacing:-.02em;
-    }
-    .brand-mark{
-      width:34px;
-      height:34px;
-      border-radius:10px;
-      display:grid;
-      place-items:center;
-      background:var(--brick);
-      color:var(--cream);
-      font-size:13px;
-      font-weight:800;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
-    }
-    .nav-right{display:flex;align-items:center;gap:18px;font-size:14px;font-weight:500}
-    .nav-pill{
-      padding:9px 15px;
-      border-radius:999px;
-      border:1px solid var(--border);
-      background:var(--glass);
-      backdrop-filter:blur(12px);
-      transition:border-color .15s,background .15s;
-    }
-    .nav-pill:hover{border-color:rgba(245,185,66,.55);background:rgba(20,43,60,.88)}
-    .nav-cta{background:rgba(245,185,66,.14);border-color:rgba(245,185,66,.45);color:#ffe4a6}
-
-    .hero-body{
-      padding:4vh 5vw 88px;
-      max-width:680px;
-      z-index:2;
-    }
-    .status-chip{
-      display:inline-flex;
-      align-items:center;
-      gap:9px;
-      padding:7px 14px;
-      border-radius:999px;
-      background:var(--glass);
-      border:1px solid var(--border);
-      backdrop-filter:blur(10px);
-      font-size:13px;
-      color:var(--mist);
-      margin-bottom:22px;
-    }
-    .dot{
-      width:8px;
-      height:8px;
-      border-radius:50%;
-      background:var(--amber);
-      box-shadow:0 0 10px var(--amber);
-    }
-    h1{
-      font-family:'Bricolage Grotesque',system-ui,sans-serif;
-      font-size:clamp(54px,8.5vw,112px);
-      font-weight:800;
-      line-height:.94;
-      letter-spacing:-.035em;
-      margin:0 0 20px;
-      color:#fffaf0;
-    }
-    .lead{
-      max-width:46ch;
-      font-size:17px;
-      line-height:1.65;
-      color:#d4e4e8;
-      margin:0 0 28px;
-    }
-    .campus-line-wrap{display:flex;align-items:flex-start;gap:10px;max-width:48ch;margin:-12px 0 25px}
-    .campus-line{flex:1;min-height:1.5em;margin:0;color:#ffe0a2;font-size:14px;font-weight:600;line-height:1.5;text-shadow:0 2px 10px rgba(0,0,0,.35);transition:opacity .22s ease}
-    .campus-line.fading{opacity:0}
-    .line-next{
-      flex-shrink:0;
-      padding:4px 10px;
-      border-radius:999px;
-      border:1px solid rgba(245,185,66,.4);
-      background:rgba(13,30,43,.7);
-      color:#ffe4a6;
-      font:inherit;
-      font-size:12px;
-      font-weight:600;
-      cursor:pointer;
-      transition:background .15s,border-color .15s,transform .12s;
-    }
-    .line-next:hover{background:rgba(245,185,66,.18);border-color:rgba(245,185,66,.75)}
-    .line-next:active{transform:scale(.96)}
-    .drag-hint{
-      display:inline-flex;
-      align-items:center;
-      gap:7px;
-      margin-top:12px;
-      font-size:12px;
-      color:#b9d4dc;
-      opacity:.88;
-    }
-    .actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
-    .play-btn{
-      display:inline-flex;
-      align-items:center;
-      gap:14px;
-      background:var(--amber);
-      color:#1d262e;
-      font-weight:700;
-      font-size:17px;
-      padding:16px 26px;
-      border-radius:12px;
-      box-shadow:0 5px 0 var(--amber-deep),0 14px 32px rgba(0,0,0,.32);
-      transition:transform .14s ease,box-shadow .14s ease;
-    }
-    .play-btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--amber-deep),0 18px 36px rgba(0,0,0,.38)}
-    .play-btn:active{transform:translateY(2px);box-shadow:0 3px 0 var(--amber-deep)}
-    .secondary-btn{
-      display:inline-flex;
-      align-items:center;
-      padding:15px 20px;
-      border-radius:12px;
-      border:1px solid var(--border);
-      background:var(--glass);
-      backdrop-filter:blur(10px);
-      font-size:15px;
-      font-weight:600;
-      color:var(--cream);
-    }
-    .meta-line{
-      margin:18px 0 0;
-      font-size:13px;
-      color:#9cb8c2;
-    }
-
-    .scene-tools{
-      position:absolute;
-      right:5vw;
-      bottom:24px;
-      display:flex;
-      flex-direction:column;
-      align-items:flex-end;
-      gap:8px;
-      font-size:12px;
-      color:#cfe2e6;
-      z-index:2;
-    }
-    .scene-row{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
-    .pill-group{
-      display:inline-flex;
-      align-items:center;
-      gap:3px;
-      padding:3px;
-      border-radius:999px;
-      background:var(--glass);
-      border:1px solid var(--border);
-      backdrop-filter:blur(10px);
-    }
-    .pill-group button{
-      border:0;
-      background:transparent;
-      color:#cfe2e6;
-      padding:6px 11px;
-      border-radius:999px;
-      font:inherit;
-      font-size:12px;
-      font-weight:600;
-      cursor:pointer;
-      transition:background .15s,color .15s;
-    }
-    .pill-group button:hover{color:#fffaf0;background:rgba(246,239,226,.1)}
-    .pill-group button[aria-pressed="true"]{background:var(--amber);color:#1b242c}
-    .scene-tools .motion-btn{
-      background:var(--glass);
-      color:var(--cream);
-      border:1px solid var(--border);
-      backdrop-filter:blur(10px);
-      border-radius:999px;
-      padding:7px 14px;
-      font:inherit;
-      font-weight:600;
-      cursor:pointer;
-      transition:border-color .15s,background .15s;
-    }
-    .scene-tools .motion-btn:hover{border-color:rgba(245,185,66,.55);background:rgba(20,43,60,.88)}
-
-    .band{
-      padding:68px 5vw 76px;
-      background:linear-gradient(180deg,var(--slate-deep) 0%,#122837 100%);
-      border-top:1px solid rgba(246,239,226,.09);
-    }
-    .band-grid{
-      display:grid;
-      grid-template-columns:1.35fr 1fr;
-      gap:56px;
-      align-items:start;
-    }
-    .band h2{
-      font-family:'Bricolage Grotesque',system-ui,sans-serif;
-      font-size:clamp(30px,4vw,44px);
-      line-height:1.08;
-      letter-spacing:-.03em;
-      margin:0 0 16px;
-    }
-    .band-copy{color:#b7cfd6;line-height:1.7;max-width:54ch;margin:0 0 32px}
-    .features{
-      display:grid;
-      grid-template-columns:repeat(2,minmax(0,1fr));
-      gap:20px 28px;
-    }
-    .feature{
-      padding:16px 16px 14px;
-      border-top:2px solid rgba(246,239,226,.14);
-      border-radius:0 0 14px 14px;
-      background:rgba(13,30,43,.28);
-      cursor:pointer;
-      text-align:left;
-      color:inherit;
-      font:inherit;
-      border-left:1px solid transparent;
-      border-right:1px solid transparent;
-      border-bottom:1px solid transparent;
-      transition:transform .16s ease,border-color .16s ease,background .16s ease;
-    }
-    .feature:hover{transform:translateY(-2px);background:rgba(20,43,60,.55);border-top-color:rgba(245,185,66,.65)}
-    .feature[aria-pressed="true"]{background:rgba(245,185,66,.1);border-color:rgba(245,185,66,.45);border-top-color:var(--amber)}
-    .feature h3{margin:0 0 6px;font-size:16px;color:#fff6e3}
-    .feature p{margin:0;font-size:14px;line-height:1.55;color:#a8c3cc}
-    .feature-preview{
-      margin-top:18px;
-      padding:14px 16px;
-      border-radius:14px;
-      border:1px solid rgba(245,185,66,.3);
-      background:rgba(13,30,43,.58);
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      flex-wrap:wrap;
-      gap:12px;
-      font-size:13.5px;
-      color:#e7f0f2;
-    }
-    .feature-preview strong{color:#ffe29d}
-    .preview-jump{
-      padding:7px 13px;
-      border-radius:999px;
-      border:1px solid rgba(245,185,66,.5);
-      background:rgba(245,185,66,.14);
-      color:#ffe6ad;
-      font:inherit;
-      font-size:12.5px;
-      font-weight:600;
-      cursor:pointer;
-    }
-    .preview-jump:hover{background:rgba(245,185,66,.26)}
-
-    .poll-card{
-      margin-top:26px;
-      padding:22px 24px;
-      border-radius:18px;
-      background:rgba(20,43,60,.58);
-      border:1px solid rgba(246,239,226,.14);
-    }
-    .poll-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-    .poll-head h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0;font-size:20px}
-    .poll-head span{font-size:12px;color:#a8c3cc}
-    .poll-options{display:grid;gap:10px}
-    .poll-opt{
-      position:relative;
-      overflow:hidden;
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      gap:12px;
-      width:100%;
-      padding:11px 14px;
-      border-radius:12px;
-      border:1px solid rgba(246,239,226,.14);
-      background:rgba(13,30,43,.58);
-      color:var(--cream);
-      font:inherit;
-      font-size:14px;
-      font-weight:600;
-      cursor:pointer;
-      text-align:left;
-      transition:border-color .15s,transform .12s;
-    }
-    .poll-opt:hover{border-color:rgba(245,185,66,.55)}
-    .poll-opt:active{transform:scale(.99)}
-    .poll-opt.selected{border-color:var(--amber)}
-    .poll-bar{
-      position:absolute;
-      inset:0 auto 0 0;
-      width:0%;
-      background:linear-gradient(90deg,rgba(245,185,66,.26),rgba(245,185,66,.12));
-      transition:width .45s cubic-bezier(.22,1,.36,1);
-      pointer-events:none;
-    }
-    .poll-opt>span{position:relative;z-index:1}
-    .poll-pct{font-variant-numeric:tabular-nums;font-size:13px;color:#ffe29d;opacity:.9}
-
-    .controls-panel{
-      background:rgba(20,43,60,.72);
-      border:1px solid rgba(246,239,226,.14);
-      border-radius:18px;
-      padding:26px;
-    }
-    .controls-panel h3{
-      font-family:'Bricolage Grotesque',system-ui,sans-serif;
-      margin:0 0 14px;
-      font-size:21px;
-    }
-    .key-list{display:grid;gap:11px;margin:0;padding:0;list-style:none}
-    .key-list li{
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      gap:14px;
-      font-size:14px;
-      color:#c9dde2;
-      padding:8px 10px;
-      margin:0 -10px;
-      border-radius:10px;
-      border-bottom:1px solid rgba(246,239,226,.08);
-      cursor:pointer;
-      transition:background .14s,transform .12s;
-    }
-    .key-list li:hover{background:rgba(246,239,226,.06)}
-    .key-list li.active{background:rgba(245,185,66,.14);transform:translateX(3px)}
-    .key-list li.active kbd{background:var(--amber);color:#1d262e;border-color:var(--amber)}
-    .key-list li:last-child{border-bottom:0}
-    .key-feedback{
-      margin-top:14px;
-      padding:10px 12px;
-      border-radius:10px;
-      background:rgba(13,30,43,.72);
-      border:1px solid rgba(246,239,226,.12);
-      font-size:13px;
-      color:#ffe3a0;
-      min-height:40px;
-      display:flex;
-      align-items:center;
-    }
-    kbd{
-      font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
-      font-size:12px;
-      font-weight:600;
-      background:#224257;
-      border:1px solid rgba(246,239,226,.2);
-      border-bottom-width:2px;
-      color:#fff6e0;
-      padding:3px 8px;
-      border-radius:6px;
-      white-space:nowrap;
-    }
-    .panel-link{
-      display:inline-block;
-      margin-top:18px;
-      color:var(--amber);
-      font-weight:600;
-      font-size:14px;
-    }
-
-    footer{
-      display:flex;
-      justify-content:space-between;
-      flex-wrap:wrap;
-      gap:14px;
-      padding:22px 5vw;
-      background:#0b1924;
-      border-top:1px solid rgba(246,239,226,.09);
-      color:#8faab4;
-      font-size:12px;
-    }
-
-    @media(max-width:860px){
-      .band-grid{grid-template-columns:1fr;gap:36px}
-      .features{grid-template-columns:1fr}
-    }
-    @media(max-width:680px){
-      .nav-right .hide-sm{display:none}
-      .hero-body{padding:3vh 5vw 104px}
-      .scene-tools{left:5vw;right:auto;bottom:22px}
-      .shade{background:linear-gradient(180deg,rgba(10,24,35,.68) 0%,rgba(10,24,35,.82) 55%,var(--slate-deep) 100%)}
-    }
-    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-  @media(max-width:860px){
-.hero-body{padding-bottom:24px}
-.scene-tools{position:relative;inset:auto;width:90%;margin:0 auto 22px;align-items:flex-start}
-.scene-tools>*{max-width:100%;flex-wrap:wrap}
-}
-    .hero-body{max-width: min(55vw,740px);padding-block:3vh 9vh;pointer-events:none}
-    .hero-body :is(button,a){pointer-events:auto}
-    h1{font-size:clamp(68px,8.4vw,134px);letter-spacing:-.055em;text-wrap:balance}
-    h1 em{font-style:normal;color:#ffc354}
-    .shade{background:linear-gradient(90deg,#081e2afc 1%,#0a1e2dd9 26%,#11283338 60%,transparent 95%),linear-gradient(0deg,#081b29dc,transparent 25%,transparent 82%,#071d3080)}
-    .lead{max-width:34ch;font-size:clamp(16px,1.37vw,21px);line-height:1.55}
-    .campus-line-wrap{min-height:42px;margin-bottom:18px;max-width:40ch}
-    .campus-line{font-size:13px}
-    .drag-hint{display:none}
-    .meta-line{font-size:12px;color:#d2e5e8}
-    .scene-tools{pointer-events:none;max-width:48vw;bottom:4vh}
-    .scene-tools button{pointer-events:auto;min-height:36px}
-    @media(max-width:860px){
-      .cover{justify-content:flex-start;background:#0c202d}
-      #world{top:auto;height:clamp(370px,53svh,550px)}
-      .shade{background:linear-gradient(0deg,#0a1f30e6,transparent 19%,transparent 33%,#0c202d 51%)}
-      nav{padding-block:17px}
-      .hero-body{max-width:none;padding:16px 5vw 0}
-      h1{font-size:clamp(52px,12vw,84px);margin:0 0 14px}
-      .lead{font-size:15px;margin:0 0 20px;max-width:39ch}
-      .status-chip{margin-bottom:14px;font-size:11px}
-      .actions{gap:12px}
-      .actions a{font-size:14px;padding:12px 14px}
-      .secondary-btn{display:none}
-      .nav-right .hide-sm{display:inline-flex}
-      .nav-right .nav-cta{display:none}
-      .meta-line,.campus-line-wrap{display:none}
-      .scene-tools{max-width:none;bottom:auto;margin-top:auto;padding-top:clamp(210px,30svh,395px);gap:6px}
-      .scene-tools button{font-size:12px;padding:8px}
-      .scene-row{justify-content:flex-start}
-      #scene-status{display:none}
-      .scene-tools .motion-btn{padding:8px;font-size:11px}
-    }
-    @media(min-width:861px) and (max-width:1100px){
-      .actions .secondary-btn{display:none}
-      .scene-tools{max-width:46vw}
-    }
-    @media(max-height:640px) and (min-width:861px){
-      h1{font-size:66px}
-      nav{padding-block:12px}
-      .hero-body{padding-block:10px}
-      .campus-line-wrap{display:none}
-    }
-</style>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>People of MIT: The MIT Game</title>
+  <meta name="description" content="MIT Manipal, rebuilt for your browser. Walk to class, miss the buggy, and make it back before the hostel doors close. A free fan project.">
+  <meta name="theme-color" content="#0d3b2e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230d3b2e'/%3E%3Cpath d='M4 21V7h5l3.5 7L16 7h5v14h-4v-7l-3 6h-3l-3-6v7zM24 7h4v14h-4z' fill='%23f8f9f2'/%3E%3Cpath d='M0 26h8v6H0zM16 26h8v6h-8z' fill='%2311a071'/%3E%3Cpath d='M8 26h8v6H8zM24 26h8v6h-8z' fill='%23f8f9f2'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/woff2" href="/public/ui/sign.woff2" crossorigin>
+  <link rel="stylesheet" href="/game/landing/landing.css">
+  <script type="module" src="/game/landing/landing.js"></script>
 </head>
 <body>
+  <a class="skip" href="#day">Skip to the campus day</a>
+  <header class="hero">
+    <div id="world">
+      <picture>
+        <source media="(max-aspect-ratio:4/5)" srcset="/public/ui/hero-tall-900.webp">
+        <source media="(max-width:1100px)" srcset="/public/ui/hero-1100.webp">
+        <img src="/public/ui/hero-1920.webp" width="1920" height="1080" fetchpriority="high" alt="Student Plaza on a wet evening. The arcade lights shine on the round stone floor.">
+      </picture>
+      <canvas aria-hidden="true"></canvas>
+    </div>
+    <h1><span>The</span> MIT Game</h1>
+    <div class="call">
+      <p>MIT Manipal, rebuilt for your browser. Walk to class, miss the buggy, and make it back before the hostel doors close.</p>
+      <p class="go"><a class="btn main" data-play href="/">Play</a> <a class="btn" href="#invite">How to get in</a></p>
+      <p id="online" role="status"></p>
+    </div>
+    <button id="scenery" type="button">Pause scenery</button>
+  </header>
+  <div class="kerb" aria-hidden="true"></div>
+
   <main>
-    <section class="cover">
-      <div id="world" aria-hidden="true"></div>
-      <div class="shade"></div>
-      <nav>
-        <a class="brand" href="/home">
-          <span class="brand-mark">MIT</span>
-          <span>People of MIT</span>
-        </a>
-        <div class="nav-right">
-          <a class="nav-pill hide-sm" href="#play-guide">How to play</a>
-          <a class="nav-pill nav-cta" href="/">Enter plaza</a>
-        </div>
-      </nav>
-
-      <div class="hero-body">
-        <div class="status-chip">
-          <span class="dot" aria-hidden="true"></span>
-          <span id="live-status">Student Plaza, Manipal · Loading live status</span>
-        </div>
-        <h1>Meet at<br>the <em>plaza.</em></h1>
-        <p class="lead">Catch a buggy to class, race the rain to FC1 or save a spot on the steps for a friend.</p>
-        <div class="campus-line-wrap">
-          <p class="campus-line" id="campus-line" aria-live="polite">Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”</p>
-          <button class="line-next" id="next-line" type="button" aria-label="Next campus line">Next ↻</button>
-        </div>
-        <div class="actions">
-          <a class="play-btn" href="/">Enter Student Plaza <span aria-hidden="true">▶</span></a>
-          <a class="secondary-btn" href="#play-guide">Controls &amp; shortcuts</a>
-        </div>
-        <p class="meta-line">MIT Manipal &nbsp; / &nbsp; Multiplayer pilot &nbsp; / &nbsp; Up to 16 per room</p>
-        <p class="drag-hint">Drag the plaza to look around</p>
-      </div>
-
-      <div class="scene-tools">
-        <div class="scene-row">
-          <div class="pill-group" role="group" aria-label="Plaza viewpoint">
-            <button type="button" data-view="overview" aria-pressed="true">Overview</button>
-            <button type="button" data-view="steps" aria-pressed="false">Steps</button>
-            <button type="button" data-view="canteen" aria-pressed="false">Canteen</button>
-            <button type="button" data-view="archway" aria-pressed="false">Arches</button>
-          </div>
-        </div>
-        <div class="scene-row">
-          <div class="pill-group" role="group" aria-label="Weather and lighting">
-            <button type="button" data-mood="dusk" aria-pressed="true">Dusk</button>
-            <button type="button" data-mood="monsoon" aria-pressed="false">Monsoon</button>
-            <button type="button" data-mood="morning" aria-pressed="false">Morning</button>
-          </div>
-          <span id="scene-status">Student Plaza at dusk</span>
-          <button id="motion" class="motion-btn" type="button" aria-pressed="false">Pause scenery</button>
-        </div>
-      </div>
+    <section class="intro">
+      <h2>One campus day lasts 48 minutes</h2>
+      <p>Everybody shares the same clock and the same rain. When it is 11:20 PM for you, your friends are running too.</p>
     </section>
 
-    <section class="band" id="play-guide">
-      <div class="band-grid">
-        <div>
-          <h2>Your first lap of Manipal</h2>
-          <p class="band-copy">Pick a view to preview the plaza. Inside the game, open the map to find your block or meet friends at a buggy stop.</p>
-          <div class="features">
-            <button type="button" class="feature" data-feature="signin" data-jump="overview" aria-pressed="false">
-              <h3>Meet at SP</h3>
-              <p>Use your own invite link. Find friends by the name above their character.</p>
-            </button>
-            <button type="button" class="feature" data-feature="canteen" data-jump="canteen" aria-pressed="true">
-              <h3>Arcade canteen</h3>
-              <p>Visit the lantern-lit kiosk for chai, noodles, and a monsoon umbrella charm using free daily Machaas.</p>
-            </button>
-            <button type="button" class="feature" data-feature="buggy" data-jump="overview" aria-pressed="false">
-              <h3>Campus Buggy Express</h3>
-              <p>Four electric buggies. Take a seat at any of seven stops, from Block 17 to the academic avenue.</p>
-            </button>
-            <button type="button" class="feature" data-feature="map" data-jump="steps" aria-pressed="false">
-              <h3>Full MIT Manipal Map</h3>
-              <p>Hostels 1–22, AB1–AB5, Student’s Sports Park, FC1, FC2, Adithya &amp; Apoorva Mess.</p>
-            </button>
-          </div>
-          <div class="feature-preview" id="feature-preview" aria-live="polite">
-            <span><strong>Arcade canteen:</strong> Approach the orange kiosk sign to sip chai, eat noodles, or grab a monsoon umbrella charm.</span>
-            <button type="button" class="preview-jump" id="preview-jump" data-jump="canteen">Look at kiosk ↑</button>
-          </div>
+    <div id="day">
+      <p class="clock" aria-hidden="true"><span id="clock">7:20 AM</span></p>
+      <article class="hour" data-minute="440">
+        <img src="/public/ui/morning-1600.webp" srcset="/public/ui/morning-800.webp 800w,/public/ui/morning-1600.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="The long pool of the temple garden in the morning, with the temple at the far end.">
+        <div class="slip"><p class="time">7:20 AM</p><h3>You overslept</h3><p>Up the forest path, across the road, into AB3 before the clock strikes eight. Three stars need 95 seconds.</p></div>
+      </article>
+      <article class="hour right" data-minute="750">
+        <img src="/public/ui/noon-1600.webp" srcset="/public/ui/noon-800.webp 800w,/public/ui/noon-1600.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="Academic Block 5 at noon, with trees and the bend of the road in front.">
+        <div class="slip mint"><p class="time">12:30 PM</p><h3>Classes are out, lunch is on</h3><p>Every mess, canteen and stall has its own board. Order something, carry it to the steps, and sit down with whoever is there.</p></div>
+      </article>
+      <article class="hour" data-minute="1035">
+        <img src="/public/ui/evening-1600.webp" srcset="/public/ui/evening-800.webp 800w,/public/ui/evening-1600.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="The road past Block 1 in evening light, with green and white kerb stones.">
+        <div class="slip yellow"><p class="time">5:15 PM</p><h3>Drive like glass is on board</h3><p>Four buggies run the loop on a timetable. Ride along, or take a shift at the wheel and see how many students stay seated.</p></div>
+      </article>
+      <article class="hour right" data-minute="1220">
+        <img src="/public/ui/track-1600.webp" srcset="/public/ui/track-800.webp 800w,/public/ui/track-1600.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="The running track of the sports park under floodlights.">
+        <div class="slip sky"><p class="time">8:20 PM</p><h3>Four hundred metres under the lights</h3><p>Left, right, left, right. Find the rhythm, and save some breath for the last bend.</p></div>
+      </article>
+      <article class="hour" data-minute="1400">
+        <img src="/public/ui/night-1600.webp" srcset="/public/ui/night-800.webp 800w,/public/ui/night-1600.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="Block 16 at night, many windows still lit.">
+        <div class="slip pink"><p class="time">11:20 PM</p><h3>Ten minutes to perm</h3><p>You are at the wrong end of campus. Punch in at your own block by 11:30, and bring everybody with you.</p></div>
+      </article>
+    </div>
 
-          <section class="poll-card" aria-labelledby="poll-title">
-            <div class="poll-head">
-              <h3 id="poll-title">First stop when you spawn?</h3>
-              <span id="poll-note">Pick your plan for this device</span>
-            </div>
-            <div class="poll-options" id="poll-options">
-              <button type="button" class="poll-opt" data-opt="chai"><span class="poll-bar"></span><span>Cutting chai / filter kaapi at the arcade</span><span class="poll-pct"></span></button>
-              <button type="button" class="poll-opt" data-opt="noodles"><span class="poll-bar"></span><span>Hot noodles after surviving the hill climb</span><span class="poll-pct"></span></button>
-              <button type="button" class="poll-opt" data-opt="steps"><span class="poll-bar"></span><span>Circular steps &amp; a “Malpe plan” we’ll cancel</span><span class="poll-pct"></span></button>
-              <button type="button" class="poll-opt" data-opt="monsoon"><span class="poll-bar"></span><span>Monsoon walk (umbrella already inside-out)</span><span class="poll-pct"></span></button>
-            </div>
-          </section>
-        </div>
+    <section class="board">
+      <h2>On campus</h2>
+      <dl>
+        <div><dt>Hostel blocks, each where it belongs</dt><dd>23</dd></div>
+        <div><dt>Buggy stops on one loop</dt><dd>10</dd></div>
+        <div><dt>Students in one room</dt><dd>16</dd></div>
+        <div><dt>Downloads</dt><dd>0</dd></div>
+      </dl>
+    </section>
 
-        <aside class="controls-panel">
-          <h3>Try the controls</h3>
-          <ul class="key-list" id="key-list">
-            <li data-keys="w,a,s,d,arrowup,arrowdown,arrowleft,arrowright" data-msg="Walking across the circular courtyard…"><span>Walk around</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></li>
-            <li data-keys="shift, " data-msg="Sprinting / jumping over the plaza steps!"><span>Sprint / Jump</span><span><kbd>Shift</kbd> / <kbd>Space</kbd></span></li>
-            <li data-keys="e" data-msg="Sitting down on the Student Plaza steps or boarding the buggy!"><span>Sit / Board Buggy</span><span><kbd>E</kbd></span></li>
-            <li data-keys="n" data-msg="Opening the interactive MIT Manipal Campus Map (Blocks 1–22 &amp; Messes)."><span>Campus Map</span><span><kbd>N</kbd></span></li>
-            <li data-keys="v" data-msg="Opening live MIT Buggy Express schedule (17 ⇄ 16/FC2 ⇄ SP ⇄ AB3)."><span>Buggy Express</span><span><kbd>V</kbd></span></li>
-            <li data-keys="c" data-msg="Opening the Chai &amp; Noodles canteen menu."><span>Open Canteen shop</span><span><kbd>C</kbd></span></li>
-            <li data-keys="f" data-msg="Opening People &amp; Friends list."><span>People &amp; Friends</span><span><kbd>F</kbd></span></li>
-            <li data-keys="p" data-msg="Opening Party rooms (up to 16 per plaza)."><span>Party rooms</span><span><kbd>P</kbd></span></li>
-            <li data-keys="o" data-msg="Opening Settings &amp; live FPS controls."><span>Settings &amp; FPS</span><span><kbd>O</kbd></span></li>
-            <li data-keys="h,?" data-msg="Showing the full keyboard shortcut sheet."><span>All shortcuts</span><span><kbd>H</kbd> or <kbd>?</kbd></span></li>
-          </ul>
-          <div class="key-feedback" id="key-feedback" aria-live="polite">Press a key or click any row to preview it.</div>
-          <a class="panel-link" href="/">Enter Student Plaza</a>
-        </aside>
+    <section class="invite" id="invite">
+      <h2>How to get in</h2>
+      <div>
+        <p>The campus opens by invitation. Whoever hosts the game sends you a link of your own; your pass is already inside it.</p>
+        <p>Use Chrome or Edge on a laptop, or a recent phone held sideways. Keyboard, touch and gamepad all work.</p>
+        <p class="go"><a class="btn main" data-play href="/">Play</a></p>
       </div>
     </section>
   </main>
+  <div class="kerb" aria-hidden="true"></div>
 
   <footer>
-    <span>People of MIT · Student Plaza</span>
-    <span>Student-led playtest · No real payments</span>
+    <p><strong>This is a fan project. It is not affiliated with the university.</strong></p>
+    <p>Every picture on this page was taken inside the game. For adults, 18 and older.</p>
+    <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
   </footer>
-
-  <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
-  <script type="module">
-    const campusLines=[
-      'Manipal weather report: carry an umbrella; the forecast is usually “maybe already raining.”',
-      '“I’m five minutes away” — currently somewhere between the hostel gate and the chai counter.',
-      'Attendance math: if I skip today’s 8 AM, I am mathematically still in 75%… right, machaa?',
-      'Malpe beach sunset plan: 92% talk at SP, 8% actually leaving campus before it rains.',
-      'Walked up from Block 16 to class. Leg day cancelled for the rest of the semester.',
-      'One quick goli baje & filter kaapi break: estimate 10 minutes. Actual duration: two lectures.',
-      '“Brief dry spell” in Manipal is just the clouds taking a chai break.',
-      'End Point sunrise plan: everyone said “I’m in,” three people were awake, one of them just got back.',
-      'Five servings of chai triggers a six-second plaza nap. Use wisely, guru.',
-      'Auto anna quoting fare from Tiger Circle vs. walking it with wet shoes and pride.'
-    ];
-    let campusLine=0;
-    const lineEl=document.querySelector('#campus-line');
-    const nextLineBtn=document.querySelector('#next-line');
-    function showNextLine(){
-      if(!lineEl)return;
-      campusLine=(campusLine+1)%campusLines.length;
-      lineEl.classList.add('fading');
-      setTimeout(()=>{lineEl.textContent=campusLines[campusLine];lineEl.classList.remove('fading');},160);
-    }
-    if(nextLineBtn)nextLineBtn.addEventListener('click',showNextLine);
-    setInterval(()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)showNextLine();},9000);
-
-    fetch('/status').then(r=>r.json()).then(d=>{
-      const el=document.querySelector('#live-status');
-      if(d.open===false){
-        el.textContent='Student Plaza · Preview';
-        for(const btn of document.querySelectorAll('.nav-cta,.play-btn')){
-          btn.href='#play-guide';btn.textContent='Explore the guide';
-        }
-      }else if(el)el.textContent=`Student Plaza, Manipal · ${d.online||0} online now`;
-    }).catch(()=>{document.querySelector('#live-status').textContent='Student Plaza, Manipal';});
-
-    // Mood & Viewpoint controls wired to the 3D scene.
-    const viewButtons=[...document.querySelectorAll('[data-view]')];
-    const moodButtons=[...document.querySelectorAll('[data-mood]')];
-    function syncPressed(buttons,attr,active){
-      for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset[attr]===active));
-    }
-    for(const b of viewButtons)b.addEventListener('click',()=>{
-      syncPressed(viewButtons,'view',b.dataset.view);
-      window.plazaLanding?.setView(b.dataset.view);
-    });
-    for(const b of moodButtons)b.addEventListener('click',()=>{
-      syncPressed(moodButtons,'mood',b.dataset.mood);
-      window.plazaLanding?.setMood(b.dataset.mood);
-    });
-    window.addEventListener('plaza:view',e=>syncPressed(viewButtons,'view',e.detail.id));
-    window.addEventListener('plaza:mood',e=>syncPressed(moodButtons,'mood',e.detail.id));
-
-    // Interactive feature cards + jump-to-camera button.
-    const FEATURE_COPY={
-      signin:{label:'Meet at SP',text:'Open your invite and pick a name your friends will recognise.',jump:'overview',cta:'View full plaza ↑'},
-      canteen:{label:'Arcade canteen',text:'Approach the orange kiosk sign to sip chai, eat noodles, or grab a monsoon umbrella charm.',jump:'canteen',cta:'Look at kiosk ↑'},
-      buggy:{label:'Campus Buggy Express',text:'Hop onto the coastal-teal electric buggy from Block 17 or Block 16/FC2 to zip straight to SP and AB3.',jump:'overview',cta:'View full plaza ↑'},
-      map:{label:'Full MIT Manipal Map',text:'Press N in-game for the interactive campus map with Blocks 1–22, AB1–AB5, Sports Park, Om Xerox, and all messes.',jump:'steps',cta:'Look at steps ↑'},
-    };
-    const featureCards=[...document.querySelectorAll('.feature[data-feature]')];
-    const previewBox=document.querySelector('#feature-preview');
-    function selectFeature(id){
-      const info=FEATURE_COPY[id];if(!info||!previewBox)return;
-      for(const c of featureCards)c.setAttribute('aria-pressed',String(c.dataset.feature===id));
-      previewBox.innerHTML=`<span><strong>${info.label}:</strong> ${info.text}</span><button type="button" class="preview-jump" data-jump="${info.jump}">${info.cta}</button>`;
-      previewBox.querySelector('.preview-jump').addEventListener('click',()=>{
-        window.plazaLanding?.setView(info.jump);
-        window.scrollTo({top:0,behavior:'smooth'});
-      });
-    }
-    for(const c of featureCards)c.addEventListener('click',()=>selectFeature(c.dataset.feature));
-    document.querySelector('#preview-jump')?.addEventListener('click',()=>{
-      window.plazaLanding?.setView('canteen');
-      window.scrollTo({top:0,behavior:'smooth'});
-    });
-
-    // Try the controls (click OR real keypress).
-    const keyItems=[...document.querySelectorAll('#key-list li')];
-    const keyFeedback=document.querySelector('#key-feedback');
-    let keyTimer=0;
-    function activateShortcut(li){
-      for(const item of keyItems)item.classList.remove('active');
-      li.classList.add('active');
-      if(keyFeedback)keyFeedback.textContent=li.dataset.msg||'';
-      clearTimeout(keyTimer);
-      keyTimer=setTimeout(()=>li.classList.remove('active'),1800);
-    }
-    for(const li of keyItems)li.addEventListener('click',()=>activateShortcut(li));
-    window.addEventListener('keydown',e=>{
-      if(e.target.closest('input,textarea,select'))return;
-      const k=e.key.toLowerCase();
-      const match=keyItems.find(li=>(li.dataset.keys||'').split(',').includes(k));
-      if(match)activateShortcut(match);
-    });
-
-    // Local "First stop" plaza poll (persisted in localStorage).
-    const POLL_KEY='peopleofmit_landing_poll_v1';
-    const pollBtns=[...document.querySelectorAll('.poll-opt')];
-    const pollNote=document.querySelector('#poll-note');
-    let choice='';
-    try{choice=localStorage.getItem(POLL_KEY)||'';}catch{}
-    function renderPoll(){
-      for(const btn of pollBtns){
-        const selected=btn.dataset.opt===choice;
-        btn.classList.toggle('selected',selected);
-        btn.setAttribute('aria-pressed',String(selected));
-        btn.querySelector('.poll-pct').textContent=selected?'Picked':'Pick';
-      }
-    }
-    for(const btn of pollBtns)btn.addEventListener('click',()=>{
-      choice=btn.dataset.opt;
-      try{
-        localStorage.setItem(POLL_KEY,choice);
-        pollNote.textContent='Saved on this device';
-      }catch{pollNote.textContent='Selected for this visit';}
-      setViewForPlan(choice);
-      renderPoll();
-    });
-    function setViewForPlan(id){
-      window.plazaLanding?.setMood(id==='monsoon'?'monsoon':'dusk');
-      window.plazaLanding?.setView(id==='steps'?'steps':id==='monsoon'?'archway':'canteen');
-    }
-    renderPoll();
-
-    import('/landing-scene.js').catch(()=>{
-      document.querySelector('#scene-status').textContent='Plaza ready inside';
-      document.querySelector('#motion').hidden=true;
-    });
-  </script>
 </body>
 </html>

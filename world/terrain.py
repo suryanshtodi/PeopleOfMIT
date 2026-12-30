@@ -213,7 +213,8 @@ def covers():
     bays = [b['poly'] for k, b in B.items() if k.startswith('Annex 408597') and 55 < b['poly'].centroid.x < 195 and -263 < b['poly'].centroid.y < -165]
     add('bay paving', 'paver_grey', 'e6e2d8', .14, 'paver', sh.union_all(bays).buffer(2.5, join_style='mitre', mitre_limit=2).buffer(2.2).buffer(-2.2).difference(asphalt), (0, 1))
     strip = lambda *q: Polygon([place.park(*w) for w in q])
-    add('park walk', 'paver_grey', 'd6d8d6', .12, 'paver', strip((95, -80), (95, 52), (90, 52), (90, 60), (104, 60), (104, 52), (101, 52), (101, -80)).difference(asphalt))
+    add('park walk', 'paver_grey', 'd6d8d6', .12, 'paver', strip((95, -80), (95, 52), (90, 52), (90, 60), (104, 60), (104, 52), (101, 52), (101, -80)).union(strip((-112, 7.1), (-112, 12.1), (-93, 12.1), (-93, 7.1))).difference(asphalt))      # the last strip leads to the north gate
+    add('park lawn', 'grass', 'e4f4c8', .10, 'lawn_short', strip((-104, 13), (-104, 28), (-94, 28), (-94, 13)).difference(asphalt), (0, 1))
     # forecourts
     poly = lambda *p: Polygon(p).buffer(0)
     add('ab plaza', 'paver_red', 'f2e4d8', .10, 'paver', poly((-67, 399), (-12, 403), (-12, 421), (-28, 440), (-26, 476), (-18, 486), (6, 500), (10, 506), (5, 510), (-62, 485), (-74, 489), (-72, 478), (-60, 462)))

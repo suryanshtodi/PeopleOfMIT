@@ -50,7 +50,6 @@ export async function create(ctx) {
     const small = Math.min(ui.w, ui.h), phone = matchMedia('(pointer: coarse)').matches || input.device === 'touch';
     ui.rem = (phone ? clamp(small / 25, 14.5, 18) : clamp(Math.min(ui.h / 62, ui.w / 100), 14.5, 26)) * settings.values.uiScale;
     document.documentElement.style.fontSize = ui.rem.toFixed(2) + 'px';
-    ui.title?.resize();
     bus.emit('ui:size', {});
   }
   function access() {
@@ -121,7 +120,7 @@ export async function create(ctx) {
     get isOpen() { return ui.panels.isOpen; },
     parts: ui,
     update(dt, now) {
-      if (net.me && ui.stage.on) ui.stage.update(dt, now);
+      if (net.me && ui.stage.on) { if (ui.stage.early) { ui.stage.close(); ctx.cam.snap(); } else ui.stage.update(dt, now); }
       ui.panels.update(dt, now);
       if (ui.title.open && !ui.panels.isOpen) ui.panels.pad(now);
       ui.hud.update(dt);

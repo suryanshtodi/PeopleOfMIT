@@ -83,7 +83,7 @@ export function createHud(ui) {
       m = {flag, node, txt, far, dot, arrow: node.firstChild, edge: false};
       marks.set(mark.id, m);
     }
-    Object.assign(m, {id: mark.id, x: mark.x, y: mark.y ?? ctx.world.terrain(mark.x, mark.z) ?? 0, z: mark.z, kind: mark.kind, label: mark.label ?? ''});
+    Object.assign(m, {id: mark.id, x: mark.x, y: mark.y ?? ctx.world.terrain(mark.x, mark.z) ?? 0, z: mark.z, kind: mark.kind, player: mark.player ?? 0, label: mark.label ?? ''});
     say(m.txt, m.label);
     slow = 0;
   });
@@ -121,6 +121,7 @@ export function createHud(ui) {
   // Missions ask for a key to press or to hold; the ring shows how long is left.
   let ringRun = null;
   function drawAsk() {
+    if (!ask.action && !ask.key) { ringRun = null; return prompt.replaceChildren(h('p.board.tell', {role: 'status'}, ask.text)); }
     const name = ask.action ?? (ask.key in {use: 1, jump: 1, sprint: 1, left: 1, right: 1, horn: 1} ? ask.key : 'use'), touch = input.device === 'touch';
     const label = touch ? '' : ask.action ? input.label(ask.action) : ask.key && ask.key !== name ? ask.key : input.label(name), holds = typeof ask.hold === 'number';
     const ring = h('span.ring');
@@ -227,12 +228,27 @@ export function createHud(ui) {
           if (Math.abs(x - t.x) > .1 || Math.abs(y - t.y) > .1 || k !== t.k) { t.x = x; t.y = y; t.k = k; t.node.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${k.toFixed(3)})`; }
         }
       }
+      t.seen = want > 0;
+      if (t.under) want = 0;
       if (Math.abs(want - t.opacity) > .04 || want === 0 && t.opacity) { t.opacity = want; t.node.style.opacity = want.toFixed(2); }
     }
   }
+  /** Where names would lie on top of each other, friends, speakers and nearer people keep theirs. */
+  function untangle() {
+    const list = [...tags.values()].filter(t => t.seen).sort((a, b) => (b.speaks - a.speaks) || (b.reach - a.reach) || a.near - b.near), em = ui.rem;
+    list.forEach((t, i) => {
+      t.half = Math.min(7.5, ((t.who._text ?? '').length * .27 + .5)) * em * t.k;
+      t.under = list.slice(0, i).some(o => !o.under && Math.abs(o.x - t.x) < o.half + t.half && Math.abs(o.y - t.y) < 1.35 * em);
+    });
+  }
   function placeMarks(W, H) {
     const rem = ui.rem, pos = player.pos;
-    for (const m of marks.values()) {
+    for (const m of [...marks.values()]) {
+      if (m.player) {
+        const p = net.players.get(m.player);
+        if (!p) { clearMark(m.id); slip(m.label + ' has left this room.'); continue; }
+        m.x = p.pos.x; m.y = p.pos.y + 2.2; m.z = p.pos.z;
+      }
       const dx = m.x - pos.x, dz = m.z - pos.z;
       m.d = Math.hypot(dx, dz);
       const off = turn(Math.atan2(dx, -dz) - bearing);
@@ -309,6 +325,7 @@ export function createHud(ui) {
       m.node.style.visibility = m.d < 3.5 ? 'hidden' : '';
       if (m.kind === 'user' && m.d < 9) { clearMark(m.id); bus.emit('waypoint:clear', {id: m.id}); slip('You are here: ' + (m.label || 'your marker'), 'good'); }
     }
+    untangle();
     pickNames();
     setMiniDots();
   }

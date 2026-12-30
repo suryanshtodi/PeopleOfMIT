@@ -33,13 +33,13 @@ def make(sex):
     Lh = L - blur(L, 6); gy, gx = np.gradient(blur(Lh, .8)); k = 1.6 if sex == 'male' else 1.1; save(np.stack([.5 - gx * k * hs, .5 + gy * k * hs, lips], 2), f'skin-{s}-fine', 86)
     save((np.clip(g, 0, 2) / 2) ** (1 / 2.2), f'skin-{s}-head', 90)
     # eyebrows: hairs along an arch, thick at the nose, thin at the temple
-    hairs = []; thick = .0052 if sex == 'male' else .0034; lift = .0225 if sex == 'male' else .0245
+    hairs = []; thick = .0050 if sex == 'male' else .0036; lift = .0225 if sex == 'male' else .0245
     for side in (-1, 1):
-        for i in range(620 if sex == 'male' else 430):
-            t = rng.random() ** .85; x = .0125 + .047 * t; arch = lift + .0065 * np.sin(np.clip(t * 1.25, 0, 1.25) * np.pi * .62) - .0085 * np.clip(t - .62, 0, 1) ** 1.2 * 2.2; w = thick * np.interp(t, [0, .12, .5, .8, 1], [.55, 1, .95, .5, .12]); off = (rng.random() * 2 - 1) * w; y = eye[1] + arch + off
-            ang = np.interp(t, [0, .15, .4, 1], [80, 52, 24, -16]) - off / w * 14 + rng.normal() * 7; ln = .0062 * np.interp(t, [0, .3, 1], [.8, 1.1, .8]) * (.8 + .4 * rng.random()); a = np.radians(ang); pts = [(side * (x + np.cos(a - .12 * j) * ln * j / 3), y + np.sin(a - .12 * j) * ln * j / 3) for j in range(4)]; hairs.append((pts, 1.5, .5 + .4 * rng.random()))
+        for i in range(950 if sex == 'male' else 800):
+            t = rng.random() ** .85; x = .0125 + .047 * t; arch = lift + .0065 * np.sin(np.clip(t * 1.25, 0, 1.25) * np.pi * .62) - .0085 * np.clip(t - .62, 0, 1) ** 1.2 * 2.2; w = thick * np.interp(t, [0, .12, .5, .8, 1], [.6, 1, .95, .6, .2]); off = (rng.random() * 2 - 1) * w; y = eye[1] + arch + off
+            ang = np.interp(t, [0, .15, .4, 1], [80, 52, 24, -16]) - off / w * 14 + rng.normal() * 7; ln = .0062 * np.interp(t, [0, .3, 1], [.8, 1.1, .8]) * (.8 + .4 * rng.random()); a = np.radians(ang); pts = [(side * (x + np.cos(a - .12 * j) * ln * j / 3), y + np.sin(a - .12 * j) * ln * j / 3) for j in range(4)]; hairs.append((pts, 1.7, .55 + .4 * rng.random()))
     box = (-.09, eye[1] - .06, .09, eye[1] + .12); pic = strokes(1400, box, hairs); px = np.clip(((X - box[0]) / .18 * 1400).astype(int), 0, 1399); py = np.clip(((box[3] - Y) / .18 * 1400).astype(int), 0, 1399); brow = pic[py, px] * (Z > eye[2] - .005) * (np.abs(Y - eye[1] - .025) < .03)
-    brow = np.clip(blur(brow, .6) * 1.25, 0, 1)
+    brow = np.clip(np.maximum(blur(brow, .6) * 1.2, blur(brow, 3.) * .85), 0, 1)
     # beard: density over jaw, chin, lip and cheeks, broken up by single hairs
     chin = J['head'][0]; jaw = v[mh.group_verts('body')]; front = jaw[(np.abs(jaw[:, 0]) < .01) & (jaw[:, 1] < mouthy - .01) & (jaw[:, 1] > mouthy - .06)]; low = mouthy - .062
     line = np.interp(ax, [0, .02, .045, .062, .08], [mouthy + .012, mouthy + .010, mouthy + .008, mouthy + .030, eye[1] - .01]); dens = np.clip((line - Y) / .012, 0, 1) * np.clip((Y - low + .02 * 0) / .022, 0, 1) * np.clip((Z - chin[2] + .012) / .02, 0, 1)

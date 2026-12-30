@@ -1,0 +1,9 @@
+{
+  "hero":      {"args": "from=-9,-15 to=9,16,6 eye t=18.25 rain=0 wet=1 cloud=.92", "size": "1920x1080", "out": [1920, 1100], "quality": 72},
+  "hero-tall": {"args": "from=17,3 to=-16,-3,7.5 eye t=18.25 rain=0 wet=1 cloud=.92 fov=62", "size": "1000x1500", "out": [900], "quality": 68},
+  "morning":   {"args": "from=-190,-175 to=-227,-250,6 eye t=7.3", "size": "1600x900", "out": [1600, 800], "quality": 74},
+  "noon":      {"args": "p=ab5 az=200 el=12 d=1.3 t=12.5", "size": "1600x900", "out": [1600, 800], "quality": 74},
+  "evening":   {"args": "from=-37.5,185.1 to=-51.2,243.5,3 eye t=17.2", "size": "1600x900", "out": [1600, 800], "quality": 74},
+  "track":     {"args": "from=134.8,-394.4 to=103,-430,1 eye t=20.3", "size": "1600x900", "out": [1600, 800], "quality": 74},
+  "night":     {"args": "p=b16 az=60 el=5 d=1.1 t=23.2", "size": "1600x900", "out": [1600, 800], "quality": 74}
+}

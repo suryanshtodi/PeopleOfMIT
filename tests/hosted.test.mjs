@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import {createHash, randomBytes} from 'node:crypto';
 import {build} from 'esbuild';
 import {unstable_dev} from 'wrangler';
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import './hooks.mjs';
+import {freePort} from './port.mjs';
 const {Bot, wait, until} = await import('./bot.mjs');
 const {campus} = await import('../shared/physics.mjs');
 
@@ -19,15 +20,15 @@ const bundle = await build({entryPoints: ['cloudflare/worker.mjs'], bundle: true
     return {contents: Object.entries(await import(`../shared/${path}.mjs`)).map(([k, v]) => `export const ${k}=${JSON.stringify(v)};`).join('\n')};
   });
 }}]});
-const port = 4306, origin = 'http://127.0.0.1:' + port, key = () => randomBytes(24).toString('base64url'), hash = v => createHash('sha256').update(v).digest('base64url');
+const port = await freePort(), origin = 'http://127.0.0.1:' + port, key = () => randomBytes(24).toString('base64url'), hash = v => createHash('sha256').update(v).digest('base64url');
 const passes = [key(), key(), key()], owner = key();
-const folder = resolve('.wrangler/test-hosted'), staging = JSON.parse(await readFile('wrangler.jsonc', 'utf8'));
+const folder = resolve('.wrangler/test-hosted-' + port), staging = JSON.parse(await readFile('wrangler.jsonc', 'utf8'));
 await mkdir(folder, {recursive: true});
 await writeFile(folder + '/worker.js', bundle.outputFiles[0].text);
 await writeFile(folder + '/wrangler.json', JSON.stringify({name: 'test-hosted', main: 'worker.js', no_bundle: true, compatibility_date: staging.compatibility_date, durable_objects: staging.env.staging.durable_objects, migrations: staging.env.staging.migrations}));
 const server = await unstable_dev(folder + '/worker.js', {config: folder + '/wrangler.json', ip: '127.0.0.1', port, persist: false, local: true, logLevel: 'error', experimental: {disableExperimentalWarning: true},
   vars: {ALLOWED_ORIGIN: origin, PLAYTEST_ORIGIN: '', PLAZA_REALTIME_SECRET: key(), PLAZA_OWNER_HASH: hash(owner), PLAZA_PASSES: JSON.stringify(passes.map(p => ({hash: hash(p), student: false})))}});
-test.after(() => server.stop());
+test.after(async () => { await server.stop(); await rm(folder, {recursive: true, force: true}).catch(() => {}); });
 const world = campus(), near = (a, b, d, text = '') => assert.ok(Math.abs(a - b) <= d, `${text}: ${a} is not ${b}`), gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const join = (pass, extra = {}, version = 2) => new Bot(origin, world, 340).join('/join', {pass, adult: true, fullName: 'Asha Rao', ...extra}, version);
 let a, b;

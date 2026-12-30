@@ -1,5 +1,6 @@
 // game.html in real browsers: a desktop with the real renderer and an iPhone (emulated) in the same room.
 // The interface stand-in is used on purpose (ui=stub), so that this file checks the core and not the menus.
+import {freePort} from './port.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -7,7 +8,7 @@ import {once} from 'node:events';
 import {mkdir} from 'node:fs/promises';
 import {chromium, devices} from '@playwright/test';
 
-const port = 4309, origin = 'http://127.0.0.1:' + port, out = 'test-results/smoke';
+const port = await freePort(), origin = 'http://127.0.0.1:' + port, out = 'test-results/smoke';
 const server = spawn(process.execPath, ['scripts/play.mjs', '--local'], {env: {...process.env, PEOPLEOFMIT_PLAY_PORT: String(port), PLAZA_DB: ':memory:'}, stdio: ['ignore', 'pipe', 'inherit']});
 await once(server.stdout, 'data');
 const browser = await chromium.launch({channel: 'msedge', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu']});

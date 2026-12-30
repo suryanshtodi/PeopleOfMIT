@@ -1,30 +1,45 @@
 // The avatar on show in the real campus: behind the sign-in card and in the wardrobe.
 import {clamp, turn} from './kit.js';
 
-const SHOTS = {body: [4.3, .98, 1.12], top: [2.5, 1.3, 1.36], face: [1.5, 1.56, 1.6], feet: [2.2, .42, .8]};      // distance, height looked at, camera height
+const SHOTS = {body: [4.3, .92, 1.12, 2.1], top: [2.5, 1.3, 1.36, 1.15], face: [1.5, 1.6, 1.62, .58], feet: [2.2, .42, .8, .8]};   // distance, height looked at, camera height, metres that must fit
 const PLAZA = {x: 1.5, z: 3.5, yaw: 2.35};                                                                         // on the plaza floor, brick arcade behind
 
 export function createStage(ui) {
   const {ctx} = ui, {camera, settings} = ctx, at = {...PLAZA, y: .6};
-  let on = false, shot = 'body', spin = 0, spinTo = 0, dist = 4.3, aim = 1, high = 1.1, side = 0, sideTo = 0, lift = 0, liftTo = 0, intro = 0, drag = null, look = '', lens = 36;
+  let on = false, early = false, shot = 'body', spin = 0, spinTo = 0, dist = 4.3, aim = 1, high = 1.1, side = 0, sideTo = 0, lift = 0, liftTo = 0, intro = 0, drag = null, look = '', lens = 36, share = 1, tall = 1, watch = null;
 
   const stage = {
     get on() { return on; },
+    /** Opened by the loading screen, not by a card: nobody else gives the camera back. */
+    get early() { return early; },
     /** where: {x, z, yaw} the avatar stands and looks; without it the plaza. sideways/up: where the free part of the screen is, -1 to 1. */
     open({where, sideways = 0, up = 0, fly = false} = {}) {
       Object.assign(at, where ?? PLAZA);
       at.y = where?.y ?? ctx.world.height(at.x, at.z, 1.2) ?? .6;
-      on = true; shot = 'body'; spin = spinTo = 0;
+      on = true; early = false; shot = 'body'; spin = spinTo = 0;
       sideTo = side = sideways; liftTo = lift = up;
       [dist, aim, high] = SHOTS.body;
       intro = fly && !settings.values.reducedMotion ? 1 : 0;
       stage.wear(look);
     },
-    frame(sideways, up) { sideTo = sideways; liftTo = up; },
+    /** The free part of the screen beside (wide) or above (upright) a card: the avatar stands in its middle. */
+    beside(el) {
+      watch?.disconnect();
+      watch = new ResizeObserver(() => {
+        if (!el.isConnected || !el.offsetHeight) return;
+        const wide = innerWidth > innerHeight, free = clamp(1 - el.offsetHeight / innerHeight, .22, 1);
+        sideTo = wide ? clamp((el.offsetLeft + el.offsetWidth) / innerWidth, 0, .7) : 0; liftTo = wide ? 0 : 1 - free; share = wide ? 1 : free;
+      });
+      watch.observe(el); watch.observe(document.documentElement);
+    },
     shot(name) { shot = SHOTS[name] ? name : 'body'; },
-    wear(code, emote) { look = code; if (ctx.chars && on) ctx.chars.showcase = {look, x: at.x, y: at.y, z: at.z, yaw: at.yaw + spin, emote}; },
+    wear(code, emote) {
+      look = code;
+      if (ctx.chars?.decode && code) { const p = ctx.chars.decode(code), size = ctx.chars.looks.find(g => g.id === 'height')?.options.find(o => o.id === p.height)?.h ?? 1; tall = size * (p.body === 'f' ? .94 : 1); }
+      if (ctx.chars && on) ctx.chars.showcase = {look, x: at.x, y: at.y, z: at.z, yaw: at.yaw + spin, emote};
+    },
     turn(a) { spinTo += a; },
-    close() { on = false; if (ctx.chars) ctx.chars.showcase = null; },
+    close() { on = false; watch?.disconnect(); watch = null; share = 1; if (ctx.chars) ctx.chars.showcase = null; },
     /** Dragging beside the card turns the avatar. */
     grab(el) {
       el.addEventListener('pointerdown', e => { if (e.target !== el) return; drag = {id: e.pointerId, x: e.clientX}; try { el.setPointerCapture(e.pointerId); } catch { /* gone */ } });
@@ -33,8 +48,8 @@ export function createStage(ui) {
     },
     update(dt, now) {
       if (!on) return;
-      const k = 1 - Math.exp(-dt * 5), still = settings.values.reducedMotion, [d, a, h] = SHOTS[shot], tall = camera.aspect < .8;
-      dist += ((tall ? d * 1.22 : d) - dist) * k; aim += (a - aim) * k; high += (h - high) * k;
+      const k = 1 - Math.exp(-dt * 5), still = settings.values.reducedMotion, [d, a, h, fit] = SHOTS[shot];
+      dist += (Math.max(d, fit / (.65 * share)) - dist) * k; aim += (a * tall - aim) * k; high += (h * tall - high) * k;
       side += (sideTo - side) * k; lift += (liftTo - lift) * k;
       spin += (spinTo - spin) * (1 - Math.exp(-dt * 10));
       const show = ctx.chars?.showcase;
@@ -62,7 +77,7 @@ export function createStage(ui) {
     }
   };
   // The free camera of the start screen. During the game the interface overrides the camera after it moved.
-  ctx.title = {update: (dt, now) => { if (!on) stage.open(); stage.update(dt, now); }};
+  ctx.title = {update: (dt, now) => { if (!on) { stage.open(); early = true; } stage.update(dt, now); }};
   return stage;
 }
 export const freeSide = ui => ui.w > ui.h ? {sideways: clamp(28 * ui.rem / ui.w, .2, .46), up: 0} : {sideways: 0, up: .42};

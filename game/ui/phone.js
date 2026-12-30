@@ -84,7 +84,7 @@ export function createPhone(ui) {
       },
       missions() {
         const list = ctx.play?.missions ?? [];
-        return ['Missions', list.length ? h('ul.tickets', {}, ...list.map(m => h('li', {}, h('button.stub', {disabled: m.unlocked === false, onclick: () => { panel.close(); ui.open('mission', {mission: m}); }}, h('span', {}, h('b.sign', {}, m.name), h('small', {}, `${place(m.place)?.short ?? 'Campus'}, about ${m.minutes} min`)), h('span.res', {}, m.unlocked === false ? icon('lock') : stars(m.stars ?? 0), h('small', {}, m.best || 'No try yet')))))) : h('p.muted', {}, 'No missions yet. The campus is still getting dressed.'),
+        return ['Missions', list.length ? h('ul.tickets', {}, ...list.map(m => h('li', {}, h('button.stub', {class: m.stars ? 'done' : '', disabled: m.unlocked === false, onclick: () => { panel.close(); ui.open('mission', {mission: m}); }}, h('span', {}, h('b.sign', {}, m.name), h('small', {}, `${place(m.place)?.short ?? 'Campus'}, about ${m.minutes} min`)), h('span.res', {}, m.unlocked === false ? icon('lock') : stars(m.stars ?? 0), h('small', {}, m.best || 'No try yet')))))) : h('p.muted', {}, 'No missions yet. The campus is still getting dressed.'),
           h('label.field.homefield', {}, 'Evening missions end at', homeSelect(ui))];
       },
       buggy() {

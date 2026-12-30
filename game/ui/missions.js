@@ -46,13 +46,13 @@ export function createMissions(ui) {
       h('dl', {}, row('Starts at', place(mission.place)?.name ?? 'Here'), row('Takes', `about ${mission.minutes} min`), row('Best', best),
         mission.variants?.length > 0 && row('Route', choice('Route', mission.variants, variant, id => { variant = id; drawBest(); if (!box.hidden) records(mission, variant, box); })),
         mission.usesHome && row('Your block', homeSelect(ui))), more, box]},
-    foil: [h('p.sign.tagline', {}, mission.tag ?? 'Mission'), h('div.acts', {}, mission.unlocked === false ? h('p.muted', {}, icon('lock'), ' Not open yet') : h('button.btn.main', {data: {focus: ''}, onclick: begin}, 'Start'), h('button.btn', {onclick: panel.close}, 'Not now'))]});
+    foil: [h('div', {}, h('p.sign.tagline', {}, mission.tag ?? 'Mission'), mission.stars > 0 && stars(mission.stars, 'big')), h('div.acts', {}, mission.unlocked === false ? h('p.muted', {}, icon('lock'), ' Not open yet') : h('button.btn.main', {data: {focus: ''}, onclick: begin}, 'Start'), h('button.btn', {onclick: panel.close}, 'Not now'))]});
   }, {label: 'Mission', scrim: true});
 
   panels.register('result', ({mission, result, title, lines, stars: n, best, isBest}, panel) => {
     const won = result === 'win', stopped = result === 'abort';
     const mark = stopped ? null : h('span.stamp', {class: won ? '' : 'dt', 'aria-hidden': 'true'}, won ? 'Present' : 'DT');
-    return ticket(mission, {title, cls: won ? 'won' : 'lost', body: {top: h('p', {}, mission.name), rest: [
+    return ticket(mission, {title, cls: won ? 'won' : 'late', body: {top: h('p', {}, mission.name), rest: [
       h('dl', {}, ...(lines ?? []).map(l => row(l.label, String(l.value))), best ? row('Best', String(best), isBest && h('b.new', {}, 'New best')) : null), mark]},
     foil: [stopped ? h('p.sign.tagline', {}, 'Stopped') : stars(n ?? 0, 'big'), h('div.acts', {}, h('button.btn.main', {data: {focus: ''}, onclick: () => { panels.closeAll(); ctx.play.restart?.(); }}, 'Again'), h('button.btn', {onclick: panel.close}, 'Close'))]});
   }, {label: 'Result', scrim: true});

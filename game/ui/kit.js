@@ -40,7 +40,8 @@ export function icon(name, cls = '') {
 }
 /** Writes text only when it changed. */
 export function say(n, text) { if (n._text !== text) { n._text = text; n.textContent = text; } }
-export const show = (n, on) => { if (n.hidden === !!on) n.hidden = !on; };
+/** Through the attribute, because drawings (SVG) do not know the property. */
+export const show = (n, on) => { if (n.hasAttribute('hidden') === !!on) n.toggleAttribute('hidden', !on); };
 
 export const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
 export const turn = a => Math.atan2(Math.sin(a), Math.cos(a));

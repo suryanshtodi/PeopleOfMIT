@@ -25,7 +25,7 @@ export function save(p) {
 }
 
 export function createPhoto(ui) {
-  const {ctx, root, panels} = ui, {bus, cam, input, canvas, clock, gfx, player} = ctx;
+  const {ctx, root, panels} = ui, {bus, cam, input, canvas, clock, player} = ctx;
   const look = {film: 'none', sky: '', hour: null, blur: 0, strip: memory.get('strip', true), grid: false};
   let on = false, busy = false, focus = 6, wait = 0;
   const shutter = h('button.shutter', {'aria-label': 'Take the picture', onclick: () => shoot()}), hint = h('p.photohint.cut'), dist = h('span');
@@ -42,20 +42,22 @@ export function createPhoto(ui) {
     show(el, on);
     root.toggleAttribute('data-photo', on);
     if (on) { panels.closeAll(); drawHint(); apply(); bus.emit('sound', {name: 'ui-open'}); }
-    else { canvas.style.filter = ''; clock.setOverride(null); gfx.photo?.(null); look.sky = ''; look.hour = null; }
+    else { canvas.style.filter = ''; clock.setOverride(null); ctx.gfx.photo?.(null); look.sky = ''; look.hour = null; }
   });
   bus.on('device', drawHint);
   function drawHint() {
     if (input.device === 'touch') return hint.replaceChildren('Drag to look, walk with the ring');
     const pad = input.device === 'gamepad';
-    hint.replaceChildren(...pad ? [keycap(input, 'jump'), ' up  ', keycap(input, 'use'), ' take it, menu button for light and film'] : [h('kbd.wide', {}, 'Click'), ' take it  ', keycap(input, 'use'), ' light and film  ', ...['forward', 'left', 'back', 'right'].map(a => keycap(input, a)), ' move  ', keycap(input, 'photo'), ' done']);
+    const key = a => keycap(input, a), step = (...parts) => h('span', {}, ...parts);
+    hint.replaceChildren(...pad ? [step(key('jump'), 'Up'), step(key('use'), 'Take it'), step('Menu button: light and film')]
+      : [step(h('kbd.wide', {}, 'Click'), 'Take it'), step(key('use'), 'Light and film'), step(...['forward', 'left', 'back', 'right'].map(key), 'Move'), step(key('photo'), 'Done')]);
   }
   function apply() {
     canvas.style.filter = film();
     const sky = SKIES.find(s => s[0] === look.sky)[2];
     clock.setOverride(null);
     if (sky || look.hour !== null) clock.setOverride({...sky, ...look.hour === null ? {} : {hour: look.hour}});
-    gfx.photo?.(look.blur > 0 ? {focus, aperture: look.blur} : null);
+    ctx.gfx.photo?.(look.blur > 0 ? {focus, aperture: look.blur} : null);
   }
   bus.on('click', () => { if (on && !panels.isOpen) shoot(); });
   bus.on('press', ({action}) => {
@@ -107,7 +109,7 @@ export function createPhoto(ui) {
     at(hour, (look.hour ?? clock.hour) / 23.9); at(blur, look.blur / 2);
     const tick = (label, key, after) => { const c = h('input', {type: 'checkbox', checked: look[key], onchange: () => { look[key] = c.checked; after?.(); }}); return h('label.tick', {}, c, label); };
     return h('section.paper.filmbox', {}, h('div.filmrow', {}, h('b', {}, 'Hour'), h('div.slide', {}, hour, out)), h('div.filmrow', {}, h('b', {}, 'Sky'), choice('Sky', SKIES.map(([id, label]) => ({id, label})), look.sky, id => { look.sky = id; apply(); })),
-      h('div.filmrow', {}, h('b', {}, 'Film'), choice('Film', FILMS.map(([id, label]) => ({id, label})), look.film, id => { look.film = id; apply(); })), gfx.photo && h('div.filmrow', {}, h('b', {}, 'Blur'), h('div.slide', {}, blur, blurText)),
+      h('div.filmrow', {}, h('b', {}, 'Film'), choice('Film', FILMS.map(([id, label]) => ({id, label})), look.film, id => { look.film = id; apply(); })), ctx.gfx.photo && h('div.filmrow', {}, h('b', {}, 'Blur'), h('div.slide', {}, blur, blurText)),
       h('div.foot', {}, tick('Print place and hour below', 'strip', () => memory.set('strip', look.strip)), tick('Lines of thirds', 'grid', () => show(el.querySelector('.thirds'), look.grid)), h('button.btn.small', {onclick: () => { Object.assign(look, {film: 'none', sky: '', hour: null, blur: 0}); apply(); panel.close(); panels.open('film'); }}, 'As it was'), h('button.btn.main.small', {data: {focus: ''}, onclick: panel.close}, 'Back to the camera')));
   }, {label: 'Light and film'});
 
@@ -122,7 +124,7 @@ export function createPhoto(ui) {
       let d = ctx.world.raySolid(c.x, c.y, c.z, c.x + sx * 90, c.y + sy * 90, c.z + sz * 90) * 90;
       for (const p of ctx.net.players.values()) { const x = p.pos.x - c.x, y = p.pos.y + 1.2 - c.y, z = p.pos.z - c.z, along = x * sx + y * sy + z * sz; if (along > .5 && along < d && Math.hypot(x - sx * along, y - sy * along, z - sz * along) < .6) d = along; }
       focus = clamp(d, .5, 90);
-      gfx.photo?.({focus, aperture: look.blur});
+      ctx.gfx.photo?.({focus, aperture: look.blur});
       say(dist, focus.toFixed(1));
     }
   };

@@ -43,3 +43,6 @@
   #ui.touch .steps{top:calc(var(--st) + 10rem)}
   #ui.touch .mini{top:calc(var(--st) + 9rem)}
 }
+/* One slip at a time: the hint waits until the first steps and a mission are over. */
+#ui[data-mission] .turnhint,#ui[data-panel] .turnhint,#ui:has(.steps) .turnhint{display:none}
+#ui .place.new{z-index:1}

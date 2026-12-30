@@ -1,0 +1,146 @@
+// People and animals of the campus: players, mission actors, the avatar of the wardrobe and the crowd.
+import * as T from 'three';
+import {passenger} from '../../shared/buggy.mjs';
+import {createPeople, readGlb, picture, url} from './people.js';
+import {Figure} from './figure.js';
+import {B, Skeleton, loadClips} from './rig.js';
+import {looks, encode, decode, random, chosen, face, hash, SHIRTS} from './looks.js';
+import {emotes, emoteClip} from './emotes.js';
+
+export async function create(ctx) {
+  const people = createPeople(ctx), kit = {skeletons: {}, clips: {}}, store = new Map();
+  const once = (key, make) => { if (!store.has(key)) store.set(key, make()); return store.get(key); };
+  const body = sex => once('body-' + sex, async () => {
+    const [glb, map, fine, mask, limbs] = await Promise.all([readGlb(`body-${sex}.glb`), picture(`skin-${sex}-head.webp`), picture(`skin-${sex}-fine.webp`), picture(`skin-${sex}-mask.webp`), picture(`skin-${sex}-limbs.webp`)]);
+    kit.skeletons[sex] = new Skeleton(glb.extras);
+    return {head: people.addPart(glb.parts.head, 'skin', 'skin', {face: true, map, fine, mask, tex: [1, glb.extras.eye[0][1], 0, 1], defines: {P_FACE: 1}, side: T.DoubleSide}), limbs: people.addPart(glb.parts.limbs, 'skin', 'skin', {map: limbs, defines: {P_LIMBS: 1}})};
+  });
+  const small = () => ['low', 'medium'].includes(ctx.gfx?.tier);
+  const garment = (name, slot, denim) => once(name, async () => {
+    const [glb, map] = await Promise.all([readGlb(name + '.glb'), picture(name + (small() ? '.512' : '') + '.webp')]), p = Object.values(glb.parts)[0];
+    return {...people.addPart(p, 'cloth', slot, {map, tex: [glb.extras.metres, 1.27, denim ? 1 : 0, 1], defines: denim ? {P_DENIM: 1} : {}, side: T.DoubleSide}), covers: glb.extras.covers ?? [], sole: glb.extras.sole ?? 0};
+  });
+
+  const mane = name => once(name, async () => { const [glb, map] = await Promise.all([readGlb(name + '.glb'), once('hair.webp', () => picture('hair.webp'))]); return people.addPart(Object.values(glb.parts)[0], 'hair', 'hair', {map, cutout: true, defines: {P_HAIR: 1}, side: T.DoubleSide}); });
+  /** Clothes and colours of a look; resolves when every part is loaded. */
+  function outfit(code) {
+    return once('look-' + code, async () => {
+      const k = decode(code), sex = k.body, get = g => chosen(k, g), top = get('top'), bottom = get('bottom'), hair = get('hair'), shoes = get('shoes');
+      const [b, t, l, f, h] = await Promise.all([body(sex), garment(`${sex}-${top.part}`, 'top'), garment(`${sex}-${bottom.part}`, 'bottom', bottom.part === 'jeans'), garment(`${sex}-${shoes.part}`, 'shoes'), hair.part ? mane(`${sex}-hair-${hair.part}`) : null]);
+      let hide = 0;
+      for (const p of [t, l, f]) for (const c of p.covers) hide |= 1 << c;
+      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : []], hide, sole: f.sole, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
+        hair: get('haircolour').rgb, scalp: hair.scalp ?? .75, top: get('topcolour').rgb, pattern: get('pattern'), second: get('secondcolour').rgb, bottom: get('bottomcolour').rgb, face: face(k.face, sex)};
+    });
+  }
+
+  /** A person in the scene: slot, figure and clothes. */
+  class Avatar {
+    constructor(seed) { this.slot = people.add(); this.figure = new Figure(kit, (hash(seed) % 1000) / 1000); this.look = ''; this.ready = null; this.wet = 0; this.beat = hash(seed) % 4; this.skipped = 0; this.s = {x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, air: false, mode: 'walk', scale: 1, sole: 0, ground: (x, z, y) => ctx.world.height(x, z, y)}; }
+    async wear(code) {
+      if (code === this.look) return;
+      this.look = code;
+      const o = await outfit(code).catch(error => { console.warn('Look ' + code + ': ' + error.message); return null; });
+      if (!o || this.look !== code || !this.slot) return;
+      this.ready = o; this.figure.wear(o.sex); this.s.scale = o.scale; this.s.sole = o.sole; this.s.build = o.build[0];
+      const d = this.slot.d;
+      this.slot.wear = o.wear;
+      d[6] = o.hide; d[7] = this.figure.seed;
+      d.set([...o.build, 0, ...o.skin, o.beard, ...o.hair, o.scalp, ...o.top, o.pattern.p, ...o.second, o.pattern.s, ...o.bottom, 0, ...o.shoes, 0], 12);
+      d.set(o.face, 40);
+    }
+    /** Writes this frame; far figures move at half or a third of the rate. */
+    update(dt, frame) {
+      const {slot, s, ready} = this;
+      if (!slot || !ready) return;
+      this.skipped += dt;
+      const every = !slot.seen && !slot.casts ? 0 : slot.near < 25 ? 1 : slot.near < 60 ? 2 : 4;
+      const bones = slot.ownPose();
+      if (!bones) return;
+      if (this.figure.first || every && (frame + this.beat) % every === 0) { this.figure.update(Math.min(this.skipped, .2), s, bones, slot.near < 16 ? 0 : 1); this.skipped = 0; }
+      const d = slot.d, f = this.figure, rain = ctx.clock.weather;
+      d[0] = s.x; d[1] = s.y + s.sole * s.scale; d[2] = s.z; d[3] = s.scale; d[4] = Math.sin(s.yaw); d[5] = Math.cos(s.yaw);
+      this.wet += ((rain.rain > .1 && !this.dry ? Math.min(1, rain.rain * 1.3) : 0) - this.wet) * Math.min(1, dt * (rain.rain > .1 ? .12 : .03));
+      d[15] = this.wet;
+      d[50] = f.face.blink; d[51] = f.face.smile; d[52] = f.face.open; d[53] = f.face.surprise; d[56] = f.eye.x; d[57] = f.eye.y; d[58] = this.wet;
+    }
+    place(x, y, z) { const s = this.s, p = this.slot; s.x = x; s.y = y; s.z = z; if (p) { p.x = x; p.y = y; p.z = z; } }
+    remove() { this.slot?.remove(); this.slot = null; }
+  }
+
+  const players = new Map(), actors = new Set();
+  const lookOf = info => info.look && info.look[0] === 'a' ? info.look : encode({...decode(random(hash(info.name ?? 'student'))), topcolour: SHIRTS[info.shirt] ?? '0', pattern: '0'});
+  const drop = id => { players.get(id)?.remove(); players.delete(id); };
+  ctx.bus.on('player:leave', ({player}) => drop(player.id));
+
+  let showcase = null, stage = null, frame = 0;
+  const all = () => [...players.values(), ...actors, ...stage ? [stage] : []];
+  /** The nearest other person in front, to look at. */
+  function company(a, list) {
+    let best = null, near = 3.6;
+    for (const b of list) if (b !== a && b.slot?.on) { const d = Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z); if (d < near && d > .3) { near = d; best = b; } }
+    if (!best) return null;
+    return best.figure.body ? best.figure.world(B.head, best.s, a.aim ??= {x: 0, y: 0, z: 0}, .1) : null;
+  }
+
+  function actor({kind = 'person', look, x, y, z, yaw = 0, anim = 'idle'}) {
+    const a = new Avatar('actor' + x + z + actors.size), api = {pos: new T.Vector3(x, y, z), yaw, speed: 0, kind, play(name) { if (name !== a.anim) { a.anim = name; a.animAt = 0; } }, carry(item) { a.load = item; }, remove() { a.remove(); actors.delete(a); }};
+    a.anim = anim; a.animAt = 0; a.api = api; a.kind = kind;
+    a.wear(look ?? random(hash(x + ':' + z)));
+    actors.add(a);
+    return api;
+  }
+
+  await Promise.all([body('m'), body('f'), loadClips(url('clips.bin'), kit.clips), outfit(encode({body: 'm', hair: '1'})), outfit(encode({body: 'f', hair: '4'})).catch(error => console.warn('Clothes: ' + error.message))]);
+  loadClips(url('emotes.bin'), kit.clips).catch(error => console.warn('Emotes: ' + error.message));
+  await people.warm();
+
+  const chars = {
+    looks, encode, decode, random, emotes, actor, crowd: 1, stats: people.stats,
+    get showcase() { return showcase; }, set showcase(v) { showcase = v; },
+    head(id, out) { const a = players.get(id); if (!a?.figure.body || !a.slot?.on) { const p = ctx.net.players.get(id); return p && out.set(p.pos.x, p.pos.y + (p.mode === 'sit' || p.mode === 'ride' ? 1.05 : 1.85), p.pos.z); } return a.figure.world(B.head, a.s, out, .27); },
+    update(dt) {
+      frame++;
+      const server = ctx.clock.now();
+      for (const id of players.keys()) if (!ctx.net.players.has(id)) drop(id);
+      for (const p of ctx.net.players.values()) {
+        let a = players.get(p.id);
+        if (!a) players.set(p.id, a = new Avatar(p.id));
+        if (!a.slot) continue;
+        a.wear(lookOf(p.info));
+        const s = a.s, show = !p.self || ctx.cam.showsSelf, drives = p.mode === 'drive';
+        if (drives) { const q = passenger({x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, pitch: 0}, 0); a.place(q.x, q.y, q.z); } else a.place(p.pos.x, p.pos.y, p.pos.z);
+        s.yaw = p.yaw; s.speed = p.mode === 'sit' || p.mode === 'ride' || drives ? 0 : p.speed; s.vy = p.vy; s.air = p.air; s.mode = p.mode === 'ride' && p.buggySeat === 0 ? 'drive' : p.mode; s.steer = p.steer || 0; s.pedal = p.pedal; s.tilt = p.mode === 'cycle' ? p.tilt || 0 : 0; s.pitch = p.mode === 'ride' || p.mode === 'cycle' ? p.pitch || 0 : 0;
+        a.slot.on = show && !!a.ready;
+        s.emote = p.emote >= 0 && p.emoteEnd > server ? emoteClip(p.emote, p.emoteEnd - server, a) : null;
+        const e = p.info.effect, item = e?.carry && (!e.useEnd || e.useEnd > server) ? e.carry : null;
+        s.load = item ? String(item).split(':')[0] : null;
+      }
+      for (const a of actors) {
+        const {api, s} = a;
+        a.animAt += dt;
+        a.place(api.pos.x, api.pos.y, api.pos.z);
+        s.yaw = api.yaw; s.speed = api.speed; s.mode = a.anim === 'sit' ? 'sit' : a.anim === 'drive' || a.anim === 'ride' ? a.anim : 'walk'; s.steer = api.steer || 0; s.pitch = api.pitch || 0;
+        s.phone = a.anim === 'phone' ? 'call' : null; s.talk = a.anim === 'talk';
+        s.emote = ['wave', 'cheer', 'stumble'].includes(a.anim) ? {name: a.anim, t: a.animAt, loop: a.anim !== 'stumble'} : null;
+        s.load = a.load ? String(a.load).split(':')[0] : null;
+        a.slot && (a.slot.on = !!a.ready);
+      }
+      if (showcase) {
+        stage ??= new Avatar('stage');
+        stage.wear(showcase.look || lookOf({name: 'you', shirt: 'navy'}));
+        stage.place(showcase.x, showcase.y, showcase.z);
+        stage.s.yaw = showcase.yaw; stage.s.emote = showcase.emote !== undefined && showcase.emote !== null ? emoteClip(showcase.emote, 0, stage) : null;
+        stage.s.target = ctx.camera.position; stage.s.smile = .5;
+        stage.slot.on = !!stage.ready;
+      } else if (stage) { stage.remove(); stage = null; }
+      people.sort();
+      const list = all();
+      for (const a of list) if (a !== stage) a.s.target = a.slot?.near < 25 ? company(a, list) : null;
+      for (const a of list) a.update(dt, frame);
+      people.draw();
+    }
+  };
+  chars.debug = {people, players, actors, kit, outfit, get stage() { return stage; }};
+  return chars;
+}

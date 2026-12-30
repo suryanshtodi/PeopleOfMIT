@@ -67,7 +67,7 @@ export function createShops(ui) {
     function done(i, price, result) {
       const count = result.inventory?.[i.id] ?? 0, eat = i.kind === 'food' || i.kind === 'drink', error = h('p.error', {role: 'alert'});
       const now = eat && h('button.btn.go', {async onclick() { now.setAttribute('aria-busy', 'true'); try { await use(i.id); } catch (e) { error.textContent = e.message; now.removeAttribute('aria-busy'); } }}, verb(i) + ' it now');
-      slip(money(i.name, price + '/-', 'total'), h('p', {}, result.served ?? (eat ? count > 1 ? `In your bag. That makes ${count}.` : 'In your bag.' : i.kind === 'thing' ? 'It is yours now.' : 'Thank you, come again.')), h('span.stamp', {'aria-hidden': 'true'}, 'Paid'), error, h('div.foot', {}, now, h('button.btn', {onclick: () => cancel(true)}, eat ? 'Keep it for later' : 'Good')));
+      slip(money(i.name, price + '/-', 'total'), h('p', {}, result.served || (eat ? count > 1 ? `In your bag. That makes ${count}.` : 'In your bag.' : i.kind === 'thing' ? 'It is yours now.' : 'Thank you, come again.')), h('span.stamp', {'aria-hidden': 'true'}, 'Paid'), error, h('div.foot', {}, now, h('button.btn', {onclick: () => cancel(true)}, eat ? 'Keep it for later' : 'Good')));
       sound('coin');
       slot.querySelector('.btn').focus();
     }

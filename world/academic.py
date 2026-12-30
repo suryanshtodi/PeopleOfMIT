@@ -3591,10 +3591,11 @@ def chemnorth(p, a, b, L, g, z0):
             p.cyl(x, -14.2, z+.55, z+.565, .068, 'metal', '8e8568', 12, caps=False)
         p.block(Point(x, -14.2).buffer(.075, 2), z-.2, z+.95)
     # curved covered walkway towards the plaza
-    A, B = shift(a, b, -3.6, 9.2), shift(a, b, -3.6, 21.2)
+    A, B = shift(a, b, -3.6, 9.2), shift(a, b, -3.6, 16.4)
     za, zb = gz(p, *A)+.12, gz(p, *B)+.12
-    barrel(p, A, B, 3., za, zb, 2.75, .8, '57504a', post=WALKC)
-    with p.along(A, B) as l:
+    la, lb = (-3.6, -9.2), (-3.6, -16.4)                       # the same line in this wall frame
+    barrel(p, la, lb, 3., za, zb, 2.75, .8, '57504a', post=WALKC)
+    with p.along(la, lb) as l:
         for k in range(4):
             u, v = l*k/4, l*(k+1)/4
             f = lambda x: gz(p, *shift(A, B, x))+.12

@@ -43,7 +43,7 @@ test('a buggy accelerates, steers, brakes and stops at walls', () => {
   assert.ok(turned() < .05, 'straight ahead');
   go(.6, .4, .8);
   assert.ok(turned() > .05, 'turned');
-  go(0, 0, 1.6, 2);
+  go(0, -1, .7); go(0, 0, .5);
   assert.ok(Math.hypot(p.vx, p.vz) < .3, 'stopped');
   assert.ok(go(0, 1, 60) <= 12.1);
   assert.ok(world.height(p.x, p.z, p.y) !== null, 'on the ground');
@@ -64,6 +64,9 @@ test('a run counts only when it was started, finished and possible', () => {
   for (const time of [60, 90, 107, NaN, Infinity, '1', undefined, -5]) assert.match(judge(run, {...claim, time}, T + 104500), /does not fit/, String(time));
   assert.match(judge(run, {...claim, variant: 'ab1'}, T + 104500), /not started/);
   assert.match(judge(run, claim, T + 3600000), /too old/);
+  const night = openRun('perm-time.16.sp', T), [gate] = MISSIONS.find(m => m.id === 'perm-time').course('16.sp');
+  trackRun(night, gate.x, gate.z, T + 90000);
+  assert.equal(judge(night, {id: 'perm-time', variant: '16.sp', time: 95, score: 700}, T + 100000).stars, 2, 'scanning takes a while after the arrival');
   const shift = openRun('buggy-shift', T), done = {id: 'buggy-shift', time: 60, score: 900};
   assert.equal(judge(shift, done, T + 64000).value, 900);
   for (const score of [1e6, -1, .5, '900', undefined, 9e15]) assert.match(judge(shift, {...done, score}, T + 64000), /does not fit/, String(score));

@@ -4,12 +4,14 @@ import {once} from 'node:events';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './hooks.mjs';
+import {freePort} from './port.mjs';
 export const {Bot, wait, until} = await import('./bot.mjs');
 export const world = (await import('../shared/physics.mjs')).campus();
 export const near = (a, b, d, text = '') => assert.ok(Math.abs(a - b) <= d, `${text}: ${a} is not ${b}`);
 export const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-export async function local(port) {
+export async function local() {
+  const port = await freePort();
   const origin = 'http://127.0.0.1:' + port;
   const server = spawn(process.execPath, ['--import', './tests/hooks.mjs', 'scripts/play.mjs', '--local'], {env: {...process.env, PEOPLEOFMIT_PLAY_PORT: String(port), PLAZA_DB: ':memory:'}, stdio: ['ignore', 'pipe', 'inherit']});
   await once(server.stdout, 'data');

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gap, local, until, wait, world} from './local.mjs';
 const {BUGGY_COUNT, sampleBuggy} = await import('../shared/buggy.mjs');
-const {join} = await local(4307);
+const {join} = await local();
 
 test('buggies: stop, board, ride, get off', async t => {
   const a = await join(t, 1), b = await join(t, 2);

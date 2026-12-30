@@ -105,7 +105,7 @@ def forbidden():
     ring = Point(0, 0).buffer(place.RING_OUT)
     garden = sh.union_all([place.GARDEN.buffer(1), place.POOL.buffer(9), LineString([place.garden_at(-8), place.garden_at(92)]).buffer(11.5, cap_style='flat'),      # laid out by hand below
                            LineString([(-235, -273), place.garden_at(0)]).buffer(8, cap_style='flat')])      # nothing in front of the temple
-    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(1.2), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7), place.PARK_LOW]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
+    core = sh.union_all([courts, ring, garden, place.PIT.buffer(1), place.MEADOW.buffer(.6), place.DITCH.buffer(1.2), place.BANK_FACE.buffer(1.2), place.BANK_WALL.buffer(1.7), place.PARK_LOW, Polygon([place.park(*w) for w in ((-111, 6.5), (-111, 29), (-93, 29), (-93, 6.5))])]+[y[0].buffer(.6) for y in place.YARDS.values()]+hard)
     out = [sh.union_all([paved.buffer(a), solid.buffer(b), core.buffer(c), steps.buffer(d)]) for a, b, c, d in ((1., 3.2, 1.3, 2.2), (.55, 2.6, .5, 1.5), (.18, 2.6, .25, 1.2))]
     for g in out:
         sh.prepare(g)
@@ -129,7 +129,8 @@ def build():
     rng, fence = f.rng, terrain.FENCE
     canopy = solid.buffer(5.6); sh.prepare(canopy)            # big crowns stay further from walls
     ridge = next(r for r in roads.network() if r['name'] == 'Hostel ridge road')['line']
-    no_tree = sh.union_all([no_tree, place.B['Tech Shop']['poly'].buffer(7), sh.ops.substring(ridge, 158, 256).buffer(-17, single_sided=True), sh.ops.substring(ridge, 158, 256).buffer(4)]); sh.prepare(no_tree)
+    no_tree = sh.union_all([no_tree, place.B['Tech Shop']['poly'].buffer(7), sh.ops.substring(ridge, 158, 256).buffer(-17, single_sided=True), sh.ops.substring(ridge, 158, 256).buffer(4),
+                           Polygon([place.park(*w) for w in ((-109, 5), (-109, 32), (-90, 32), (-90, 5))])]); sh.prepare(no_tree)      # the park's name wall stays in view
     hit = lambda g, x, y: bool(sh.contains_xy(g, x, y))
     net = {r['name']: r for r in roads.network()}
 

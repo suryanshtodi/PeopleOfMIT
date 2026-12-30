@@ -93,19 +93,22 @@ def body(sex):
     # arms and legs
     at, lt = cut.arm_t(v, J), leg_t(v, J); wa = arm > .5; wl = leg > .5
     src, uv, T = split(['body'], lambda V: ((arm[V].mean(1) > .62) & (at[V].mean(1) > .1)) | ((leg[V].mean(1) > .9) & (lt[V].mean(1) > .34))); a, l = at[src], lt[src]; isarm = arm[src] > .5; hand = W[src][:, [i for i, b in enumerate(BONES) if b.startswith(('hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]].sum(1) > .5; foot = v[src][:, 1] < J['foot_l'][1] + .012
-    kind = np.where(isarm, np.where(hand, 3, np.digitize(a, [.42, .92, 9])), 4 + np.where(foot, 4, np.digitize(l, [.62, 1.0, 1.62]))); u = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
-    limbs = dict(pos=v[src], nor=N[src], uv=u, kind=kind, W=W[src], builds=[b[src] for b in builds]); jobs['limbs'] = dict(pos=limbs['pos'], nor=limbs['nor'], uv=u, tri=T, targets=[4600, 900, 220]); parts.append(('limbs', limbs))
+    kind = np.where(isarm, np.where(hand, 3, np.digitize(a, [.42, .92, 9])), 4 + np.where(foot, 4, np.digitize(l, [.62, 1.0, 1.62])))
+    # every triangle belongs to one region: points on a border exist once per region
+    pair, T = np.unique(np.stack([T.ravel(), np.repeat(kind[T].max(1), 3)], 1), axis=0, return_inverse=True); T = T.reshape(-1, 3); kind = pair[:, 1]; src, uv = src[pair[:, 0]], uv[pair[:, 0]]; u = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
+    limbs = dict(pos=v[src], nor=N[src], uv=u, kind=kind, W=W[src], builds=[b[src] for b in builds]); jobs['limbs'] = dict(strict=True, pos=limbs['pos'], nor=limbs['nor'], uv=u + kind[:, None] * 3., tri=T, targets=[4600, 900, 220]); parts.append(('limbs', limbs))
     # inner body for shadows
     q = v - N * .007; src, uv, T = split(['body'], lambda V: ~np.isin(V, list({i for g in ('helper-l-eye',) for i in mh.group_verts(g)})).any(1)); _, first, inv = np.unique(src, return_index=True, return_inverse=True); T = inv[T]; src = src[first]
     proxy = dict(pos=q[src], nor=N[src], uv=np.zeros((len(src), 2)), W=W[src], builds=[b[src] for b in builds]); jobs['proxy'] = dict(pos=proxy['pos'], nor=proxy['nor'], uv=proxy['uv'], tri=T, targets=[1500, 420], nw=.1); parts.append(('proxy', proxy))
     lv = glb.levels({f'{sex[0]}-{k}': j for k, j in jobs.items()}); g = glb.Glb(); P0, F0 = skeleton(sex)
+    ids, L = lv[f'{sex[0]}-limbs']; print('mixed regions', [int((np.ptp(kind[ids[l]].reshape(-1, 3), 1) > 0).sum()) for l in L])
     for name, p in parts: glb.part(g, name, p, lv[f'{sex[0]}-{name}'])
     g.extras = {'sex': sex, 'bones': BONES, 'parents': PARENTS, 'rest': np.round(P0, 5).tolist(), 'frames': np.round(F0, 6).tolist(), 'layers': LAYERS, 'height': round(float(v[mh.group_verts('body')][:, 1].max()), 4), 'eye': [np.round(v[mh.group_verts(f'helper-{s}-eye')].mean(0), 4).tolist() for s in 'lr'], 'eyeRadius': round(float(np.linalg.norm(v[mh.group_verts('helper-l-eye')] - v[mh.group_verts('helper-l-eye')].mean(0), axis=1).mean()), 5)}
     print(f'body-{sex[0]}.glb', g.save(OUT + f'body-{sex[0]}.glb') // 1024, 'KB')
 from clips import PARENT as PARENTS
 
 # what each garment covers on the limbs: upper arm, elbow, forearm, hand, thigh, knee, shin, ankle, foot
-COVER = {'tee': [0], 'jersey': [0], 'shirt': [0], 'shirtlong': [0, 1, 2], 'kurta': [0, 1, 2], 'kurti': [0, 1], 'hoodie': [0, 1, 2], 'jeans': [4, 5, 6, 7], 'cargo': [4, 5, 6, 7], 'salwar': [4, 5, 6, 7], 'leggings': [4, 5, 6, 7], 'shorts': [4], 'joggers': [4, 5, 6, 7]}
+COVER = {'tee': [0], 'jersey': [0], 'shirt': [0], 'shirtlong': [0, 1, 2], 'kurta': [0, 1, 2], 'kurti': [0, 1], 'hoodie': [0, 1, 2], 'jeans': [4, 5, 6], 'cargo': [4, 5, 6], 'salwar': [4, 5, 6], 'leggings': [4, 5, 6], 'shorts': [4], 'joggers': [4, 5, 6]}
 TARGETS = {'shorts': [1500, 420, 110]}
 def wear(names):
     jobs, made = {}, {}

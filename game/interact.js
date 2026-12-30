@@ -13,6 +13,8 @@ export function createInteract({bus, net, input, player, clock}) {
 
   const api = {
     get spot() { return current; }, get prompt() { return prompt; },
+    /** While a mission runs only the spots it accepts can be used: (spot) => boolean, or null for all. */
+    only: null,
     /** Text of a prompt for a spot; a spot's own `verb` wins. */
     promptFor: spot => spot.verb ?? (spot.kind === 'buggy' ? 'Board the buggy' : spot.kind === 'stand' || spot.kind === 'dismount' || spot.kind === 'alight' ? spot.label : VERBS[spot.kind] ?? 'Use'),
     /** Temporary spots of missions and games: {id, kind, x, y, z, reach?, verb?, label?, around?}. The object may move; `around`: usable in any direction. */
@@ -74,7 +76,7 @@ export function createInteract({bus, net, input, player, clock}) {
   function update(dt) {
     if ((wait -= dt) <= 0) {
       wait = .1;
-      const next = net.ready() && !player.holds.size ? best() : null, text = next ? api.promptFor(next) : '';
+      const found = net.ready() && !player.holds.size ? best() : null, next = found && (!api.only || api.only(found)) ? found : null, text = next ? api.promptFor(next) : '';
       if (next !== current || text !== prompt) {
         current = next; prompt = text;
         bus.emit('spot:near', {spot: current, prompt, key: input.label('use')});

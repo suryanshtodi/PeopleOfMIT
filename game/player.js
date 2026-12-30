@@ -96,7 +96,7 @@ export function createPlayer({bus, net, input, settings, clock}) {
     if (led) { player.sprinting = !!led.sprint; return quantise(led.x * player.pace, led.z * player.pace, led.sprint, false, true); }
     const {x, y} = input.move, k = player.pace;
     if (s.mode === 'drive') {
-      const pedal = input.held('jump') ? -1 : input.device === 'gamepad' && input.sprint && !y ? 1 : y;
+      const pedal = input.held('jump') ? s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) > .3 ? -1 : 0 : input.device === 'gamepad' && input.sprint && !y ? 1 : y;
       return x || pedal ? [driveCode(x * Math.abs(x) ** .4, pedal), 0] : [-1, 0];
     }
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);

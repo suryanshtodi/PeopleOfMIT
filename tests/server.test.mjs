@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gap, local, near, until} from './local.mjs';
-const {origin, join} = await local(4303);
+const {origin, join} = await local();
 
 test('only public files are served', async () => {
   for (const path of ['/', '/classic', '/home', '/game/main.js', '/shared/room.mjs', '/play.js', '/three/build/three.module.js', '/fonts/plus-jakarta-sans.woff2']) assert.equal((await fetch(origin + path)).status, 200, path);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {local, near, until, wait} from './local.mjs';
 import {driveCode} from '../shared/movement-core.mjs';
-const {join} = await local(4310);
+const {join} = await local();
 const claim = (bot, more) => bot.post('/mission', {type: 'finish', ...more});
 
 test('a night run is booked once, appears in the table and pays only new stars', async t => {

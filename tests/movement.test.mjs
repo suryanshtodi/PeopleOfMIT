@@ -90,8 +90,8 @@ test('replay gives the same result as single steps, in any split, and honours th
   for (const [n, d, f] of runs) for (let i = 0; i < n; i++) replay(b, [[1, d, i ? f & ~F_JUMP : f]], Infinity, world);
   assert.deepEqual(a, b);
   assert.equal(replay(c, runs, 25, world), 25);
-  assert.equal([[1, -1, 0], [250, 1023, 31]].every(validRun), true);
-  for (const bad of [[0, 0, 0], [251, 0, 0], [1, 1024, 0], [1, -2, 0], [1.5, 0, 0], [1, 0, 32], [1, 0], 'abc', null, [1, '0', 0]]) assert.ok(!validRun(bad), JSON.stringify(bad));
+  assert.equal([[1, -1, 0], [250, 1023, 255]].every(validRun), true);
+  for (const bad of [[0, 0, 0], [251, 0, 0], [1, 1024, 0], [1, -2, 0], [1.5, 0, 0], [1, 0, 256], [1, 0], 'abc', null, [1, '0', 0]]) assert.ok(!validRun(bad), JSON.stringify(bad));
 });
 test('fuzz: never inside a solid, never through a floor, never faster than allowed', () => {
   const rnd = random(11);

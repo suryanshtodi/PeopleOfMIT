@@ -120,7 +120,7 @@ def hedge(p, x0, x1, y0, y1, z0, h, seed=1):
     """Clipped box hedge: dark core with ragged leaf tufts."""
     if p.lod == 2:
         return
-    p.box(x0+.05, x1-.05, y0+.06, y1-.05, z0, z0+h*.72, 'grass', '7f9a62', skip='b')
+    p.box(x0+.05, x1-.05, y0+.06, y1-.05, z0, z0+h*.72, 'fabric', '3a5224', skip='b')
     if p.lod:
         return
     rnd = random.Random(seed)

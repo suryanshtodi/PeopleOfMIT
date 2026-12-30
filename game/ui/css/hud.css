@@ -41,6 +41,7 @@
 #ui .prompt{position:absolute;left:50%;bottom:calc(var(--sb) + 15vh);transform:translateX(-50%);display:grid;justify-items:center;gap:.5rem;max-width:min(34rem,90vw)}
 #ui .prompt button,#ui .prompt .ask{pointer-events:auto;display:flex;align-items:center;gap:.65rem;padding:.6rem 1.05rem .62rem .7rem;font:700 1.12rem/1.15 var(--sign);font-stretch:88%;text-align:left;animation:ui-rise .16s var(--ease)}
 #ui .prompt kbd{font-size:1rem}
+#ui .prompt .tell{padding:.6rem 1.05rem .62rem;font:700 1.12rem/1.2 var(--sign);font-stretch:88%;animation:ui-rise .16s var(--ease)}
 @keyframes ui-rise{from{opacity:0;transform:translateY(.4rem)}}
 #ui .ring{position:relative;display:grid;place-items:center;width:2.5rem;height:2.5rem;margin:-.4rem 0 -.4rem -.2rem;flex:none}
 #ui .ring svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:3.4}
@@ -57,13 +58,15 @@
 
 /* Slips: short messages, torn off a pad */
 #ui .slips{position:absolute;right:var(--sr);top:calc(var(--st) + 5.2rem);width:min(21rem,72vw);display:grid;gap:.5rem;justify-items:end}
+#ui .slips,#ui .lost,#ui .caption{z-index:4}
+#ui[data-panel] .slips{right:auto;left:50%;transform:translateX(-50%);top:var(--st);justify-items:center}
 #ui .slip{--tint:var(--paper);display:flex;align-items:center;gap:.65rem;padding:.65rem .9rem .85rem .8rem;background:var(--tint);color:var(--ink);font-size:.92rem;font-weight:600;line-height:1.35;pointer-events:auto;animation:ui-slip .28s var(--ease)}
 #ui .slip.good{--tint:var(--mint)}#ui .slip.error{--tint:var(--pink)}#ui .slip.ask{--tint:var(--yellow)}
 #ui .slip.bye{opacity:0;transform:translateX(1rem);transition:.2s}
 #ui .slip .row{display:flex;gap:.4rem;margin-top:.45rem}
 @keyframes ui-slip{from{opacity:0;transform:translateX(2.5rem)}}
 
-#ui .lost{position:absolute;left:50%;top:calc(var(--st) + 4.2rem);transform:translateX(-50%);display:flex;align-items:center;gap:.6rem;padding:.6rem 1rem;font-weight:700;background:var(--yellow);color:var(--ink);animation:ui-rise .2s}
+#ui .lost{position:absolute;left:50%;top:calc(var(--st) + 4.2rem);transform:translateX(-50%);display:flex;align-items:center;gap:.6rem;padding:.6rem 1rem;font-weight:700;background:var(--yellow);color:var(--ink);animation:ui-fade .2s}
 #ui .caption{position:absolute;left:50%;bottom:calc(var(--sb) + 1.5rem);transform:translateX(-50%);max-width:min(38rem,86vw);padding:.35rem .8rem;border-radius:.2rem;background:#07140fe0;color:#fff;font-weight:600;text-align:center}
 #ui .fps{position:absolute;right:var(--sr);top:.2rem;font-size:.7rem;font-weight:700}
 
