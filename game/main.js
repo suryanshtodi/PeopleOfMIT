@@ -5,6 +5,7 @@ import {spots, shops} from '../shared/seats.mjs';
 import * as places from '../shared/places.mjs';
 import {createBus} from './bus.js';
 import {createSettings} from './settings.js';
+import {createGuard} from './guard.js';
 import {createInput} from './input.js';
 import {createClock} from './clock.js';
 import {createNet} from './net.js';
@@ -40,6 +41,7 @@ async function load(name, ctx) {
 async function start() {
   await progress(.04, 'Waking up the campus');
   const canvas = document.getElementById('view'), settings = createSettings(bus), clock = createClock();
+  const guard = createGuard({bus, settings, canvas});
   let renderer;
   try { renderer = new T.WebGLRenderer({canvas, antialias: query.get('gfx') === 'stub', powerPreference: 'high-performance'}); } catch { throw Error('This browser cannot show 3D graphics. Try another browser or turn on hardware acceleration.'); }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -48,7 +50,7 @@ async function start() {
   await progress(.12, 'Measuring the ground');
   const input = createInput({bus, settings, canvas}), net = createNet({bus, clock}), player = createPlayer({bus, net, input, settings, clock});
   const cam = createCamera({bus, input, settings, player, camera}), interact = createInteract({bus, net, input, player, clock});
-  const ctx = {T, scene, camera, renderer, canvas, bus, net, input, settings, clock, player, world, cam, interact, query, stats: {fps: 0, frame: 0}, gfx: null, chars: null, vehicles: null, ui: null, play: null, audio: null};
+  const ctx = {T, scene, camera, renderer, canvas, bus, net, input, settings, clock, player, world, cam, interact, guard, query, stats: {fps: 0, frame: 0}, gfx: null, chars: null, vehicles: null, ui: null, play: null, audio: null};
   if (local || query.has('debug')) window.game = ctx;
   if (query.has('hour')) clock.setOverride({hour: Number(query.get('hour'))});
   const sky = {clear: {rain: 0, wet: 0, cloud: .2, thunder: 0}, cloudy: {rain: 0, wet: 0, cloud: .8, thunder: 0}, wet: {rain: 0, wet: .9, cloud: .6, thunder: 0}, rain: {rain: .7, wet: 1, cloud: .9, thunder: 0}, storm: {rain: 1, wet: 1, cloud: 1, wind: 1, thunder: 1}}[query.get('weather')];

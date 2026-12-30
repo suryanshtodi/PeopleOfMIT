@@ -44,7 +44,7 @@ export function createSettingsPanel(ui) {
     {id: 'picture', label: 'Picture', icon: icon('eye'), build() {
       const live = h('small'), draw = () => { const s = ctx.gfx.stats?.(); live.textContent = `${ctx.stats.fps} frames per second${s ? `, ${TIERS.find(t => t[0] === s.tier)?.[1] ?? s.tier} at ${s.width} x ${s.height}` : ''}`; };
       draw(); panel.tick = draw;
-      const top = pick('Graphics', 'Automatic keeps the game smooth on your device.', 'quality', TIERS); top.firstChild.append(h('br'), live);
+      const top = pick('Graphics', ctx.guard?.phone ? 'Automatic suits most phones. Higher levels need the memory of a computer.' : 'Automatic keeps the game smooth on your device.', 'quality', TIERS.filter(([id]) => id === 'auto' || (ctx.guard?.levels ?? [id]).includes(id))); top.firstChild.append(h('br'), live);
       return h('div', {}, top, slide('Field of view', 'How much you see to the sides.', 'fov', 50, 90, 1, v => v + '°'),
         toggle('Show frames per second', '', mine('fps', false, () => ui.hud.refresh())), toggle('Small map', 'The arch in the corner.', mine('mini', input.device !== 'touch', () => ui.hud.setupMini())), toggle('Names over heads', '', 'names'), toggle('Key hints', 'In the lower corner during the first visits.', 'hints'));
     }},

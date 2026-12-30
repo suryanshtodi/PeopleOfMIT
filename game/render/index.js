@@ -1,7 +1,7 @@
 // The renderer. `create(ctx)` returns gfx: update(dt, now) once per frame, then render(dt, now) instead of renderer.render.
 import * as T from 'three';
 import {G,setTierDefines,makeNoise,passes} from './shared.js';
-import {TIERS,ORDER,guess,gpuName,gpuTimer,createTuner,soften,rememberUnpack} from './quality.js';
+import {TIERS,ORDER,amounts,guess,gpuName,gpuTimer,createTuner,soften,rememberUnpack} from './quality.js';
 import {loadArrays,createMaterials} from './materials.js';
 import {createSky} from './sky.js';
 import {createShadows} from './shadows.js';
@@ -17,9 +17,10 @@ export async function create(ctx){
   const {renderer:r,scene,camera,bus,clock}=ctx,gpu=gpuName(r),timer=gpuTimer(r);rememberUnpack(r.getContext());
   r.debug.checkShaderErrors=!!globalThis.game;                 // reading shader logs stops the game; `game` exists only locally and with ?debug
   // where these cards end up anyway: starting there saves the slow first seconds, and the tuner raises it when there is room
-  const start=()=>!auto?q.scale:tier==='low'&&/intel/i.test(gpu)?.6:tier==='high'&&/laptop|max-q|mobile/i.test(gpu)?.75:q.scale;
+  const own=ctx.guard??{},give=t=>amounts(t,own),best=()=>{const t=guess(gpu);return own.limit?.(t)??t;};
+  const start=()=>own.light?.6:!auto?q.scale:tier==='low'&&own.phone?.75:tier==='low'&&/intel/i.test(gpu)?.6:tier==='high'&&/laptop|max-q|mobile/i.test(gpu)?.75:q.scale;
   const pref=()=>ctx.query?.get?.('q')||ctx.settings?.values?.quality||'auto';
-  let auto=!TIERS[pref()],tier=auto?guess(gpu):pref(),load=tier,q={...TIERS[tier]},scale=start(),busy=null;
+  let auto=!TIERS[pref()],tier=auto?best():pref(),load=tier,q=give(tier),scale=start(),busy=null;
   const say=(f,text)=>bus?.emit('load',{fraction:.32+f*.12,text});
   setTierDefines(q.defines);G.mNoise.value=makeNoise();
   scene.fog=new T.FogExp2(0,.0001);scene.background=null;
@@ -38,7 +39,7 @@ export async function create(ctx){
     groundKind:(x,z)=>ground.kind(x,z),groundHeight:(x,z)=>ground.height(x,z),
     collectColliders:(p,rad,out=[])=>{stream.collectColliders(p,rad,out);return out;},raycast:stream.raycast,raycastDown:stream.raycastDown,
     resize(w,h){ctx.width=w;ctx.height=h;sizeOf();},
-    async setQuality(name){auto=!TIERS[name];const t=auto?guess(gpu):name;if(auto)scale=TIERS[t].scale;await change(t);},
+    async setQuality(name){auto=!TIERS[name];const t=auto?best():name;if(auto)scale=give(t).scale;await change(t);},
     /** Depth of field for photo mode: {focus m, aperture 0..2} or null. */
     photo(o){post.dof=o;},
     stats:()=>({tier,auto,scale:+scale.toFixed(2),width:post.w,height:post.h,gpu,gpuMs:+timer.ms.toFixed(2),cpuMs:+cpu.toFixed(2),calls:info.calls,triangles:info.triangles,pieces:stream.shown.size,pending:stream.pending,meshMB:+(stream.bytes/1e6).toFixed(1),textures:r.info.memory.textures,geometries:r.info.memory.geometries,lamps:lamps.count,plants:extra.plants?.count||0}),
@@ -70,7 +71,7 @@ export async function create(ctx){
   async function change(t,soft){
     if(busy)await busy;if(t===tier&&(soft||load===t)&&post.q===q){post.setScale(scale=Math.min(1,scale));return;}
     const work=async()=>{
-      tier=t;q=soft?soften({...TIERS[load]},t):{...TIERS[t]};
+      tier=t;q=soft?soften(give(load),t):give(t);
       if(soft){scale=Math.max(q.minScale,Math.min(1,scale+.12));shadows.dispose();shadows=createShadows(ctx,q);post.setQuality(q);sizeOf();}
       else{const px={low:256,medium:512,high:1024,ultra:1024};scale=q.scale;setTierDefines(q.defines);
         if(px[load]!==px[t]){const next=await loadArrays(t);tex.albedo.dispose();tex.detail.dispose();tex=next;mats=createMaterials(tex);stream.setMaterials(mats);}
@@ -80,7 +81,7 @@ export async function create(ctx){
       if(!soft){post.resize();const flat=warmFlat();sky.update(1/60,performance.now(),clock.hour,Object.assign(wx,clock.weather),0,true);await Promise.all([flat,warmWorld()]);}
       tuner.reset();};
     if(soft)await work();else{busy=work();await busy;busy=null;}
-    bus?.emit('quality',{tier,auto});
+    bus?.emit('quality',{tier,auto,load});
   }
   const tuner=createTuner({get:()=>({scale,min:q.minScale,tier,top:load}),set:v=>{if(v.scale){scale=v.scale;post.setScale(scale);}if(v.tier)change(v.tier,true);}});
   for(const [name,path,fn] of [['plants','../world/plants.js','createPlants'],['grass','../world/grass.js','createGrass'],['signs','../world/signs.js','createSigns'],['weather','./weather.js','createWeather']]){
@@ -134,6 +135,6 @@ export async function create(ctx){
   await Promise.all([warmFlat(),warmWorld(),gfx.settle(70,9000,f=>say(.5+.5*f,'Opening the plaza'))]);gfx.update(1/60,performance.now());await warmWorld();
   gfx.shadows=()=>shadows;
   bus?.on?.('settings',({key,value})=>{if(key==='quality')gfx.setQuality(value);});
-  bus?.emit('quality',{tier,auto});
+  bus?.emit('quality',{tier,auto,load});
   return gfx;
 }

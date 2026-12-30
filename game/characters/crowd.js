@@ -10,7 +10,8 @@ import {U} from './materials.js';
 import {url} from './people.js';
 import {ROW} from './rig.js';
 
-const LIMIT = {low: 24, medium: 55, high: 110, ultra: 150}, REACH = {low: 45, medium: 75, high: 110, ultra: 140}, FULL = {low: 2, medium: 4, high: 6, ultra: 12};
+/** Most people at once, and the share of a real crowd that shows up: a lively campus, not a full one. Phones get fewer still. */
+const LIMIT = {low: 10, medium: 22, high: 40, ultra: 55}, PHONE = 8, SHARE = .4, REACH = {low: 45, medium: 75, high: 110, ultra: 140}, FULL = {low: 2, medium: 4, high: 6, ultra: 12};
 const SPACING = 15, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = t => t * t * (3 - 2 * t), mod = (a, n) => (a % n + n) % n;
 const chance = (...a) => hash(a.join(':')) % 9973 / 9973;
 // how busy each kind of place is, hour by hour from 0 to 23
@@ -171,10 +172,10 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered, st
     set level(v) { level = v; if (!v) this.clear(); }, get level() { return level; },
     count: () => members.size,
     plan(dt) {
-      const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', show = stage(), max = LIMIT[tier] ?? 120, reach = REACH[tier] ?? 115, real = ctx.net.players;
+      const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', show = stage(), max = ctx.guard?.light ? 4 : ctx.guard?.phone ? Math.min(PHONE, LIMIT[tier] ?? PHONE) : LIMIT[tier] ?? 40, reach = REACH[tier] ?? 115, real = ctx.net.players;
       if (Math.hypot(c.x - was.x, c.z - was.z) > 40) { filling = 3; next = 0; search = null; }     // after a jump across the campus people may simply be there
       was.x = c.x; was.z = c.z; filling -= dt;
-      if (!search && (next -= dt) < 0) { next = 1; search = wanted(c.x, c.z, reach, now, level); }
+      if (!search && (next -= dt) < 0) { next = 1; search = wanted(c.x, c.z, reach, now, level * SHARE); }
       let found = search?.next(); while (found && !found.done && filling > 0) found = search.next();      // a few ways per frame, all at once only after a jump
       if (found?.done) {
         search = null; const list = found.value, keep = new Set(); let made = 0;

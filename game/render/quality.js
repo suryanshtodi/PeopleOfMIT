@@ -24,6 +24,12 @@ export function guess(name){
   return /nvidia|geforce|radeon|apple m/i.test(name)?'high':'medium';
 }
 
+/** Amounts of a tier on this device. Phones have dense screens, so the picture may be finer there and is scaled as time allows. */
+export function amounts(t,{phone=false,light=false}={}){
+  const q={...TIERS[t]};if(phone){q.maxDpr=1.5;q.minScale=.45;}
+  if(light)Object.assign(q,{maxDpr:1,scale:.6,minScale:.45,range:.42,envEvery:240,grass:{radius:8,density:.6},plants:{near:10,mid:35,far:300,shadow:25}});
+  return q;}
+
 /** three asks for the unpack state before every partial texture update, and the browser answers only after the GPU has caught up.
  *  All writes to that state pass through here, so the answer is known without asking. */
 export function rememberUnpack(gl){
