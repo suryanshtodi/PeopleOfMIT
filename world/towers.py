@@ -425,7 +425,7 @@ def tower(p, lod, n):
     dress(p, seed, wear, 5., .2, 'plaster')
     global CREAM_, STRIP, TAN, BAND             # 14 is a shade cooler than the other three
     p.porch = SALMON if n == '14' else 'b25a4e'
-    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'd2a475', 'd9a93c') if n == '14' else ('efe4ca', 'e3cda4', 'd0a071', 'd9a840') if n == '15' else ('efe4ca', 'e3cda4', 'd3ab7e', 'cda24a')
+    CREAM_, STRIP, TAN, BAND = ('f0e6d6', 'f1dda9', 'd2a475', 'd9a93c') if n == '14' else ('efe4ca', 'e3cda4', 'd0a071', 'd9a840') if n == '15' else ('efe4ca', 'e3cda4', 'd3ab7e', 'c39c4e')
     p.low, p.number = n in LOW, n
     p.entry = {'N': 1, 'S': 4}.get(ENTRY.get(n), 0)         # key of the wing whose corridor bay is the entrance
     p.tan, p.dark = tan, dark
@@ -572,7 +572,7 @@ for _n in TOWER:
 
 
 # --------------------------------------------------------------------------------------------- G: yellow deluxe blocks
-YEL, YPALE = 'dba238', 'ebca82'
+YEL, YPALE = 'd8a852', 'efd79e'
 YWIN = dict(d=.16, frame='f0efe9', nx=1, nz=1, bar=.07, tilt=.55, curtain=(.45, '3d5a7a', '6f7f95', 'd8d2c0', '8f6f4a'),
             glass=('5f8088', '7296a0', '46626a', '87a5ad'))
 # wear, seed, entrance floor above the pad, porch depth, floors under a stained ledge (Block 20 photo: above two floors)
@@ -641,7 +641,7 @@ def yellow_wall(p, a, b, key, door=None, acs=1.):
                         p.box(x+u-.14, x+u+.14, -.62, -.22, zz-.2, zz+.3, 'concrete', mix('a8a49a', ALGAE, .5*h01(i, k, 3)), skip='b')
                     p.ac(x, zz+.31, -.22)
                 for u, q in ((c+2.15, 9), (c-2.3, 19)):         # and bracketed to the pilasters, one above the other
-                    if h01(p.seed, key, i, q) < acs*(.85 if q == 9 else .45) and .6 < u < L-.6:
+                    if h01(p.seed, key, i, q) < acs*(1. if q == 9 else .7) and .6 < u < L-.6:
                         for k in range(1+(h01(p.seed, key, i, q+1) < .6)):
                             p.ac(u, G+1.05+k*1.3, -.03)
                             p.box(u+.5, u+.56, -.05, 0, G+1.2+k*1.3, G+3.1, 'plaster', mul(YEL, .94), skip='nb')
@@ -734,7 +734,8 @@ for _n in YELLOW:
 def _paved():
     import roads
     v = roads.paving()
-    every = sh.union_all([g for g in v.values() if hasattr(g, 'geom_type')])
+    near = v['asphalt'].buffer(2.1, quad_segs=3)            # carriageway and its footpath, not paved forecourts
+    every = sh.union_all([v['asphalt'], *(g.intersection(near) for k, g in v.items() if k != 'asphalt' and hasattr(g, 'geom_type'))])
     sh.prepare(every)
     return every, sh.union_all([b['poly'] for b in place.B.values() if b['floors']])
 
@@ -821,7 +822,8 @@ def hung_porch(p, n):
             p.solid(rect2(-.4, -.25, .4, .25), 0, 1.95)
         far = 21. if n == '16' else 15.
         q = [(-.4, road(-.4)+.1), *((x, road(x)+.1) for x in (3., 7., 11., 14., far)), (far, -1.2), (6., -.6), (0., -.05), (-.4, yc-.1)]
-        pave(p, q, 'paver_red', 'c08478')
+        if n != '16':                                   # the roads module paves the forecourt of 16
+            pave(p, q, 'paver_red', 'c08478')
         for k in range(7):                              # yellow and black guide stripes to the door
             a, b = 1.1+k*.34, 2.5+k*.34
             paint_on(p, [(a, -2.6), (b, yb+.9), (b+.3, yb+.9), (a+.3, -2.6)], 'paint', 'b98d35' if k % 2 == 0 else '2f2c29', .043)
@@ -856,7 +858,7 @@ def hung_porch(p, n):
             p.light((B[0]+C[0])/2, (B[1]+C[1])/2, z-.2, 'string', 'ffc860', 1.)
 
 
-def fronds(p, x, y, z, H, k, n=8, lean0=.35, tones=('6f9438', '86a843', '5d8434')):
+def fronds(p, x, y, z, H, k, n=8, lean0=.35, tones=('86a94e', '9cbb5c', '749844')):
     """Arching palm fronds with separate leaflets from one crown."""
     for i in range(n):
         a = 2.4*i+k
@@ -994,7 +996,7 @@ def yellow_yard(n, seed):
                     for u0, u1 in zip(xs, xs[1:]):
                         u0, u1 = sorted((u0, u1))
                         w0, w1 = (max(gap(p, u)[0]+.7, -3.6) for u in (u0, u1))
-                        paint_on(p, [(u0, w0), (u1, w1), (u1, -1.05), (u0, -1.05)], 'grass', 'e8efcf', .03)
+                        paint_on(p, [(u0, w0), (u1, w1), (u1, -1.05), (u0, -1.05)], 'grass', 'fbf6d6', .03)
                         paint_on(p, [(u0, -1.05), (u1, -1.05), (u1, -.02), (u0, -.02)], 'forest_floor', 'a49a86', .03)
                 for x in (-22., -9.5, 12.):                  # manhole slabs on the lawn
                     paint_on(p, [(x, -2.7), (x+1.3, -2.7), (x+1.3, -1.7), (x, -1.7)], 'concrete', '8d8777', .055)
@@ -1019,13 +1021,13 @@ def lady_palm(p, x, y, k):
         for f in range(2):
             b = a+(f*2.1-1.)*.9
             c0 = (cx+ux*.12*h+.18*cos(b), cy+uy*.12*h+.18*sin(b), z+h+.1-f*.25)
-            g = ('4c7434', '5b8540', '3f6630')[(i+f) % 3]
-            for j in range(7):
-                t = b+(j-3)*.42
-                L = .52-.03*abs(j-3)
+            g = ('6d9350', '7ea35c', '5c8246')[(i+f) % 3]
+            for j in range(8):
+                t = b+(j-3.5)*.4
+                L = .5-.03*abs(j-3.5)
                 e = (c0[0]+L*cos(t), c0[1]+L*sin(t), c0[2]-.06-.12*h01(k, i, f, j))
                 m = [(c0[r_]+e[r_])/2+(0, 0, .09)[r_] for r_ in range(3)]
-                n = (-sin(t)*.045, cos(t)*.045)
+                n = (-sin(t)*.03, cos(t)*.03)
                 l, q = (m[0]+n[0], m[1]+n[1], m[2]), (m[0]-n[0], m[1]-n[1], m[2])
                 for tri in ((c0, q, l), (l, q, e)):
                     p.face(list(tri), 'fabric', g); p.face(list(tri)[::-1], 'fabric', mul(g, .7))

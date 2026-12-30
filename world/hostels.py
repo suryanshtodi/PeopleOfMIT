@@ -342,8 +342,10 @@ class H(Piece):
             self.box(-.42, .42, -.36, -.04, 0, .56, 'metal', 'e3e2db', skip='n')
             n = 10
             ring = [(-.1+.22*cos(2*pi*k/n), -.365, .28+.22*sin(2*pi*k/n)) for k in range(n)]
-            self.face(ring, 'metal', '4a4d4f')
-            self.face([(q[0]*.35-.065, -.37, .28+(q[2]-.28)*.3) for q in ring[::2]], 'metal', 'c9c9c4')
+            self.face(ring, 'metal', '6f7476')
+            self.face([(-.1+(q[0]+.1)*.8, -.368, .28+(q[2]-.28)*.8) for q in ring], 'metal', '8f9495')
+            self.face([(q[0]*.35-.065, -.372, .28+(q[2]-.28)*.3) for q in ring[::2]], 'metal', 'dededa')
+            self.box(.2, .36, -.375, -.36, .36, .5, 'metal', 'cfcec8', skip='n')
             self.box(-.38, -.33, -.34, 0, -.05, 0, 'metal', '77706a', skip='nt')
             self.box(.33, .38, -.34, 0, -.05, 0, 'metal', '77706a', skip='nt')
 
