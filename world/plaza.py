@@ -18,11 +18,11 @@ FLOOR, GAL, F1, ROOF, PARA, TOWER = .6, 1.35, 5.5, 9.65, 10.7, 12.4
 STEP0, FRONT, BACK, WALL, OUT = 17.75, 19.55, 20.15, 22.5, 28.4
 PIL = [3.0, 17.9, 28.4, 38.9, 49.4, 59.9, 70.4, 80.9]     # pilaster centres: the bay beside the seats is wider
 
-W, CREAM, BRICK = 'f1eee5', 'f3e2b0', '96432d'
+W, CREAM, BRICK = 'f1eee5', 'f3e2b0', '984f3a'
 MOULD, STONE, NOSE, MAROON = '5f5e58', '8c7b6c', '4e2f2c', '5a2f2e'
 PARAPET = 'f2e8c9'
 RED, TAN, SAND, ALGAE = '823836', 'bf8a5c', 'dfbb80', '8e8468'
-PERG, IRON, STEEL = '8f4527', '26282a', 'c3c7c9'
+PERG, SHEET, IRON, STEEL = '7d4a35', 'b3a898', '26282a', 'c3c7c9'
 
 
 # Average colour of the texture layers that carry their own colour. Tints in this file are the colour we want to see.
@@ -530,15 +530,14 @@ def seating(p, a0, a1, name):
         for s in (-1, 1):
             with facing(p, wr, th+s*span/2):
                 if s < 0 or j == 0:
-                    for q in (-.28, .28)[:1 if lod else 2]:
-                        updown(p, q, 0, 3.75)
+                    updown(p, 0, 0, 3.75)
                     p.light(0, -.25, 3.75, 'wall', 'ffb066', 1.)
     for a, b in ((a0, a0+m), (a1-m, a1)):
         if lod < 2:
             inner(p, wr, a, b, zt, top, 'brick', BRICK)
             outer(p, wo, a, b, -.3, top, 'plaster_old', CREAM)
     if lod == 2:
-        inner(p, wr, a0, a1, zt, top, 'brick', 'b0452c' if False else BRICK)
+        inner(p, wr, a0, a1, zt, top, 'brick', BRICK)
         outer(p, wo, a0, a1, -.3, top, 'plaster_old', CREAM)
     sweep(p, [(wo+.14, top, W), (wo+.14, top+.22, '9a988e'), (wr-.16, top+.22, '9a988e'), (wr-.16, top, W), (wo+.14, top, W)], a0, a1, 'plaster_old', W)
     if lod == 0:                                                    # rain streaks on the road side
@@ -580,29 +579,34 @@ def seating(p, a0, a1, name):
             sweep(p, [(r1, -.1), (r1, z), (r0, z), (r0, -.1)], c0, c1, 'granite', '6a4540', caps=True)
             p.block([P(r0, c0), P(r1, c0), P(r1, c1), P(r0, c1)], 0, z)
 
-    # pergola: posts, curved front beam, radial rafters and tinted clear sheets
-    zf, zb, rf = 4.05, 4.62, 22.75
-    for j in range(4):
-        th = a0+3.4+(a1-a0-6.8)*j/3
-        with facing(p, rf, th, FLOOR):
-            p.box(-.09, .09, -.09, .09, 0, zf-FLOOR-.12, 'metal', PERG, skip='tb')
-            p.box(-.2, .2, -.2, .2, 0, .025, 'metal', PERG, skip='b')
-            p.block([(-.12, -.12), (.12, -.12), (.12, .12), (-.12, .12)], 0, 3.4)
-    sweep(p, [(rf-.07, zf-.16), (rf+.07, zf-.16), (rf+.07, zf+.03), (rf-.07, zf+.03), (rf-.07, zf-.16)], a0+1, a1-1, 'metal', PERG, caps=lod == 0)
+    # pergola: six round posts, curved front beam, radial rafters and a thin corrugated sheet roof
+    zf, zb, rf, lip = 4.05, 4.62, 22.75, 21.9
     slope = (zb-zf)/(wr-rf)
     zz = lambda r: zf+.17+(r-rf)*slope
-    nb = 10
+    for j in range(6):
+        with facing(p, rf, a0+3.+(a1-a0-6.)*j/5, FLOOR):
+            p.cyl(0, 0, 0, zf-FLOOR-.12, .085, 'metal', PERG, (12, 6, 4)[lod], caps=False)
+            if lod == 0:
+                p.cyl(0, 0, 0, .03, .17, 'metal', PERG, 12)
+                p.box(-.11, .11, -.11, .11, zf-FLOOR-.22, zf-FLOOR-.12, 'metal', PERG)
+            p.block([(-.1, -.1), (.1, -.1), (.1, .1), (-.1, .1)], 0, 3.4)
+    sweep(p, [(rf-.07, zf-.16), (rf+.07, zf-.16), (rf+.07, zf+.03), (rf-.07, zf+.03), (rf-.07, zf-.16)], a0+1, a1-1, 'metal', PERG, caps=lod == 0)
+    nb = 20 if lod == 0 else 10
     for j in range(nb+1 if lod < 2 else 0):
         with p.at(0, 0, 0, a0+1+(a1-a0-2)*j/nb):                    # local x is radial here
-            r0, r1, w, d = 22.0, wr, .055, .19
-            for x0, x1, z in ((r0, r1, 0),):
-                A = [(x0, -w, zz(x0)-.09), (x1, -w, zz(x1)-d), (x1, -w, zz(x1)), (x0, -w, zz(x0))]
-                p.face(A, 'metal', PERG); p.face([(x, w, z) for x, y, z in A[::-1]], 'metal', PERG)
-                p.face([(x0, w, zz(x0)-.09), (x1, w, zz(x1)-d), (x1, -w, zz(x1)-d), (x0, -w, zz(x0)-.09)], 'metal', PERG)
-                p.face([(x0, -w, zz(x0)-.09), (x0, -w, zz(x0)), (x0, w, zz(x0)), (x0, w, zz(x0)-.09)], 'metal', PERG)
-    for r in (22.4, 24.0, 25.7) if lod == 0 else ():
-        sweep(p, [(r-.03, zz(r)), (r+.03, zz(r)), (r+.03, zz(r)+.05), (r-.03, zz(r)+.05), (r-.03, zz(r))], a0+1, a1-1, 'metal', PERG, 4.2)
-    # The clear sheets are left out: the glass layer is opaque and would turn an airy pergola into a dark lid.
+            r0, r1, w, d = lip+.15, wr, .04, .16
+            A = [(r0, -w, zz(r0)-.09), (r1, -w, zz(r1)-d), (r1, -w, zz(r1)), (r0, -w, zz(r0))]
+            p.face(A, 'metal', PERG); p.face([(x, w, z) for x, y, z in A[::-1]], 'metal', PERG)
+            p.face([(r0, w, zz(r0)-.09), (r1, w, zz(r1)-d), (r1, -w, zz(r1)-d), (r0, -w, zz(r0)-.09)], 'metal', PERG)
+            p.face([(r0, -w, zz(r0)-.09), (r0, -w, zz(r0)), (r0, w, zz(r0)), (r0, w, zz(r0)-.09)], 'metal', PERG)
+    for r in (22.3, 24.0, 25.7) if lod == 0 else ():
+        sweep(p, [(r-.03, zz(r)), (r+.03, zz(r)), (r+.03, zz(r)+.04), (r-.03, zz(r)+.04), (r-.03, zz(r))], a0+1, a1-1, 'metal', PERG, 4.2)
+    n = round((a1-a0-1)/(.36 if lod == 0 else 3.5))                 # the sheet waves up and down along the curve
+    for j in range(n):
+        a, b = a0+.5+(a1-a0-1)*j/n, a0+.5+(a1-a0-1)*(j+1)/n
+        h, k = (.05+.035*(j % 2), .05+.035*((j+1) % 2)) if lod == 0 else (.06, .06)
+        q = [P(lip, a, zz(lip)+h), P(wr, a, zz(wr)+h), P(wr, b, zz(wr)+k), P(lip, b, zz(lip)+k)]
+        p.face(q, 'plastic', SHEET); p.face(q[::-1], 'plastic', SHEET)
     if lod == 0:
         x, y = P(22.9, a0+2.2 if gate else a1-2.2)
         bin_(p, x, y, FLOOR)
