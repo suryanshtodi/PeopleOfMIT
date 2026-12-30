@@ -81,6 +81,8 @@ export function createPanels(ui) {
   function refresh() {
     const top = stack.at(-1);
     scrim.hidden = !stack.some(p => p.options.scrim);
+    let covered = false;
+    for (const p of [...stack].reverse()) { p.el.classList.toggle('under', covered); covered ||= !!p.options.cover; }
     ui.root.toggleAttribute('data-panel', !!top);
     ui.root.toggleAttribute('data-cover', stack.some(p => p.options.cover));
     bus.emit('panel', {name: top?.name ?? ''});

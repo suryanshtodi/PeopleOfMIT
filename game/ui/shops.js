@@ -17,6 +17,14 @@ const DESKS = {
 };
 const DOOR = ['No rooms to visit yet, only the front of the house. The reception waves at you.', 'The warden looks up, then down at the register again.', 'Slippers in a row, a cat on the step, somebody’s washing in the rain.', 'Someone upstairs plays the same song for the ninth time.'];
 
+/** The menus give '7:00 to 9:45, 12:00 to 14:30'; the board says what matters now, in the clock's own words. */
+function hoursText(menu, shut, hour) {
+  const number = t => { const [a, b] = String(t).split(':').map(Number); return a + (b || 0) / 60; };
+  if (shut) return menu.opens ? 'Closed now. Opens at ' + clockText(number(menu.opens)) : 'Closed now';
+  const now = menu.hours.split(', ').map(part => part.split(' to ').map(number)).find(([a, b]) => a < b ? hour >= a && hour < b : hour >= a || hour < b);
+  return !now ? menu.hours : now[1] - now[0] >= 24 || now[0] === now[1] ? 'Open day and night' : 'Open until ' + clockText(now[1] % 24);
+}
+
 export function createShops(ui) {
   const {ctx, panels, sound} = ui, {bus, net, clock, input} = ctx;
   let menus = null;
@@ -74,7 +82,7 @@ export function createShops(ui) {
 
     const rows = menu?.items.map(i => h('li', {}, h('button.menurow', {disabled: shut, onclick: e => order(i, e.currentTarget)}, veg(i) ?? h('i.veg.no'), h('span.what', {}, h('b', {}, i.name), i.note && h('small', {}, i.note)), h('span.price', {}, i.price ? i.price + '/-' : 'Free'))));
     return h('div.shopwrap', {}, h('section.menuboard.board', {}, h('header', {}, h('h2.sign', {}, title), shutButton(panel)),
-      menu?.line && h('p.line1', {}, menu.line), menu?.hours && h('p.hours', {}, icon('clock'), shut ? `Closed now. ${menu.opens ? 'Opens at ' + (typeof menu.opens === 'number' ? clockText(menu.opens) : menu.opens) : menu.hours}` : menu.hours),
+      menu?.line && h('p.line1', {}, menu.line), menu?.hours && h('p.hours', {}, icon('clock'), h('span', {title: menu.hours}, hoursText(menu, shut, ctx.clock.hour))),
       rows?.length ? h('ul.menu.scroll', {}, ...rows) : h('div.soon', {}, h('p', {}, h('b', {}, 'Opening soon.')), h('p', {}, 'The shutter is half down and somebody is still painting the menu. The plaza canteen already serves chai.')),
       h('footer', {}, icon('wallet'), purse, h('button.btn.small', {onclick: () => { panel.close(); ui.open('bag'); }}, icon('bag'), 'Bag'))), slot);
   }, {label: 'Counter', cover: true, scrim: false});

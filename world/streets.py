@@ -327,6 +327,11 @@ def kerbs(asphalt, solid, zebra, inside):
             ok = (who >= 0) & ((own < .5) | ((own < 7) & sh.contains_xy(ends, m[:, 0], m[:, 1]))) & (other > .45) & ~sh.contains_xy(lots, out[:, 0], out[:, 1]) & ~sh.contains_xy(lots, m[:, 0], m[:, 1]) & sh.contains_xy(inside, m[:, 0], m[:, 1])
             for k in np.nonzero(ok)[0]:
                 rows.append((*a[k], *b[k], 0, 0, *nor[k], 'worn' if worn.contains(Point(m[k])) else style[who[k]], int(k)))
+    # the footpath stops where the Block 14 garden begins: the kerb turns the corner and closes its end
+    n = min(range(len(rows)), key=lambda i: hypot(rows[i][0]-194.45, rows[i][1]+169.7))
+    x, y, k = rows[n][0], rows[n][1], rows[n][-1]
+    q = [(x+.36, y+1.72), (x+.32, y+.95), (x+.2, y+.24), (x, y)]
+    rows[n:n] = [(*a, *b, 0, 0, (b[1]-a[1])/hypot(b[0]-a[0], b[1]-a[1]), (a[0]-b[0])/hypot(b[0]-a[0], b[1]-a[1]), rows[n][8], k-3+i) for i, (a, b) in enumerate(zip(q, q[1:]))]
     A = np.array([r[:4] for r in rows])
     z0, z1 = place.grounds(A[:, :2]), place.grounds(A[:, 2:])
     return [(*r[:4], float(u), float(v), *r[6:]) for r, u, v in zip(rows, z0, z1)]
@@ -336,6 +341,7 @@ def draw_kerbs(p, lod, stones):
     if lod == 1:                                   # every second stone, stretched over two
         stones = [(s[0], s[1], t[2], t[3], s[4], t[5], *s[6:9], s[9]//2) for s, t in zip(stones, stones[1:]) if s[9] % 2 == 0 and t[9] == s[9]+1]
     w = .16
+    first, last = {(round(t[0], 2), round(t[1], 2)) for t in stones}, {(round(t[2], 2), round(t[3], 2)) for t in stones}
     for x0, y0, x1, y1, z0, z1, nx, ny, style, k in stones:
         c, h = KERB[style][k % 2], .15
         if style == 'worn':
@@ -348,6 +354,10 @@ def draw_kerbs(p, lod, stones):
         p.face([a2, b2, b, a], 'paint', c)
         if lod == 0:
             p.face([(x0+nx*w, y0+ny*w, z0-.12), (x1+nx*w, y1+ny*w, z1-.12), b2, a2], 'paint', c)
+            if (round(x0, 2), round(y0, 2)) not in last:            # closed ends
+                p.face([(x0, y0, z0-.12), (x0+nx*w, y0+ny*w, z0-.12), a2, a], 'paint', c)
+            if (round(x1, 2), round(y1, 2)) not in first:
+                p.face([(x1+nx*w, y1+ny*w, z1-.12), (x1, y1, z1-.12), b, b2], 'paint', c)
 
 
 def string(p, lod, a, b):

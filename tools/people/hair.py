@@ -81,10 +81,10 @@ def long(sex, rng, length=.36, at=.012, wave=(0, 0), thick=.016, count=430, bang
     a = layer(sex, rng, count, L, .026, 0, comb, **w); b = layer(sex, rng, count // 2, lambda p, h: L(p, h) * 1.03, .022, 1, comb, **{**w, 'thick': thick * 1.35, 'clear': .032}); c = layer(sex, rng, count // 5, lambda p, h: L(p, h) * .95, .016, 2, comb, **{**w, 'thick': thick * 1.6, 'clear': .036, 'lift': .8}); far = layer(sex, rng, 60, L, .075, 0, comb, **{**w, 'segs': 4})
     return [(*base, 1), a, b, c], [(*shell(sex, .014), 1), far]
 STYLES = {
-    'm-side': lambda s, r: short(s, r), 'm-messy': lambda s, r: short(s, r, long=.072, sides=.028, fwd=.45, lift=1.35, thick=.026, curl=(.003, .6)), 'm-curls': lambda s, r: short(s, r, long=.07, sides=.030, lift=1.5, thick=.030, curl=(.0085, 3.2), count=520),
-    'f-long': lambda s, r: long(s, r), 'f-wavy': lambda s, r: long(s, r, .40, -.02, (.008, 1.1), .021)}
+    'side': lambda s, r: short(s, r), 'messy': lambda s, r: short(s, r, long=.072, sides=.028, fwd=.45, lift=1.35, thick=.026, curl=(.003, .6)), 'curls': lambda s, r: short(s, r, long=.07, sides=.030, lift=1.5, thick=.030, curl=(.0085, 3.2), count=520),
+    'long': lambda s, r: long(s, r), 'wavy': lambda s, r: long(s, r, .40, -.02, (.008, 1.1), .021)}
 if __name__ == '__main__':
     names = sys.argv[1:] or ['atlas', *STYLES]
     for n in names:
         if n == 'atlas': atlas(); continue
-        sex = 'male' if n[0] == 'm' else 'female'; pieces, far = STYLES[n](sex, np.random.default_rng(sum(map(ord, n)))); save(sex, 'hair-' + n[2:], pieces, far)
+        for sex in ('male', 'female'): pieces, far = STYLES[n](sex, np.random.default_rng(sum(map(ord, n)))); save(sex, 'hair-' + n, pieces, far)

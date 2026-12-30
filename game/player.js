@@ -10,6 +10,7 @@ const BUFFER = 7, MAX_TICKS = 12;                    // jump pressed up to 7 tic
 
 export function createPlayer({bus, net, input, settings, clock}) {
   const world = campus(), s = newState(0, .6, 0), prev = newState(0, .6, 0), check = newState();
+  let pedal = 0, pedalAt = 0;
   const pending = [], runs = [], peers = [], error = new T.Vector3();
   let time = 0, transfer = -1, jump = 0, lastDir = -1, urgent = false, stride = 0, foot = 0, checkArea = 0, place = null, winded = false, hold = 0, shownYaw = 0, speed = 0;
 
@@ -96,8 +97,12 @@ export function createPlayer({bus, net, input, settings, clock}) {
     if (led) { player.sprinting = !!led.sprint; return quantise(led.x * player.pace, led.z * player.pace, led.sprint, false, true); }
     const {x, y} = input.move, k = player.pace;
     if (s.mode === 'drive') {
-      const pedal = input.held('jump') ? s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) > .3 ? -1 : 0 : input.device === 'gamepad' && input.sprint && !y ? 1 : y;
-      return x || pedal ? [driveCode(x * Math.abs(x) ** .4, pedal), 0] : [-1, 0];
+      // A key is all or nothing, a foot is not: the longer S is held, the harder the brake. Space brakes at once.
+      const now = performance.now(), rolling = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw) > .3, sec = Math.min(.1, (now - pedalAt) / 1000), foot = input.device === 'gamepad' && input.sprint && !y ? 1 : y;
+      pedalAt = now;
+      pedal = foot * pedal <= 0 ? foot * (foot < 0 && rolling ? .3 : .55) : foot > 0 ? Math.min(foot, pedal + sec * 1.5) : Math.max(foot, pedal - sec * (rolling ? .85 : 3));
+      const push = input.held('jump') ? rolling ? -1 : 0 : pedal;
+      return x || push ? [driveCode(x * Math.abs(x) ** .4, push), 0] : [-1, 0];
     }
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
     const moving = x || y;

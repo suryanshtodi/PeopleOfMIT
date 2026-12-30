@@ -19,7 +19,7 @@ export function paint(colour) {
   m.own = own;
   return m;
 }
-paint.glass = new T.MeshStandardMaterial({color: 0xcfe0dc, roughness: .04, transparent: true, opacity: .16, side: T.DoubleSide, depthWrite: false});
+paint.glass = new T.MeshStandardMaterial({color: 0xcfe0dc, roughness: .04, transparent: true, opacity: .09, side: T.DoubleSide, depthWrite: false});
 paint.glass.userData.glass = true;
 /** The pool of light in front of the headlamps. */
 paint.beam = () => {

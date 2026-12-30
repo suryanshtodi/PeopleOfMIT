@@ -3,7 +3,7 @@
 import {lanes} from '../../shared/drive.mjs';
 import {BUGGY_COUNT, sampleBuggy} from '../../shared/buggy.mjs';
 import {CORAL, GOLD, SKY, clamp, dice, ease, lerp, wrap} from './kit.js';
-import {way} from './ways.js';
+import {drive} from './ways.js';
 
 const PLACES = [['Block 7', 57, 192], ['Apoorva Mess', 129, 174], ['Block 14', 201, 171], ['Block 15', 303, 229], ['Block 17', 325, 295], ['Food Court 2', 363, 181], ['Block 16', 326, 126], ['Block 19', 395, 180], ['TechShop', 61, 246], ['Sports Park', 26, 300],
   ['Block 21', -2, 239], ['Block 22', -32, 103], ['Student Plaza', -30, 26], ['Gate 2', -6, -45], ['Block 3', -22, -119], ['Block 1', -55, -262], ['Chemical Block', -81, -327], ['AB1', -74, -659], ['AB2', 13, -582], ['NLH', 13, -515], ['Library', 26, -453], ['AB3', -20, -399], ['Block 5', 20, 60]];
@@ -25,7 +25,7 @@ export async function create(run) {
     const side = [3.4, 2.7, 4.3, -3.4, -4.3].map(d => ({x: e + Math.cos(yaw) * d, z: -n - Math.sin(yaw) * d})).find(p => kit.world.clear(p.x, p.z, kit.floor(p.x, p.z)) && Math.abs(kit.floor(p.x, p.z) - y) < 1.2) ?? {x: e, z: -n};
     return {name, x: e, y, z: -n, yaw, kerb: side};
   });
-  const here = () => ({x: player.pos.x, y: player.pos.y, z: player.pos.z}), trip = (a, b) => way(a, b, {avoid: road, near: 2.5});
+  const here = () => ({x: player.pos.x, y: player.pos.y, z: player.pos.z}), trip = (a, b) => drive(a, b, road);
   const guide = kit.guide(trip(here(), places[0]), GOLD, 18), goal = kit.beacon(GOLD, 3.4, 30);
   goal.group.visible = false;
 

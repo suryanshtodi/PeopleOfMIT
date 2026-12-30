@@ -19,6 +19,7 @@
 /* Controls that touch an edge or each other carry the focus ring inside. */
 #ui .shut:focus-visible,#ui .sayitem:focus-visible,#ui .maprow:focus-visible,#ui .who:focus-visible,#ui .stoprow:focus-visible,#ui .menurow:focus-visible,#ui .tab:focus-visible,#ui .stub:focus-visible,#ui .bind:focus-visible{outline-offset:-.19rem;box-shadow:inset 0 0 0 .32rem #07251d}
 
+#ui .panels .under{visibility:hidden}
 #ui .tabs{display:flex;gap:.2rem;overflow-x:auto;scrollbar-width:none;flex:none}
 #ui .tabs::-webkit-scrollbar{display:none}
 #ui .tab{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:.4rem .9rem;font-weight:700;white-space:nowrap;border-bottom:.22rem solid #0000;color:var(--ink-2)}

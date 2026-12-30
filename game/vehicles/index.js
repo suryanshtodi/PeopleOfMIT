@@ -97,7 +97,7 @@ export async function create(ctx) {
       if (p.mode === 'ride' && p.buggyId >= 0) { p.pitch = -fleet[p.buggyId]?.group.rotation.x || 0; continue; }
       if (p.mode !== 'cycle') continue;
       let v = riders.get(p.id);
-      if (!v) { const n = hash(p.id); riders.set(p.id, v = build(n % 3 ? 'gents' : 'ladies', n >> 3)); v.yaw = p.yaw; }
+      if (!v) { const n = hash(p.id); riders.set(p.id, v = build(n % 3 ? 'gents' : 'ladies', n >>> 3)); v.yaw = p.yaw; }
       const g = v.group, rate = wrap(p.yaw - v.yaw) / Math.max(dt, .001), s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = 1 - Math.exp(-dt * 7);
       v.yaw = p.yaw; v.speed = p.speed;
       const a = ctx.world.height(p.pos.x + s * .62, p.pos.z + c * .62, p.pos.y + .3) ?? p.pos.y, b = ctx.world.height(p.pos.x - s * .5, p.pos.z - c * .5, p.pos.y + .3) ?? p.pos.y;

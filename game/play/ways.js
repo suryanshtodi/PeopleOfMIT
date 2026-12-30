@@ -160,6 +160,14 @@ export function way(a, b, {avoid, near = 1.3} = {}) {
   const start = first ? first.reverse() : [[a.x, a.z]], path = clean(points, end(points[0], a.y).y);
   return new Line([[a.x, a.z], ...start.slice(1), ...path, ...last ? last.slice(1) : [[b.x, b.z]]]);
 }
+/** The way of a vehicle: only roads, smooth, on the left side of them. */
+export function drive(a, b, avoid) {
+  if (!graph) return new Line([[a.x, a.z], [b.x, b.z]]);
+  const road = soften(overland(a, b, avoid, false)), line = road.length > 1 ? new Line(road) : new Line([[a.x, a.z], [b.x, b.z]]), points = [[a.x, a.z]];
+  const from = line.project(a.x, a.z).s, to = line.project(b.x, b.z).s;
+  for (let s = from + 6; s < to - 5; s += 4) { const p = line.at(s, -1.5); points.push([p.x, p.z]); }
+  return new Line([...points, [b.x, b.z]]);
+}
 /** Centre lines of roads, for traffic and passengers: roads(r => r.c === 'main'). */
 export const roads = test => graph ? graph.roads.filter(test) : [];
 export const roadNear = (x, z, test) => graph && nearest(x, z, test);

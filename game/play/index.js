@@ -112,6 +112,8 @@ export async function create(ctx) {
     kit, ctx, variant: s.variant, home: HOMES.find(h => h.id === saved.home) ?? HOMES[0], again: s.again, start: s.m.start(s.variant), mission: s.m,
     goals: s.m.course?.(s.variant) ?? [],
     get t() { return s.t; },
+    /** The buggy the player drives: {group, seat(i, out)}. */
+    get buggy() { return driven.get(net.me?.id)?.car; },
     get score() { return s.score; }, set score(v) { s.score = Math.max(0, Math.round(v)); },
     /** Weather and clock of this mission; hour may run faster than real time. */
     sky(values) { Object.assign(s.sky, values); }, hour: fn => { s.hour = fn; },
@@ -177,6 +179,28 @@ export async function create(ctx) {
   bus.on('net', ({status}) => { if (status === 'ended' && session) { clear(); restoreSky(); } });
   function restoreSky() { clock.setOverride(null); if (sky?.before) clock.setOverride(sky.before); sky = null; }
 
+  // ---- the buggies of everybody who drives one, also in other players' missions
+  const driven = new Map();
+  function drivers(dt) {
+    for (const p of net.players.values()) {
+      if (p.mode !== 'drive' || driven.has(p.id) || !ctx.vehicles?.create) continue;
+      driven.set(p.id, {car: ctx.vehicles.create('buggy'), x: p.pos.x, z: p.pos.z, speed: 0, pitch: 0});
+    }
+    for (const [id, d] of driven) {
+      const p = net.players.get(id);
+      if (p?.mode !== 'drive') { d.car.remove(); driven.delete(id); continue; }
+      const {x, y, z} = p.pos, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), ground = f => kit.world.height(x + sin * f, z + cos * f, y) ?? y;
+      const v = dt > 0 ? ((x - d.x) * sin + (z - d.z) * cos) / dt : 0;
+      d.x = x; d.z = z;
+      const before = d.speed;
+      d.speed = lerp(d.speed, Math.abs(v) < 20 ? v : 0, ease(12, dt));
+      d.pitch = lerp(d.pitch, Math.atan2(ground(1.2) - ground(-1.2), 2.4), ease(10, dt));
+      d.car.group.position.set(x, y, z);
+      d.car.group.rotation.set(-d.pitch, p.yaw, 0, 'YXZ');
+      d.car.set({speed: d.speed, steer: p.steer ?? 0, brake: d.speed - before < -2.5 * dt, lights: clock.hour > 18 || clock.hour < 6.4, riders: 0});
+    }
+  }
+
   let hudWait = 0;
   function sendHud(s, dt) {
     if ((hudWait -= dt) > 0) return;
@@ -187,6 +211,7 @@ export async function create(ctx) {
 
   function update(dt, now) {
     kit.update();
+    drivers(dt);
     const near = !play.active;
     for (const {mark, gem, v} of stands) {
       const d = kit.distance(v);

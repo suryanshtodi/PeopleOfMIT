@@ -81,7 +81,7 @@ export function createKit(ctx) {
       mesh.renderOrder = 3;
       group.add(mesh);
       let along = 0, wait = 0, y = player.pos.y;
-      return {mesh, get along() { return along; }, line: next => { line = next; along = 0; wait = 0; },
+      return {mesh, get along() { return along; }, get current() { return line; }, line: next => { line = next; along = 0; wait = 0; },
         update(dt) {
           if ((wait -= dt) > 0) return;
           wait = .05;

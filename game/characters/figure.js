@@ -1,8 +1,7 @@
 // One moving person: chooses and mixes clips from what the game says (speed, mode, emote, load), then places feet, hands and head.
-import {B, BONES, Body, Pose, mask} from './rig.js';
+import {B, Body, Pose, mask} from './rig.js';
 
 const smooth = t => t * t * (3 - 2 * t), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const v = {x: 0, y: 0, z: 0};
 let M = null;
 /** Bone weights for layers; needs the parents of the skeleton once. */
 const masks = parents => M ??= {
@@ -128,14 +127,14 @@ export class Figure {
     }
     if (s.mode === 'drive' || s.wheel) {
       const t = s.steer || 0;                                 // hands on the wheel rim
-      for (let i = 0; i < 2; i++) { const side = i ? -1 : 1, a = side * 1.25 - t * 1.6; this.hand(i, Math.sin(a) * .17 + (s.wheelX || 0), .30 + Math.cos(a) * .12, .43 + Math.cos(a) * .10, side * .6, -1, -.2); }
+      for (let i = 0; i < 2; i++) { const side = i ? -1 : 1, a = side * 1.25 - t * 1.6; this.hand(i, Math.sin(a) * .17 + (s.wheelX || 0), .30 + Math.cos(a) * .12, .43 + Math.cos(a) * .10, side * .6, -1, -.2); this.curl(i, .8); }
     }
   }
   seatFloor(under) { if (this.stateAt < .5 || this.floorAt === undefined || this.time - this.floorAt > 2) { this.floorAt = this.time; this.floorY = under(0, .48, -.1) ?? -.45; if (this.floorY < -.62 || this.floorY > -.1) this.floorY = clamp(this.floorY, -.6, -.2); } return this.floorY; }
   hand(right, x, y, z, px, py, pz) { this.body.reach(right ? B.armR : B.armL, right ? B.foreR : B.foreL, right ? B.handR : B.handL, x, y, z, px, py, pz); }
   /** On a cycle: s.y is the ground, geometry in metres from the point between the wheels. */
   ride(dt, s, scale) {
-    const b = this.body, X = b.x, c = s.cycle ?? {saddle: [.872, -.235], crank: [.29, 0], bar: [.985, .28, .264], arm: .165, pedal: .105};
+    const b = this.body, c = s.cycle ?? {saddle: [.872, -.235], crank: [.29, 0], bar: [.985, .28, .264], arm: .165, pedal: .105};
     b.shift(0, c.saddle[0] / scale - .02, c.saddle[1] / scale);
     b.tilt(B.spine1, 1, 0, 0, .22); b.tilt(B.neck, 1, 0, 0, -.18);
     this.pedal = s.pedal ?? (this.pedal + dt * Math.max(0, this.v) / 5.2 * Math.PI * 2) % (Math.PI * 2);
@@ -145,9 +144,8 @@ export class Figure {
       const back = b.s.back, tip = .10 + .18 * Math.sin(a);
       b.setTurn(foot, -back[foot * 4], -back[foot * 4 + 1], -back[foot * 4 + 2], back[foot * 4 + 3]); b.tilt(foot, 1, 0, 0, -tip);
       const steer = s.steer || 0, bx = side * c.bar[2] / scale, bz = c.bar[1] / scale;
-      this.hand(i, bx * Math.cos(steer), c.bar[0] / scale + .045, bz - .05 - bx * Math.sin(steer), side * .7, -1, -.1);
+      this.hand(i, bx * Math.cos(steer), c.bar[0] / scale + .022, bz - .055 - bx * Math.sin(steer), side * .7, -1, -.1); this.curl(i, .9);
     }
-    void X;
   }
   carry(dt, s) {
     const want = s.load ? LOADS[s.load] : null, b = this.body, X = b.x;
@@ -174,8 +172,11 @@ export class Figure {
     const d = tx * ax + ty * ay + tz * az; tx -= ax * d; ty -= ay * d; tz -= az * d;
     const ux = -ay * ax, uy = 1 - ay * ay, uz = -ay * az, angle = Math.atan2((ty * uz - tz * uy) * ax + (tz * ux - tx * uz) * ay + (tx * uy - ty * ux) * az, tx * ux + ty * uy + tz * uz);
     b.tilt(h, ax, ay, az, angle * Math.min(1, k * 1.4));
-    // fingers curl around the line from the little finger to the index finger
-    const cx = X[t] - X[q], cy = X[t + 1] - X[q + 1], cz = X[t + 2] - X[q + 2], m = 1 / Math.hypot(cx, cy, cz);
+    this.curl(right, k);
+  }
+  /** Fingers close around the line from the little finger to the index finger. */
+  curl(right, k) {
+    const b = this.body, X = b.x, side = right ? 1 : -1, t = (right ? B.index1R : B.index1L) * 3, q = (right ? B.pinky1R : B.pinky1L) * 3, cx = X[t] - X[q], cy = X[t + 1] - X[q + 1], cz = X[t + 2] - X[q + 2], m = 1 / Math.hypot(cx, cy, cz);
     for (const name of ['index', 'middle', 'ring', 'pinky']) for (let i = 1; i < 4; i++) b.tilt(B[name + i + (right ? 'R' : 'L')], cx * m, cy * m, cz * m, side * k * (i === 1 ? .75 : .85));
   }
   /** Head and eyes towards the target, blinking, small eye movements. */
@@ -203,4 +204,3 @@ export class Figure {
   /** Crown of the head and any joint in the world. */
   world(bone, s, out, dy = 0) { const X = this.body.x, i = bone * 3, k = s.scale || 1, c = Math.cos(s.yaw), n = Math.sin(s.yaw); out.x = s.x + (X[i] * c + X[i + 2] * n) * k; out.y = s.y + (X[i + 1] + dy) * k; out.z = s.z + (X[i + 2] * c - X[i] * n) * k; return out; }
 }
-export {v, BONES};
