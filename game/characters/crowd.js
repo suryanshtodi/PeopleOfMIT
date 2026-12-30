@@ -11,7 +11,7 @@ import {url} from './people.js';
 import {ROW} from './rig.js';
 
 const LIMIT = {low: 40, medium: 75, high: 120, ultra: 160}, REACH = {low: 60, medium: 85, high: 115, ultra: 150}, FULL = {low: 5, medium: 9, high: 14, ultra: 20};
-const SPACING = 15, JOGGERS = 9, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = t => t * t * (3 - 2 * t), mod = (a, n) => (a % n + n) % n;
+const SPACING = 15, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = t => t * t * (3 - 2 * t), mod = (a, n) => (a % n + n) % n;
 const chance = (...a) => hash(a.join(':')) % 9973 / 9973;
 // how busy each kind of place is, hour by hour from 0 to 23
 const DAY = Object.fromEntries(Object.entries({
@@ -35,7 +35,7 @@ async function bake(kit) {
       list[sex][name] = {row: rows.length, n, length: s.speed ? length * s.speed : length};
       for (let i = 0; i < n; i++) { f.update(i ? length / n : 0, s, out, 1); rows.push(out.slice()); }
     };
-    add('walk', 24, 0, {speed: 1.25}); add('jog', 20, 0, {speed: 2.9}); add('walkU', 24, 0, {speed: 1.25, load: 'umbrella'}); add('idleU', 12, 4, {load: 'umbrella'});
+    add('walk', 24, 0, {speed: 1.25}); add('walkU', 24, 0, {speed: 1.25, load: 'umbrella'}); add('idleU', 12, 4, {load: 'umbrella'});
     await pause();
     ['idle', 'idle2', 'listen', 'fold'].forEach((c, i) => add('stand' + i, 20, Math.min(clips[c].length, 9), {}, [0, 1, 3, 5][i] * 11 + 1.3));
     add('talk', 24, Math.min(clips.talk.length, 9), {talk: true});
@@ -48,13 +48,13 @@ async function bake(kit) {
   return list;
 }
 
-/** Paths, the lap and the places to stand from tools/people/walks.mjs. */
+/** Paths and the places to stand from tools/people/walks.mjs. */
 async function ways() {
   const b = await (await fetch(url('walks.bin'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), d = new Int16Array(b, 4 + n); let o = 0;
-  const read = (count, closed) => { const p = new Float32Array(count * 4), s = new Float32Array(count + (closed ? 1 : 0)); for (let i = 0; i < count; i++, o += 4) { p[i * 4] = d[o] / 10; p[i * 4 + 1] = d[o + 1] / 100; p[i * 4 + 2] = d[o + 2] / 10; p[i * 4 + 3] = d[o + 3] / 10; } for (let i = 1; i < s.length; i++) { const a = (i - 1) * 4, e = i % count * 4; s[i] = s[i - 1] + Math.hypot(p[e] - p[a], p[e + 2] - p[a + 2]); } return {p, s, n: count, len: s[s.length - 1], closed}; };
+  const read = count => { const p = new Float32Array(count * 4), s = new Float32Array(count); for (let i = 0; i < count; i++, o += 4) { p[i * 4] = d[o] / 10; p[i * 4 + 1] = d[o + 1] / 100; p[i * 4 + 2] = d[o + 2] / 10; p[i * 4 + 3] = d[o + 3] / 10; } for (let i = 1; i < s.length; i++) { const a = (i - 1) * 4, e = i * 4; s[i] = s[i - 1] + Math.hypot(p[e] - p[a], p[e + 2] - p[a + 2]); } return {p, s, n: count, len: s[s.length - 1]}; };
   const cat = id => id === 'sp' || id === 'fc1' || id === 'fc2' ? 'hub' : place(id)?.cat ?? 'shop';
-  const routes = j.routes.map(([a, b, w, n], i) => ({...read(n), i, w, from: cat(a), to: cat(b)})), lap = read(j.lap, true), groups = j.groups.map(id => { const q = read(1).p; return {id, cat: cat(id), x: q[0], y: q[1], z: q[2], room: q[3]}; });
-  return {routes, lap, groups};
+  const routes = j.routes.map(([a, b, w, n], i) => ({...read(n), i, w, from: cat(a), to: cat(b)})), groups = j.groups.map(id => { const q = read(1).p; return {id, cat: cat(id), x: q[0], y: q[1], z: q[2], room: q[3]}; });
+  return {routes, groups};
 }
 /** Point at s metres along a way: out = {x, y, z, room}. */
 function along(way, s, out, hint) {
@@ -68,9 +68,8 @@ function along(way, s, out, hint) {
 }
 
 export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
-  const [poses, {routes, lap, groups}] = await Promise.all([bake(kit), ways()]), members = new Map(), A = {}, C = {}, Q = {};
+  const [poses, {routes, groups}] = await Promise.all([bake(kit), ways()]), members = new Map(), A = {}, C = {}, Q = {};
   const seats = spots.kind('seat').map((s, i) => ({...s, i, cat: (p => p ? p.id === 'sp' || p.id === 'fc1' || p.id === 'fc2' ? 'hub' : p.cat : 'shop')(nearestPlace(s.x, s.z, 200))}));
-  const counters = spots.kind('shop');
 
   class Member extends Avatar {
     constructor(id, plan) { super(id); Object.assign(this, {id, plan, dx: 0, dz: 0, lag: 0, hint: {}, near: false, wait: 0, h: null, blink: this.figure.seed * 5}); this.wear(random(hash(plan.look ?? id) % 400)); }
@@ -110,7 +109,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
       if (slot.pose >= 0) { slot.dropPose(); f.first = true; }
       if (!slot.seen && !slot.casts) return;
       const d = slot.d, T = poses[ready.sex], umbrella = s.load === 'umbrella', plan = this.plan;
-      const p = plan.way ? T[plan.speed > 2 ? 'jog' : umbrella ? 'walkU' : 'walk'] : plan.sit ? T[plan.sit + (s.talk ? 'Talk' : '')] : s.talk ? T.talk : umbrella ? T.idleU : T['stand' + Math.floor(f.seed * 4)];
+      const p = plan.way ? T[umbrella ? 'walkU' : 'walk'] : plan.sit ? T[plan.sit + (s.talk ? 'Talk' : '')] : s.talk ? T.talk : umbrella ? T.idleU : T['stand' + Math.floor(f.seed * 4)];
       const at = plan.way ? this.walked / s.scale / p.length : ctx.clock.now() / 1000 / p.length + f.seed * 7, t = mod(at, 1) * p.n, i = Math.floor(t) % p.n;
       if (plan.way) f.phase = mod(at, 1);
       d[8] = p.row + i; d[9] = p.row + (i + 1) % p.n; d[10] = t % 1; d[11] = 1;
@@ -139,7 +138,6 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
         }
       }
     }
-    const len = lap.len; if (lap.n && Math.hypot(lap.p[0] - x, lap.p[2] - z) < reach + 160) for (let n = 0; n < JOGGERS; n++) { const slot = Math.floor(now / 9e5 + n / JOGGERS), id = `j${n}.${slot}`; if (chance(id) > busy('sports', h) * dry * crowd) continue; const speed = 2.5 + .8 * chance(id, 'v'), start = slot * 9e5 - 9e6 * chance(id, 's'); along(lap, (now - start) / 1000 * speed, Q, {}); const d = Math.hypot(Q.x - x, Q.z - z); if (d < reach) put(id, d, {way: lap, back: 0, start, speed, lane: -.8 + n % 4 * .8 + .8}); }
     const spell = (key, length) => Math.floor(now / length + chance(key));
     for (const s of seats) {
       const d = Math.hypot(s.x - x, s.z - z); if (d > reach) continue;
@@ -153,11 +151,6 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
       const n = 2 + Math.floor(chance(id, 'n') * 3.4), r = .42 + n * .09, turn0 = chance(id, 'a') * 6.28;
       for (let k = 0; k < n; k++) { const a = turn0 + (k + chance(id, k) * .35) / n * 6.283, q = r * (.92 + chance(id, k, 'r') * .22), gx = g.x + Math.sin(a) * q, gz = g.z + Math.cos(a) * q; put(id + '.' + k, d, {x: gx, y: ctx.world.height(gx, gz, g.y + .5) ?? g.y, z: gz, yaw: a + Math.PI + (chance(id, k, 'y') - .5) * .5, talks: i + 1, of: n, turn: k}); }
     });
-    counters.forEach((c, i) => {
-      const d = Math.hypot(c.x - x, c.z - z); if (d > reach) return;
-      const cat = nearestPlace(c.x, c.z, 200)?.cat, n = Math.round(busy(cat === 'mess' ? 'mess' : 'shop', h) * (cat === 'mess' ? 8 : 3.4) * chance('q' + i, spell('q' + i, 2.4e5)) * crowd); if (!n) return;
-      const yaw = c.yaw ?? 0; for (let k = 0; k < n; k++) { const f = .75 + k * .72, w = Math.sin(k * 1.7 + i) * .12, qx = c.x + Math.sin(yaw) * f + Math.cos(yaw) * w, qz = c.z + Math.cos(yaw) * f - Math.sin(yaw) * w, y = ctx.world.height(qx, qz, c.y + .4); if (y === null || Math.abs(y - c.y) > 1.2 || !ctx.world.clear(qx, qz, y)) break; put(`q${i}.${spell('q' + i, 2.4e5)}.${k}`, d, {x: qx, y, z: qz, yaw: yaw + Math.PI + Math.sin(k * 2.3) * .2, talks: chance('q' + i, k) < .25 ? 1 + k : 0, of: 3, turn: k % 3}); }
-    });
     return out.sort((a, b) => a[0] - b[0]);
   }
 
@@ -166,7 +159,7 @@ export async function createCrowd({ctx, people, kit, Avatar, random, covered}) {
     /** The nearest ones, for others to look at. */
     get close() { return close; },
     /** 0 to 1: share of the usual number for this hour. */
-    set level(v) { level = v; }, get level() { return level; },
+    set level(v) { level = v; if (!v) this.clear(); }, get level() { return level; },
     count: () => members.size,
     plan(dt) {
       const now = ctx.clock.now(), c = ctx.camera.position, tier = ctx.gfx?.tier ?? 'high', max = LIMIT[tier] ?? 120, reach = REACH[tier] ?? 115, real = [...ctx.net.players.values()];

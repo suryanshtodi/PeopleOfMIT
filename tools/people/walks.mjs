@@ -1,4 +1,4 @@
-// Where students walk, stand and jog: node tools/people/walks.mjs -> public/models/people/walks.bin. Run again after buildings, steps or paths change (about 10 s).
+// Where students walk and stand: node tools/people/walks.mjs -> public/models/people/walks.bin. Run again after buildings, steps or paths change (about 10 s).
 // Every path is a cheapest way over a 1 m grid of the game's own physics, so nobody walks through a wall or up a bank.
 import {readFileSync, writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -69,16 +69,14 @@ for (const [turn, [a, b, w]] of pairs.entries()) {
   let length = 0; line.forEach((i, k) => { if (k) length += Math.hypot(X(i) - X(line[k - 1]), Z(i) - Z(line[k - 1])); data.push(Math.round(X(i) * 10), Math.round(Y[i] * 100), Math.round(Z(i) * 10), Math.round(Math.min(room[i], 4) * 10)); });
   routes.push({a, b, w, n: line.length, len: Math.round(length)}); points += line.length;
 }
-// 4. a lap of the running track
-const lap = []; { const [cx, cz] = place('sports-park').pos; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2, r = []; for (let d = 15; d < 130; d += .5) if (kindAt(cx + Math.sin(a) * d, cz + Math.cos(a) * d) === 'track') r.push(d); if (!r.length) continue; const d = r[0] + Math.min(3.4, (r[r.length - 1] - r[0]) * .4), i = cell(cx + Math.sin(a) * d, cz + Math.cos(a) * d); if (room[i]) { lap.push(k); data.push(Math.round((cx + Math.sin(a) * d) * 10), Math.round(Y[i] * 100), Math.round((cz + Math.cos(a) * d) * 10), 20); } } }
-// 5. places to stand and talk: open paving near the places where people meet
+// 4. places to stand and talk: open paving near the places where people meet
 const groups = []; let seed = 7; const rnd = () => (seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, (seed >>> 0) / 4294967296);
 for (const [id, want] of [['sp', 16], ['fc1', 6], ['fc2', 9], ['ab1', 7], ['ab2', 5], ['ab3', 4], ['ab4', 3], ['ab5', 6], ['nlh', 5], ['library', 4], ['om-xerox', 3], ['sports-park', 6], ['park-courts', 5], ['courts', 3], ['hockey', 2], ['annapoorna', 3], ['ananya', 2], ['ashraya', 2], ['adithya-mess', 2], ['apoorva-mess', 2], ['cafe', 2], ['design', 3], ['gate2', 2], ['campus-store', 2], ['b9', 2], ['b13', 2], ['b14', 2], ['b16', 2], ['b10', 2], ['b21', 2], ['b22', 2]]) {
   const p = place(id), mine = []; for (let k = 0; k < 4000 && mine.length < want; k++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (p.r + 8), i = cell(p.pos[0] + Math.sin(a) * d, p.pos[1] + Math.cos(a) * d); if (!(room[i] >= 1.9) || !['paver', 'stone'].includes(kindAt(X(i), Z(i))) || mine.some(j => Math.hypot(X(i) - X(j), Z(i) - Z(j)) < 5)) continue; if (spots.all.some(s => Math.hypot(s.x - X(i), s.z - Z(i)) < 1.8)) continue; mine.push(i); }
   for (const i of mine) { groups.push([id]); data.push(Math.round(X(i) * 10), Math.round(Y[i] * 100), Math.round(Z(i) * 10), Math.round(Math.min(room[i], 4) * 10)); }
   if (mine.length < want / 2) console.log('few standing places', id, mine.length);
 }
-const headj = Buffer.from(JSON.stringify({routes: routes.map(r => [r.a, r.b, r.w, r.n, r.len]), lap: lap.length, groups: groups.map(g => g[0])})), pad = (4 - (4 + headj.length) % 2) % 2, out = Buffer.alloc(4 + headj.length + pad + data.length * 2, 32);
+const headj = Buffer.from(JSON.stringify({routes: routes.map(r => [r.a, r.b, r.w, r.n, r.len]), groups: groups.map(g => g[0])})), pad = (4 - (4 + headj.length) % 2) % 2, out = Buffer.alloc(4 + headj.length + pad + data.length * 2, 32);
 out.writeUInt32LE(headj.length + pad, 0); headj.copy(out, 4); data.forEach((v, i) => out.writeInt16LE(v, 4 + headj.length + pad + i * 2)); writeFileSync(new URL('public/models/people/walks.bin', root), out);
-console.log(`${tail} m2 reachable, ${routes.length} of ${pairs.length} ways, ${(routes.reduce((s, r) => s + r.len, 0) / 1000).toFixed(1)} km, ${points} points, lap ${lap.length}, groups ${groups.length}, ${(out.length / 1024).toFixed(0)} KB, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({W, H, x0, z0, room: Buffer.from(Uint8Array.from(room, v => v * 20)).toString('base64'), data, routes, lap: lap.length}));
+console.log(`${tail} m2 reachable, ${routes.length} of ${pairs.length} ways, ${(routes.reduce((s, r) => s + r.len, 0) / 1000).toFixed(1)} km, ${points} points, groups ${groups.length}, ${(out.length / 1024).toFixed(0)} KB, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({W, H, x0, z0, room: Buffer.from(Uint8Array.from(room, v => v * 20)).toString('base64'), data, routes}));

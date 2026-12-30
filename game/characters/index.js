@@ -35,10 +35,10 @@ export async function create(ctx) {
     return once('look-' + code, async () => {
       const k = decode(code), sex = k.body, get = g => chosen(k, g), top = get('top'), bottom = get('bottom'), hair = get('hair'), shoes = get('shoes');
       const [b, t, l, f, h] = await Promise.all([body(sex), garment(`${sex}-${top.part[sex] ?? top.part}`, 'top'), garment(`${sex}-${bottom.part}`, 'bottom', bottom.part === 'jeans' || bottom.part === 'slim'), garment(`${sex}-${shoes.part}`, 'shoes'), hair.part ? mane(`${sex}-hair-${hair.part}`, hair.wrap) : null]);
-      const extras = ['glasses', 'bag', 'card'].map(n => get(n).part).filter(Boolean), more = extras.length ? await worn(sex) : null;
+      const specs = get('glasses').part, frames = specs && await glasses(sex);
       let hide = 0;
       for (const p of [t, l, f]) for (const c of p.covers) hide |= 1 << c;
-      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : [], ...extras.map(n => [more[n], 0, 0, 0])], hide, sole: f.sole, hem: t.hem, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
+      return {sex, k, wear: [[b.head, 0, 0, 0], [b.limbs, 0, 0, 0], [t, 0, 1, 0], [l, 0, 1, 1], [f, 0, 1, 0], ...h ? [[h, 0, 0, 0]] : [], ...specs ? [[frames[specs], 0, 0, 0]] : []], hide, sole: f.sole, hem: t.hem, shoes: get('shoecolour').rgb, scale: get('height').h * (sex === 'f' ? 1 : 1), build: get('build').b, skin: get('skin').rgb, beard: sex === 'm' ? get('beard').d : 0,
         hair: get('haircolour').rgb, scalp: hair.scalp ?? .75, top: get('topcolour').rgb, pattern: get('pattern'), second: get('secondcolour').rgb, bottom: get('bottomcolour').rgb, face: face(k.face, sex)};
     });
   }
@@ -53,8 +53,7 @@ export async function create(ctx) {
   const chest = sex => { const r = kit.skeletons[sex].rest, i = B.spine3 * 3; return new T.Matrix4().makeTranslation(-.175, r[i + 1] - .19, r[i + 2] + .235); };
   /** Things to carry, by name, for one body. */
   const items = sex => once('items-' + sex, async () => { const [glb] = await Promise.all([once('items', () => readGlb('items.glb')), body(sex)]), place = palm(sex); return Object.fromEntries([...Object.entries(glb.parts), ['stickL', glb.parts.stick]].map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, place: n === 'parcels' ? chest(sex) : n === 'stickL' ? palm(sex, true) : place, bone: n === 'parcels' ? B.spine3 : n === 'stickL' ? B.handL : B.handR, side: n === 'umbrella' ? T.DoubleSide : T.FrontSide})])); });
-  /** Glasses, backpack and lanyard: stiff things on one bone. */
-  const worn = sex => once('worn-' + sex, async () => { const glb = await readGlb(sex + '-worn.glb'); return Object.fromEntries(Object.entries(glb.parts).map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, bone: n === 'glasses' || n === 'round' ? B.head : B.spine3})])); });
+  const glasses = sex => once('glasses-' + sex, async () => { const glb = await readGlb(sex + '-glasses.glb'); return Object.fromEntries(Object.entries(glb.parts).map(([n, p]) => [n, people.addPart(p, 'item', 'item', {defines: {P_ITEM: 1}, bone: B.head})])); });
   const covered = (x, y, z) => ctx.world.raySolid(x, y + 2.1, z, x, y + 26, z) < 1;
 
   /** A person in the scene: slot, figure and clothes. */

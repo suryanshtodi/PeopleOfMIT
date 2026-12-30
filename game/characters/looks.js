@@ -1,4 +1,5 @@
 // Look codes: one character per choice in a fixed order, "a" in front as version. New groups are only ever added at the end.
+// Early codes have two more characters, 0 or 1, after the glasses; they mean nothing now, so the next group must not use 0 and 1 as ids.
 import {validLook} from '../../shared/look.mjs';
 
 const linear = hex => [16, 8, 0].map(s => ((hex >> s & 255) / 255) ** 2.2), css = hex => '#' + hex.toString(16).padStart(6, '0');
@@ -28,9 +29,7 @@ export const looks = [
   {id: 'bottomcolour', label: 'Bottom colour', options: colours([['Indigo', 0x2c3b57], ['Mid blue', 0x4a6485], ['Light blue', 0x8aa3ba], ['Black', 0x1d1e22], ['Grey', 0x5e6166], ['Khaki', 0xa38d69], ['Olive', 0x55573a], ['Beige', 0xc4b08f], ['White', 0xe4e0d8], ['Navy', 0x232f4b], ['Maroon', 0x5e2230], ['Brown', 0x59402f]])},
   {id: 'shoes', label: 'Shoes', options: plain([['0', 'Trainers', {part: 'trainers'}], ['1', 'Slippers', {part: 'sandals'}], ['2', 'Slip-ons', {part: 'loafers'}]])},
   {id: 'shoecolour', label: 'Shoe colour', options: colours([['White', 0xdedbd4], ['Black', 0x1c1c1f], ['Grey', 0x74777b], ['Navy', 0x27365a], ['Brown', 0x5b3c28], ['Tan', 0x9b7048], ['Red', 0x9c2b2e], ['Olive', 0x565a3c], ['Blue', 0x3a62a0], ['Pink', 0xc98a9c]])},
-  {id: 'glasses', label: 'Glasses', options: plain([['0', 'None', {part: null}], ['1', 'Black frame', {part: 'glasses'}], ['2', 'Round, metal', {part: 'round'}]])},
-  {id: 'bag', label: 'Bag', options: plain([['0', 'None', {part: null}], ['1', 'Backpack', {part: 'backpack'}]])},
-  {id: 'card', label: 'ID card', options: plain([['0', 'None', {part: null}], ['1', 'Lanyard', {part: 'lanyard'}]])}
+  {id: 'glasses', label: 'Glasses', options: plain([['0', 'None', {part: null}], ['1', 'Black frame', {part: 'glasses'}], ['2', 'Round, metal', {part: 'round'}]])}
 ];
 const byId = Object.fromEntries(looks.map(g => [g.id, g])), pick = (group, id) => byId[group].options.find(o => o.id === id) ?? byId[group].options[0];
 /** The chosen option object of a group; what only fits the other body (option.only) becomes the most usual choice of this one. */
@@ -50,7 +49,7 @@ export const random32 = seed => { let a = seed >>> 0; return () => { a = a + 0x6
 /** Likely combinations; the numbers are weights by option id. */
 const LIKELY = {
   body: {m: 62, f: 38}, build: {0: 40, 1: 26, 2: 9, 3: 12, 4: 7, 5: 8}, height: {0: 10, 1: 24, 2: 34, 3: 22, 4: 8}, skin: {0: 3, 1: 8, 2: 15, 3: 20, 4: 19, 5: 15, 6: 10, 7: 6, 8: 3, 9: 1},
-  haircolour: {0: 58, 1: 27, 2: 10, 3: 2, 4: 1, 5: 1, 9: 1}, beard: {0: 38, 1: 24, 2: 20, 3: 18}, glasses: {0: 72, 1: 17, 2: 11}, bag: {0: 66, 1: 34}, card: {0: 70, 1: 30}, pattern: {0: 74, 1: 3, 2: 7, 3: 6, 4: 3, 5: 3, 6: 4}, bottomcolour: {0: 24, 1: 20, 2: 10, 3: 22, 4: 7, 5: 6, 6: 3, 7: 4, 9: 4}
+  haircolour: {0: 58, 1: 27, 2: 10, 3: 2, 4: 1, 5: 1, 9: 1}, beard: {0: 38, 1: 24, 2: 20, 3: 18}, glasses: {0: 72, 1: 17, 2: 11}, pattern: {0: 74, 1: 3, 2: 7, 3: 6, 4: 3, 5: 3, 6: 4}, bottomcolour: {0: 24, 1: 20, 2: 10, 3: 22, 4: 7, 5: 6, 6: 3, 7: 4, 9: 4}
 };
 export function random(seed = Math.floor(Math.random() * 4294967296)) {
   const r = random32(typeof seed === 'number' ? seed : hash(seed)), out = {};
@@ -62,7 +61,6 @@ export function random(seed = Math.floor(Math.random() * 4294967296)) {
   }
   // what nobody wears together, and checks belong on shirts
   if (out.top === '2') { out.pattern = r() < .3 ? '5' : '0'; if (out.bottom === '3' || out.bottom === '2') out.bottom = out.body === 'f' ? '6' : '0'; }
-  if (out.build === '4') out.bag = out.card = '0';
   if (out.top === '1') out.pattern = '0124'[Math.floor(r() * 4)];
   if (out.top === '3' && out.pattern !== '6') out.pattern = '0';
   return encode(out);
