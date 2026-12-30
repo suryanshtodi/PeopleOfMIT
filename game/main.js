@@ -105,6 +105,9 @@ async function start() {
   }};
   requestAnimationFrame(frame);
 
+  // Shaders that the first real frames need are finished behind the loading screen, not while somebody walks.
+  await progress(.97, 'Opening the gates');
+  await ctx.gfx.smooth?.(4000);
   bus.emit('load', {fraction: 1, text: 'Ready'});
   bus.emit('ready', ctx);
   boot?.classList.add('done');
