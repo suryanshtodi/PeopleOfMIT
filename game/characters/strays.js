@@ -12,12 +12,14 @@ export function createStrays(ctx, actor, groups) {
     for (let t = 0; t < 4; t++) { const g = s.spots[Math.floor(chance(s.i, k, t) * s.spots.length)], a = chance(s.i, k, 'a' + t) * 6.283, p = {x: g.x + Math.sin(a) * 1.5, y: g.y, z: g.z + Math.cos(a) * 1.5, a}, y = ctx.world.height(p.x, p.z, g.y + .4); if (y !== null && Math.abs(y - g.y) < .3 && ctx.world.clear(p.x, p.z, y)) { p.y = y; return p; } }
     const g = s.spots[0]; return {x: g.x, y: g.y, z: g.z, a: 0};
   }
+  let tick = 0;
   return function update() {
+    tick++;
     const now = ctx.clock.now(), c = ctx.camera.position, hour = ctx.clock.hour;
     for (const s of all) {
       const near = Math.hypot(s.spots[0].x - c.x, s.spots[0].z - c.z);
       if (near > 130) { s.a?.remove(); s.a = null; s.k = undefined; continue; }
-      if (near > 110 && !s.a) continue;
+      if (near > 110 && !s.a || s.a && near > 45 && (tick + s.i) % 4) continue;
       const time = now + s.i * 9100, k = Math.floor(time / TURN), at = time % TURN / 1000;
       if (s.k !== k) { s.from = s.k === k - 1 ? s.to : rest(s, k - 1); s.to = rest(s, k); if (chance(s.i, k, 'stay') < .45 || !clear(s.from, s.to)) s.to = s.from; s.k = k; s.length = Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z); const r = chance(s.i, k, 'do'), tired = hour > 11 && hour < 16 || hour > 22 || hour < 6 ? .62 : .25; s.does = r < tired ? 'sleep' : r < tired + .22 ? 'sit' : r < tired + .30 ? 'scratch' : r < tired + .34 && s.kind === 'dog' ? 'bark' : r < .9 ? 'sit' : 'idle'; }
       s.a ??= actor({kind: s.kind, look: 'stray' + s.i, x: s.from.x, y: s.from.y, z: s.from.z, yaw: s.from.a});

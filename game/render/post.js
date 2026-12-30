@@ -67,7 +67,7 @@ void main(){vec2 u=uv;vec4 s=textureLod(tC,u,0.);vec3 c=s.rgb;
   float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,uG.x*mix(1.03,.96,l));                // richer shadows, calmer highlights
   c=mix(c,c*c*(3.-2.*c),uG.y);c+=uLift*(1.-c)*(1.-c);
   c+=(mHash(gl_FragCoord.xy+fract(uTime)*61.)-.5)*uG.z;
-  o=vec4(clamp(c,0.,1.),dot(c,vec3(.299,.587,.114)));}`;
+  o=vec4(clamp(c,0.,1.),uG.w>0.?1.:dot(c,vec3(.299,.587,.114)));}`;
 const FXAA=/*glsl*/`uniform sampler2D t;uniform vec2 px;uniform float uSharp,uAA;
 void main(){vec4 m=textureLod(t,uv,0.);vec3 c=m.rgb;float lm=m.a,nw=textureLod(t,uv+vec2(-1,-1)*px,0.).a,ne=textureLod(t,uv+vec2(1,-1)*px,0.).a,sw=textureLod(t,uv+vec2(-1,1)*px,0.).a,se=textureLod(t,uv+px,0.).a;
   float lo=min(lm,min(min(nw,ne),min(sw,se))),hi=max(lm,max(max(nw,ne),max(sw,se)));
@@ -123,8 +123,8 @@ export function createPost(ctx,q){
     let col=rt.texture;
     if(P.dof){dofRT??=target(w,h);const u=pDof.u;u.tC.value=col;u.tH.value=half.texture;u.uF.value.set(P.dof.focus||4,P.dof.aperture||1,P.dof.sharp||.08,P.dof.radius||h*.016);u.px.value.set(1/w,1/h);pDof.render(r,dofRT);col=dofRT.texture;}
     const u=pF.u,g=P.grade;u.tC.value=col;u.tB.value=up.texture;u.tA.value=ao2?.texture;u.tH.value=half.texture;u.tE.value=e1.texture;u.tS.value=shaft?.texture;u.px.value.set(1/w,1/h);{const m=mips[Math.min(2,mips.length-1)];u.tL.value=m.texture;u.pxL.value.set(1/m.width,1/m.height);}u.uLoc.value.set(g.local,.17);
-    u.uP.value.set(g.ao,g.bloom,g.exposure,g.vignette);u.uG.value.set(g.sat,g.contrast,g.grain,0);
-    const two=q.fxaa||P.scale<.99||q.sharpen||q.skipAO;pF.render(r,two?ldr:null);
+    u.uP.value.set(g.ao,g.bloom,g.exposure,g.vignette);const two=q.fxaa||P.scale<.99||q.sharpen||q.skipAO;u.uG.value.set(g.sat,g.contrast,g.grain,two?0:1); // last pass: opaque, or the page shows through
+    pF.render(r,two?ldr:null);
     if(two){pFX.u.t.value=ldr.texture;pFX.u.px.value.set(1/w,1/h);pFX.u.uAA.value=q.fxaa?1:0;pFX.u.uSharp.value=q.sharpen||0;pFX.render(r,null);}
     r.outputColorSpace=oc;
   };

@@ -50,18 +50,19 @@ vec4 mTrace(vec3 rel,vec3 r,float rough){ // reflection from last frame's image;
     float z=textureLod(mPrev,u,0.).a,d=c.w-z;
     if(d>.02*t&&d<.35+t*.35){
       float a=last,b=t;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 q=mPrevVP*vec4(o+r*m,1.);vec2 w=q.xy/q.w*.5+.5;if(q.w-textureLod(mPrev,w,0.).a>.01*m){b=m;u=w;}else a=m;}
-      vec2 e=smoothstep(vec2(.5),vec2(.40),abs(u-.5));return vec4(min(textureLod(mPrev,u,rough*9.).rgb,vec3(30.)),e.x*e.y*(1.-smoothstep(45.,60.,t)));}
+      vec2 e=smoothstep(vec2(.5),vec2(.40),abs(u-.5));return vec4(min(textureLod(mPrev,u,max(rough*9.,.7)).rgb,textureLod(mPrev,u,4.).rgb*2.5+.02),e.x*e.y*(1.-smoothstep(45.,60.,t)));}
     last=t;t=t*1.32+.10;if(t>60.)break;
   }
   return vec4(0.);
 }
 `;
 const RIPPLE=/*glsl*/`
-vec2 mRipple(vec2 p){vec2 s=vec2(0.);
+// px: metres of floor under one pixel. The rings are 6 cm wide, so they fade out before a pixel covers one
+vec2 mRipple(vec2 p,vec2 px){vec2 s=vec2(0.);float seen=smoothstep(.055,.012,max(px.x,px.y));if(seen<=0.)return s;
   for(int l=0;l<2;l++){vec2 q=p*(l==0?3.1:4.7)+float(l)*17.3,c=floor(q),f=fract(q)-.5;float h=mHash(c+float(l)*31.),t=fract(mTime*(.9+h*.5)+h*7.);
     vec2 o=f-(mHash2(c+floor(mTime*(.9+h*.5)+h*7.)*.37)-.5)*.4;float d=length(o)+1e-4,w=(d-t*.45)*34.;
     s+=o/d*cos(w)*exp(-abs(w)*.55)*(1.-t)*smoothstep(.5,.3,d);}
-  return s*mWet.y;}
+  return s*mWet.y*seen;}
 `;
 const arr=(name,f)=>`const float ${name}[33]=float[33](${MATS.map((m,i)=>(+f(m,i)).toFixed(5)).join(',')});\n`;
 
@@ -124,14 +125,14 @@ if(wear>0.&&!floorish&&Nw.y>-.3){ // rain streaks from the parapet, damp and lat
 #endif
 float wet=mWet.x*open*(Nw.y<-.2?0.:floorish?1.:.55+.35*n2.r),soak=M_SOAK[L];
 alb*=mix(1.,.46,wet*soak);rough=mix(rough,rough*(.62-.28*soak),wet);
-float pud=0.;
+float pud=0.;vec2 mPx=fwidth(vRel.xz);
 if(wet>.02&&Nw.y>.93&&M_PUD[L]>0.){
   float lv=wet*M_PUD[L],b=textureLod(mNoise,Wp.xz/13.,0.).r*.62+texture(mNoise,Wp.xz/3.7+.2).g*.38+(1.-ao)*.18;
   pud=smoothstep(.69-.20*lv,.755-.20*lv,b)*smoothstep(.25,.6,lv);
   nt*=1.-pud*.96;rough=mix(rough,.03,pud);alb*=1.-.35*pud;
   rough=mix(rough,.16,.45*wet*(1.-pud)*M_PUD[L]);
 #ifndef MIT_FAST
-  if(mWet.y>.02&&far<42.)nt+=mRipple(Wp.xz)*(pud*.42+.10)*(1.-far/42.);
+  if(mWet.y>.02&&far<42.)nt+=mRipple(Wp.xz,mPx)*(pud*.42+.10)*(1.-far/42.);
 #endif
 }
 nt*=1.-smoothstep(40.,160.,far)*.6;
@@ -140,14 +141,18 @@ diffuseColor.rgb=alb;
 `;
   const NORMAL=/*glsl*/`
 normal=normalize((viewMatrix*vec4(normalize(F*vec3(nt,sqrt(max(1.-dot(nt,nt),.05)))),0.)).xyz);
+// relief finer than a pixel becomes roughness instead of single bright pixels
+vec3 mDn=max(abs(dFdx(normal)),abs(dFdy(normal)));float mVar=min(dot(mDn,mDn),1.),mR0=roughnessFactor;
+roughnessFactor=sqrt(sqrt(pow(roughnessFactor,4.)+min(mVar*.3,.07)));
 `;
   const swap=(sh,map)=>{for(const [k,v] of Object.entries(map)){if(!sh.fragmentShader.includes(k))console.warn('missing chunk',k);sh.fragmentShader=sh.fragmentShader.replace(k,()=>v);}};
   const vertex=sh=>{sh.vertexShader=sh.vertexShader.replace('void main() {',()=>VERT_PARS).replace('#include <begin_vertex>',()=>VERT);};
   const reflect=/*glsl*/`#include <lights_fragment_maps>
 #ifdef MIT_SSR
-if(material.roughness<.34&&mNw.y>.7&&length(vRel)<90.){
-  vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-  vec4 hit=mTrace(vRel,rv,material.roughness);radiance=mix(radiance,hit.rgb,hit.a*smoothstep(.34,.2,material.roughness));
+if(mR0<.34&&mNw.y>.7&&length(vRel)<90.){
+  float calm=min(mVar*8.,.9);vec3 rn=normalize(mix(normal,(viewMatrix*vec4(mNw,0.)).xyz,calm));
+  vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,rn),viewMatrix);
+  vec4 hit=mTrace(vRel,rv,mR0+calm*.16);radiance=mix(radiance,hit.rgb,hit.a*smoothstep(.34,.2,mR0));
 }
 #endif`;
   const base=(o,obc,key)=>{const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,...o});m.mFade={value:1};m.mitKey=key;m.onBeforeCompile=function(sh){sh.uniforms.mFade=m.mFade;Object.assign(sh.uniforms,U);vertex(sh);obc(sh);};
@@ -192,11 +197,12 @@ vec3 glassEm=inside*thru*mix(vec3(1.),tint/max(max(tint.r,tint.g),max(tint.b,.04
 diffuseColor.rgb=mix(tint*.10,vTint.rgb*.82,wall);if(frame>.5)diffuseColor.rgb=vec3(.55);
 vec2 nt=(jit*.016+(texture(mNoise,m*.21).rg-.5)*.010)*(1.-wall);
 bool water=L==${id.glass}&&Nw.y>.7&&ta<.5; // a pane that looks up with vertex alpha 0 is shallow water over a painted basin
+vec2 mPx=fwidth(vRel.xz);
 if(water){
   vec4 a=texture(mNoise,Wp.xz*.31+mTime*vec2(.021,.013)),b=texture(mNoise,Wp.xz*.83-mTime*vec2(.034,.027));float c=1.-abs(a.g+b.r-1.);c=c*c;c=c*c*c;
   nt=((a.rg-.5)*.10+(b.gr-.5)*.07)*(1.-smoothstep(20.,90.,far)*.7);
 #ifndef MIT_FAST
-  if(mWet.y>.02&&far<42.)nt+=mRipple(Wp.xz)*.4*(1.-far/42.);
+  if(mWet.y>.02&&far<42.)nt+=mRipple(Wp.xz,mPx)*.4*(1.-far/42.);
 #endif
   diffuseColor.rgb=vTint.rgb*(.42+.30*c);glassEm=vTint.rgb*mNight*(.10+.16*c);
 }
